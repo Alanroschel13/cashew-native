@@ -23,9 +23,9 @@ public final class Themes {
     private Themes() {}
 
     public static final String CLASSIC = "classic", BLACK = "black", AURORA = "aurora", CONTOURS = "contours", HORIZON = "horizon", PAPER = "paper",
-            MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter", X6 = "x6";
+            MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter", GRAPHITE = "graphite";
     /** In the order the Theme page shows them */
-    public static final String[] ALL = {X6, CLASSIC, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
+    public static final String[] ALL = {GRAPHITE, CLASSIC, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
     /** Limited themes: on the Theme page (first) only once a file unlocked them (ThemeUnlock, Winter) */
     static final String[] LIMITED = {WINTER};
 
@@ -78,7 +78,7 @@ public final class Themes {
     /** The theme's name on screen */
     public static String name(String k) {
         switch (known(k)) {
-            case X6: return "X6";
+            case GRAPHITE: return "Graphite";
             case BLACK: return "Black";
             case AURORA: return "Aurora";
             case CONTOURS: return "Contours";
@@ -98,7 +98,7 @@ public final class Themes {
     /** One line on what the theme is (the Theme page and the bottom screen's preview) */
     public static String line(String k) {
         switch (known(k)) {
-            case X6: return "Graphite and cyan, from the X6 Native apps. Nothing moves.";
+            case GRAPHITE: return "Graphite and cyan, from the X6 Native apps. Nothing moves.";
             case BLACK: return "True black, and nothing moves.";
             case AURORA: return "Northern lights moving slowly over both screens.";
             case CONTOURS: return "The lines of a map, standing still.";
@@ -123,8 +123,8 @@ public final class Themes {
         return CLASSIC;
     }
 
-    /** Whether a theme has a background glass can bend (Theme page › Glass): every one but Classic (its peanuts are drawn apart), Black and X6 */
-    public static boolean bends(String k) { return !CLASSIC.equals(k) && !BLACK.equals(k) && !X6.equals(k); }
+    /** Whether a theme has a background glass can bend (Theme page › Glass): every one but Classic (its peanuts are drawn apart), Black and Graphite */
+    public static boolean bends(String k) { return !CLASSIC.equals(k) && !BLACK.equals(k) && !GRAPHITE.equals(k); }
 
     /** Whether the theme's ground is light whatever Android's dark mode says: Paper, Liquid frost, and Custom on its Light ground */
     public static boolean light(Context c, String k) { return PAPER.equals(k) || FROST.equals(k) || CUSTOM.equals(k) && CustomTheme.light(c); }

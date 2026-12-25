@@ -74,7 +74,7 @@ A screen built from these takes a theme's parts without a line of its own, and s
   glass (the device's background blur behind them where it has one).
 
 With the Glass switch off, every theme (Classic, Black, Aurora, Contours, Horizon, Paper, Monochrome, Liquid frost, Iridescent, Lens, Game art,
-Winter) has the built look: every call returns the drawable its builder made before, so these themes look exactly as they did. Custom with solid
+Winter, Graphite) has the built look: every call returns the drawable its builder made before, so these themes look exactly as they did. Custom with solid
 panels, standard corners and the frame is the built look too.
 
 ### Moving and still
@@ -91,11 +91,16 @@ Under Motion: Reduced (the app's setting, battery saver, heat, a screen reader) 
 spring is not used, the gliding ring and a picked mark jump and do not fade, a switch's pill is where the switch puts it and does not grow, notes,
 pages and dialogs only fade, and nothing dips or grows.
 
+## Graphite
+
+The default of Cashew Native: the X6 Native apps' graphite pages and cyan accent, with nothing moving. The in-game menu has the same colours whatever the
+theme. Every other theme is still on the Theme page.
+
 ## Glass
 
 The **Glass** switch at the top of the Theme page gives every theme with a background the glass look: glass cards and a glass strip under the status
 bar, frosted controls, capsule buttons, a gliding ring of glass as the controller's focus, covers with a rim of light, the spring, glass notes and
-glass dialogs. Classic (its peanuts are drawn apart from the field) and Black have no background for glass to bend, so the switch is off there. It is
+glass dialogs. Classic (its peanuts are drawn apart from the field) and Black and Graphite have no background for glass to bend, so the switch is off there. It is
 off until the player sets it; choosing Lens turns it on until then. Custom keeps its own corners and focus under it.
 
 A glass card is clear at its rim, where the picture bends the most and splits into its colours, and has the card's colour laid over its middle,

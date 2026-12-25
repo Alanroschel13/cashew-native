@@ -12,7 +12,7 @@ REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'app/src/main/java/dev/peanuts/app/Signer.java'
 TEST = REPO / 'app/src/jvmtest/java/dev/peanuts/app/SignerJvmTest.java'
 OFFICIAL = 'ad232b1c519e8f14d1f6dbeaa2569847002714306bc93f18924dd3a7e8abe23e'   # the v0.1.0 release APK's certificate (apksigner verify --print-certs)
-TAG = 'Peanuts Native 0.1 · 6a6448d'   # PEANUTS: the fork's name (Signer.buildTag)
+TAG = 'Cashew Native 0.1 · 6a6448d'   # PEANUTS: the fork's name (Signer.buildTag)
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
@@ -52,8 +52,8 @@ class Stamp(unittest.TestCase):
     def test_build_id(self):
         """Home's build identifier and the overlay's build tag come from one function: the tag is the app's name and the identifier"""
         self.assertEqual(self.java('build', 0, '0.1.1-test', '4a150670aa', '-', 'android-launcher-2'),
-                         'launcher-2@4a15067|Peanuts Native test · launcher-2@4a15067')   # PEANUTS: the fork's name
-        self.assertEqual(self.java('build', 0, '0.1.1', 'unknown', '+dirty', 'int'), 'int@unknown+dirty|Peanuts Native test · int@unknown+dirty')   # PEANUTS: the fork's name
+                         'launcher-2@4a15067|Cashew Native test · launcher-2@4a15067')   # PEANUTS: the fork's name
+        self.assertEqual(self.java('build', 0, '0.1.1', 'unknown', '+dirty', 'int'), 'int@unknown+dirty|Cashew Native test · int@unknown+dirty')   # PEANUTS: the fork's name
         self.assertEqual(self.java('build', 1, '0.1-release', '6a6448d123', '-', 'main'), '0.1 · 6a6448d|' + TAG)
 
     def test_short_id(self):

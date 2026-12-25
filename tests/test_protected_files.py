@@ -75,7 +75,7 @@ class ProtectedFiles(unittest.TestCase):
         names = ['kits/signing-key.pub', '.github/CODEOWNERS', '.github/workflows/protected-files.yml']
         for name in names:
             self.assertEqual(self.guard('someone', [name], rules=OWNERS)[0], 1, name)
-        for who in ('igawa6', 'davdxpx'):
+        for who in ('Alanroschel13',):
             self.assertEqual(self.guard(who, names, rules=OWNERS), (0, ''), who)
 
     def test_every_line_is_one_the_check_reads(self):

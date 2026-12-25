@@ -6,7 +6,8 @@ SDK's services (`engine/host`), NVN is replayed on Vulkan (`engine/gfx/vk_androi
 the device (`packer`). The app (`app`) builds a game from the player's own dump on the phone. On a
 dual-screen handheld a companion for the game runs on the second screen (`engine/peanuts`, `dev.peanuts`).
 
-The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `dev`; `main` moves only at a release.
+This fork is Cashew Native (`dev.nxnative.android.cashew`, for Arm Mali phones): [docs/CASHEW.md](docs/CASHEW.md). Work lands on `main`, which builds
+the APK.
 `CLAUDE.md` links to this file. The contributor guide for people is [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## The repository

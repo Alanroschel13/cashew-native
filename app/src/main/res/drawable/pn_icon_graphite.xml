@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cashew: the app's mark in X6 (Themes.badge): a cyan cashew on graphite, a fine rim -->
+<!-- Cashew: the app's mark in Graphite (Themes.badge): a cyan cashew on graphite, a fine rim -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:pathData="M1,54 a53,53 0 1,0 106,0 a53,53 0 1,0 -106,0 Z" android:fillColor="#FF14171D" />
     <path android:pathData="M1,54 a53,53 0 1,0 106,0 a53,53 0 1,0 -106,0 Z" android:fillColor="#00000000" android:strokeColor="#FF2A303B" android:strokeWidth="1.6" />

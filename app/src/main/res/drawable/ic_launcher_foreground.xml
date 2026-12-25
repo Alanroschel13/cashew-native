@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Peanuts: the launcher icon's peanut (ic_peanut_happy) smaller than the header's (inset 4 %), so it keeps room to the round mask's top and bottom, and the variant's badge
-     (src/variant-test). Replaces src/main's ic_launcher_foreground.xml, which layers the same two at full size. -->
+<!-- Cashew Native: the launcher icon's cashew and the variant's badge (src/variant-test; the app's own is empty, src/peanuts) -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><inset android:drawable="@drawable/ic_peanut_happy" android:inset="4%" /></item>
+    <item android:drawable="@drawable/ic_cashew" />
     <item android:drawable="@drawable/ic_launcher_badge" />
 </layer-list>

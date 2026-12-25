@@ -40,7 +40,7 @@
     </style>
 
     <!-- The X6 Native apps' graphite and cyan -->
-    <style name="PeanutsColors.X6" parent="">
+    <style name="PeanutsColors.Graphite" parent="">
         <item name="pnBg">#FF0B0D11</item>
         <item name="pnCard">#FF14171D</item>
         <item name="pnCardStroke">#FF262B35</item>

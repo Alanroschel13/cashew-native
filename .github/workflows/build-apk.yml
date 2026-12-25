@@ -1,0 +1,92 @@
+# Builds the Cashew Native APK on a GitHub runner and publishes it as an artifact of the run and as a release v<VERSION>.<run number>, which the app's own
+# update check finds. No game file, key or keystore is in the repository.
+# Signing: Android installs an update only over an app signed with the same key. Best: the repository secret KEYSTORE_B64, base64 of a keystore with the alias
+# "debug" and the password "android". Without it a key is made once and kept in the Actions cache; if GitHub drops the cache, the next APK has another key and
+# the app must be uninstalled first (its saves and setup go with it: back them up).
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'peanuts-docs/**', 'docs/**', 'tests/**', 'packer/tests/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: write   # the release
+    env:
+      W: /opt/cashew   # outside the home folder: packer/android/build.sh refuses a library that names it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # the large tables are read from the history (scripts/tables.py)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: .github/requirements/lint.txt
+      - name: Tools
+        run: |
+          python -m pip install -r .github/requirements/lint.txt
+          sudo apt-get update -q && sudo apt-get install -y -q zsh ninja-build
+          sudo mkdir -p "$W" && sudo chown "$USER" "$W"
+          curl -sSfL https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 10.0 --install-dir "$W/dotnet"
+          echo "$W/dotnet" >> "$GITHUB_PATH"; echo "DOTNET_ROOT=$W/dotnet" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          (cd crates && rustup show)
+      - name: The large tables
+        run: python scripts/tables.py get
+      - name: The on-device packer's native side
+        run: zsh packer/android/build.sh "$W/pack"
+      - name: Signing key
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: /opt/cashew/sign
+          key: cashew-sign-v1
+      - name: Signing key from the secret, or made once
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$W/sign"
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > "$W/sign/cashew.keystore"
+          elif [ ! -f "$W/sign/cashew.keystore" ]; then
+            "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$W/sign/cashew.keystore" -alias debug -storepass android -keypass android -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Cashew Native'
+            echo "::warning::A new signing key was made: an app signed with another key must be uninstalled first. Add the secret KEYSTORE_B64 to keep one key."
+          fi
+      - name: APK
+        env:
+          NX_SIGN_STORE: /opt/cashew/sign/cashew.keystore
+          NX_SIGN_ALIAS: debug
+          NX_SIGN_PASS: android
+          RUN: ${{ github.run_number }}
+        run: |
+          [ "$RUN" -le 99 ] || { echo "::error::Run $RUN does not fit the version's last part (99 at most): raise VERSION and see app/build.gradle's version code"; exit 1; }
+          v="$(cat VERSION).$RUN"; echo "V=$v" >> "$GITHUB_ENV"
+          cd app && ./gradlew --no-daemon -PnxApp=peanuts -PnxRelease=true -PnxVersion="$v" -PnxNextendoClientId= -PnxPackStage="$W/pack/stage" apk
+          ls -l out && sha256sum "out/cashew-native-$v.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cashew-native-${{ github.run_number }}
+          path: app/out/*.apk
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$V" "app/out/cashew-native-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Cashew Native $V" --latest \
+            --notes "Build of $GITHUB_SHA. Bring your own game dump, prod.keys and firmware; the APK has none. Changes against Peanuts Native: docs/CASHEW.md."

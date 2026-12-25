@@ -8,13 +8,14 @@ package dev.peanuts.ui;
 final class AboutData {
     private AboutData() {}
 
-    static final String REPO = "https://github.com/igawa6/peanuts-native";
+    static final String REPO = "https://github.com/Alanroschel13/cashew-native";
     static final String SITE = "https://peanuts-native.dev";   // the website
     static final String MIRROR = "https://git.peanuts-native.dev/igawa6/peanuts-native";   // the project's own Forgejo, kept if GitHub is unavailable
     static final String CONTRIBUTORS = REPO + "/graphs/contributors";
 
     /** The makers: name, project, page */
     static final String[][] MADE_BY = {
+            {"Alanroschel13", "Cashew Native", "https://github.com/Alanroschel13"},
             {"igawa6", "Peanuts Native", "https://github.com/igawa6"},
             {"moceure", "Banana Native", "https://git.eden-emu.dev/moceure"},
             {"seedds", "nxnative", "https://github.com/seedds"},
@@ -25,6 +26,7 @@ final class AboutData {
 
     /** Built on: name, what it is, its license, its page */
     static final String[][] BUILT_ON = {
+            {"Peanuts Native", "igawa6 and contributors", "GPL-3.0-or-later", "https://github.com/igawa6/peanuts-native"},
             {"Banana Native", "moceure", "GPL-3.0-or-later", "https://git.eden-emu.dev/moceure/BananaNative"},
             {"nxnative", "seedds", "MIT", "https://github.com/seedds/nxnative"},
             {"Eden Duo", "The companions' runtime", "Its notice", "https://github.com/igawa6/eden-duo"},

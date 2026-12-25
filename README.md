@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="app/images/logo.svg" alt="Peanuts Native" width="128">
+  <img src="app/images/logo.svg" alt="Cashew Native" width="128">
 </p>
 
-<h1 align="center">Peanuts Native</h1>
+<h1 align="center">Cashew Native</h1>
 
 <p align="center">
   Nintendo Switch games running natively on Android dual-screen handhelds, with a live companion on the second screen.
@@ -14,12 +14,14 @@
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
 
-<div align="center">
-  <a href="https://discord.gg/r6vBWKAqCK"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>&nbsp;<a href="https://ko-fi.com/igawa6"><img src="https://img.shields.io/badge/Support_me_on_Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
-</div>
-
 > [!NOTE]
-> Peanuts Native is in development. The current release is on the [releases page](https://github.com/igawa6/peanuts-native/releases). It is not affiliated with Nintendo.
+> Cashew Native is an unofficial fork of [Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6 and its contributors, set up for phones
+> with an Arm Mali GPU and Arm's own driver (POCO X6 Pro, Dimensity 8300 Ultra, Mali-G615). Report a problem with this app
+> [here](https://github.com/Alanroschel13/cashew-native/issues), not to Peanuts Native. It is not affiliated with Nintendo. The Mali changes have not
+> been checked on a phone yet.
+
+What this fork changes, how the port works and what was carried over from the X6 Native apps (in Portuguese): [docs/CASHEW.md](docs/CASHEW.md).
+Everything below describes Peanuts Native, which this app is built from.
 
 ## Contents
 
@@ -157,7 +159,7 @@ Which folder holds what: the table in [AGENTS.md](AGENTS.md#the-repository). Eve
 
 ## Credits and license
 
-Peanuts Native is based on [Banana Native](https://git.eden-emu.dev/moceure/BananaNative) by moceure, built on
+Cashew Native is based on [Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6 and the contributors below. Peanuts Native is based on [Banana Native](https://git.eden-emu.dev/moceure/BananaNative) by moceure, built on
 [nxnative](https://github.com/seedds/nxnative) by seedds (MIT). The companion runtime and package format come from
 [Eden Duo](https://github.com/igawa6/eden-duo).
 

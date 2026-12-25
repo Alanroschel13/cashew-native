@@ -113,7 +113,7 @@ final class ThemeRing {
                 case Themes.WINTER:   // a wreath, with a bow at the bottom
                     Winter.ring(c, p, cx, cy, r, d, alpha, corner);
                     break;
-                case Themes.X6:
+                case Themes.GRAPHITE:
                 case Themes.CUSTOM:   // the player's accent
                     p.setColor(accent);
                     p.setAlpha(alpha);
