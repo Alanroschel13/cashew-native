@@ -51,6 +51,10 @@ jobs:
           (cd crates && rustup show)
       - name: The large tables
         run: python scripts/tables.py get
+      - name: The prewarm seeds, from Peanuts Native's releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/upstream_seeds.py "$W/seeds"
       - name: The on-device packer's native side
         run: zsh scripts/ondevice-stage.sh "$W/pack"   # packer/android/build.sh, and the worker and C modules the APK also needs
       - name: Signing key
@@ -74,6 +78,7 @@ jobs:
           NX_SIGN_STORE: /opt/cashew/sign/cashew.keystore
           NX_SIGN_ALIAS: debug
           NX_SIGN_PASS: android
+          PN_PREWARM_SEEDS: /opt/cashew/seeds
           RUN: ${{ github.run_number }}
         run: |
           [ "$RUN" -le 99 ] || { echo "::error::Run $RUN does not fit the version's last part (99 at most): raise VERSION and see app/build.gradle's version code"; exit 1; }

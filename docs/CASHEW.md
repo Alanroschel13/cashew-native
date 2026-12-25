@@ -83,7 +83,7 @@ O tema **Graphite** (grafite e ciano do X6) é o padrão, e o menu dentro do jog
 - O workflow **Build APK** publica cada build como release `v<VERSION>.<número>`; o app encontra a nova versão sozinho.
 - **Chave de assinatura:** crie o segredo `KEYSTORE_B64` no repositório. Sem ele a chave fica só no cache do GitHub; se o cache sumir, será preciso desinstalar o
   app para atualizar, e isso apaga o setup e os saves.
-- O app não traz jogo, keys nem firmware.
+- O app não traz jogo, keys nem firmware. O build pega as listas de aquecimento de pipelines dos releases do Peanuts Native (`scripts/upstream_seeds.py`) e confere o SHA-256 de cada uma.
 - Os kits de mods continuam vindo dos releases do Peanuts Native, com a assinatura deles.
 
 ## Testes
