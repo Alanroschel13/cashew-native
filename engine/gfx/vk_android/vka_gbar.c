@@ -22,6 +22,72 @@ static vkgb G; static vkgb_stats GS, GS0;
 #define GB_DECL(f) PFN_##f f;
 static struct { GB_FNS(GB_DECL) } N;   // the next layer (the encoder's entries, or the driver's)
 
+// The barrier at a draw pass's end (vka_gbar.h vkpb): PB what is due, the images drawn since the last whole barrier (fresh; more than FRESH_MAX: any image counts)
+enum { FRESH_MAX = 64 };
+static vkpb PB; static struct { const vka_img *im; VkDeviceMemory fam; } g_fresh[FRESH_MAX]; static int g_nfresh, g_fresh_over;   // fam: the memory an image family shares (none: null)
+static uint64_t g_pb_narrow, g_pb_whole, g_pb_vread;
+static const vka_img *canon(const vka_img *im) { while (im && im->par) im = im->par; return im; }
+static void pb_rec(VkCommandBuffer cb, int b, uint32_t src, uint32_t acc) {
+    if (b == VKPB_NOTHING) return;
+    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = acc, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
+    VkPipelineStageFlags dst = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+    if (b == VKPB_NARROW) {
+        dst = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        g_pb_narrow++;
+    } else { g_pb_whole++; g_nfresh = g_fresh_over = 0; }
+    N.vkCmdPipelineBarrier(cb, src, dst, 0, 1, &mb, 0, NULL, 0, NULL);
+}
+static inline void pb_work(VkCommandBuffer cb, int full) {
+    uint32_t s, a; int b = vkpb_work(&PB, full, &s, &a);
+    if (full) g_nfresh = g_fresh_over = 0;
+    pb_rec(cb, b, s, a);
+}
+// vka_rp_end: 1 = left due here, 0 = the caller records the barrier to every stage now, from *src / *acc (which then cover the passes before it too)
+int vka_gbar_pass_end(VkCommandBuffer cb, VkPipelineStageFlags *src, VkAccessFlags *acc, int writes, vka_img *const *im, int n) {
+    int on = cb && cb == atomic_load_explicit(&g_tcb, memory_order_relaxed) && vka_bar_scoped() && VKA_ENV("DM_VK_BAR_PASS", V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY);
+    uint32_t s = *src, a = *acc; int b = vkpb_end(&PB, on, writes, &s, &a);
+    *src = s; *acc = a;
+    if (b == VKPB_WHOLE) { g_nfresh = g_fresh_over = 0; return 0; }
+    for (int i = 0; i < n; i++) {
+        const vka_img *x = canon(im[i]); int k = 0; if (!x) continue;
+        while (k < g_nfresh && g_fresh[k].im != x) k++;
+        if (k < g_nfresh) continue;
+        if (g_nfresh < FRESH_MAX) { g_fresh[g_nfresh].im = x; g_fresh[g_nfresh++].fam = x->m.fam ? x->m.dm : VK_NULL_HANDLE; } else g_fresh_over = 1;
+    }
+    G.since = VKGB_NONE;   // as after the barrier it stands for (g_vkCmdPipelineBarrier): a game barrier right after the pass adds nothing
+    return 1;
+}
+int vka_gbar_fresh_any(void) { return g_nfresh != 0; }
+int vka_gbar_fresh(const vka_img *im) {   // the image was drawn into since the last whole barrier
+    if (!im || !g_nfresh) return 0;
+    if (g_fresh_over) return 1;
+    im = canon(im); for (int k = 0; k < g_nfresh; k++) if (g_fresh[k].im == im || (im->m.fam && g_fresh[k].fam == im->m.dm)) return 1;
+    return 0;
+}
+// Right before a pass of the game's draws begins (vka_draw.c rp_begin): 1 = it began behind a narrow barrier only
+int vka_gbar_pass_begin(VkCommandBuffer cb) {
+    if (!cb || cb != atomic_load_explicit(&g_tcb, memory_order_relaxed)) return 0;
+    uint32_t s, a; int b = vkpb_begin(&PB, 0, &s, &a);
+    pb_rec(cb, b, s, a); return b == VKPB_NARROW;
+}
+// A draw reads a fresh image before the fragment stage, no pass open: what is due goes to every stage
+void vka_gbar_pass_whole(VkCommandBuffer cb) {
+    if (!cb || cb != atomic_load_explicit(&g_tcb, memory_order_relaxed)) return;
+    uint32_t s, a; int b = vkpb_begin(&PB, 1, &s, &a);
+    if (b) g_pb_vread++;
+    pb_rec(cb, b, s, a);
+}
+void vka_gbar_pass_stats(char *b, size_t n, double frames) {
+    static uint64_t n0, w0, v0;
+    if (n) b[0] = 0;
+    if (frames > 0 && g_pb_narrow + g_pb_whole != n0 + w0)
+        snprintf(b, n, "pass ends per frame: %.1f to the next pass's fragment side only, %.1f to every stage, %.1f of those for a vertex stage sampling a drawn image (DM_VK_BAR_PASS)",
+                 (g_pb_narrow - n0) / frames, (g_pb_whole - w0) / frames, (g_pb_vread - v0) / frames);
+    n0 = g_pb_narrow; w0 = g_pb_whole; v0 = g_pb_vread;
+}
+
 static void rec(VkCommandBuffer cb, int b, int ind) {
     VkPipelineStageFlags src = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, dst;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT};
@@ -34,6 +100,7 @@ static void rec(VkCommandBuffer cb, int b, int ind) {
 }
 static inline void pre(VkCommandBuffer cb, int kind) {
     if (!cb || cb != atomic_load_explicit(&g_tcb, memory_order_relaxed)) return;
+    if (PB.due && kind != VKGB_C_STATE) pb_work(cb, 0);   // a pass's end left due (DM_VK_BAR_PASS)
     int ind, b = vkgb_cmd(&G, kind, &ind, &GS);
     if (b) rec(cb, b, ind);
 }
@@ -64,6 +131,9 @@ static void VKAPI_CALL g_vkCmdPipelineBarrier(VkCommandBuffer cb, VkPipelineStag
         int h = vkgb_host_bar(s, d, m[k].srcAccessMask, m[k].dstAccessMask, nb || ni, scoped);
         if (h == VKGB_H_FULL) full = 1; else if (h == VKGB_H_SINCE_NONE) dst_all = 1;
     }
+    // from every stage and write to every stage: covers a pass's end left due (a compute-to-everything one, full above, does not)
+    if (cb && cb == atomic_load_explicit(&g_tcb, memory_order_relaxed) && s == VK_PIPELINE_STAGE_ALL_COMMANDS_BIT && d == VK_PIPELINE_STAGE_ALL_COMMANDS_BIT)
+        for (uint32_t k = 0; k < nm; k++) if ((m[k].srcAccessMask & VK_ACCESS_MEMORY_WRITE_BIT) && (m[k].dstAccessMask & (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT)) == (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT)) { pb_work(cb, 1); break; }
     pre(cb, full ? VKGB_C_FULL : VKGB_C_WORK);
     N.vkCmdPipelineBarrier(cb, s, d, f, nm, m, nb, b, ni, i);
     if (dst_all && cb && cb == atomic_load_explicit(&g_tcb, memory_order_relaxed)) G.since = VKGB_NONE;
@@ -75,7 +145,7 @@ void vka_gbar_install(void) {   // vka_dev.c, after vka_enc_install
     GB_FNS(GB_HOOK)
 }
 // The replay's command buffer: a submission's first, or the next part's (vka_exec.c). What came before it is not known until its first full barrier
-void vka_gbar_cb(VkCommandBuffer cb) { vkgb_reset(&G); atomic_store_explicit(&g_tcb, cb, memory_order_relaxed); }
+void vka_gbar_cb(VkCommandBuffer cb) { vkgb_reset(&G); vkpb_reset(&PB); g_nfresh = g_fresh_over = 0; atomic_store_explicit(&g_tcb, cb, memory_order_relaxed); }
 // Before the command buffer ends (a part of the submission goes to the queue): what is pending or owed, recorded (a barrier in one part covers the parts after it)
 void vka_gbar_settle(VkCommandBuffer cb) { pre(cb, VKGB_C_WORK); }
 // A game barrier outside a draw pass (vka_exec.c OP_BARRIER): 1 = taken, 0 = the caller records the full barrier

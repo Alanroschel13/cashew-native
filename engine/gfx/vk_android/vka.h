@@ -557,6 +557,7 @@ uint32_t vka_tex_fb_loop_take(void);   // the attachment aspects (VkImageAspectF
 void vka_tex_feedback(vka_img *const *ims, const uint32_t *levels, int n);   // the open pass's attachments and their levels (n 0: none), for vka_tex_id_view
 int vka_tex_id_in_pass(int id);   // texture ID id's image is an attachment of the open pass (1 = colour, 2 = depth / stencil, 0 = neither)
 int vka_tex_id_in_pass_rec(int id, uint8_t dim);
+int vka_tex_id_fresh_rec(int id, uint8_t dim);   // its image was drawn into since the last barrier to every stage (vka_gbar_fresh)
 int vka_tex_id_target(int id);                      // the NVN target texture ID id stands for (its view's), -1 = not registered
 int vka_tex_id_buffer(int id, uint64_t *addr, uint32_t *elems, int *format);   // a buffer texture: its storage's guest address, elements and NVN format; 0 = not one
 int vka_tex_id_is_buffer(int id);                   // texture ID id was registered as a buffer texture (no lock)
@@ -760,6 +761,12 @@ void vka_gbar_cb(VkCommandBuffer cb);       // the replay's command buffer (a su
 void vka_gbar_settle(VkCommandBuffer cb);   // before it ends: what is pending, recorded
 int vka_gbar_game(VkCommandBuffer cb, uint32_t bits);   // a game barrier outside a draw pass: 1 = taken, 0 = record the full barrier
 void vka_gbar_stats(char *b, size_t n, double frames);
+struct vka_img; int vka_gbar_pass_end(VkCommandBuffer cb, VkPipelineStageFlags *src, VkAccessFlags *acc, int writes, struct vka_img *const *im, int n);   // the barrier at a draw pass's end (DM_VK_BAR_PASS)
+int vka_gbar_pass_begin(VkCommandBuffer cb); void vka_gbar_pass_whole(VkCommandBuffer cb); void vka_gbar_pass_stats(char *b, size_t n, double frames);
+int vka_gbar_fresh_any(void); int vka_gbar_fresh(const struct vka_img *im);   // drawn into since the last barrier to every stage
+int vka_rp_copy_defer(uint64_t src, uint64_t dst, uint64_t n);   // OP_COPY_B2B, a small one: 1 = kept with the deferred uniform updates (DM_VK_COPY_DEFER)
+int vka_ub_carry(void);   // deferred uniform updates stay deferred from one draw pass to the next (DM_VK_COPY_DEFER=2)
+void vka_rp_copy_stats(char *b, size_t n, double frames);
 void vka_enc_start(VkCommandBuffer cb);     // after vkBeginCommandBuffer on the replay thread: its calls into cb are deferred (when DM_VK_ENC is on)
 void vka_enc_stop(void);                    // before vkEndCommandBuffer / a submit / a pool use: every deferred call made, none deferred from now on
 void vka_enc_sync(void);                    // every deferred call made (a direct call that must land in order follows)

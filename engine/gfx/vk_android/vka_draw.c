@@ -98,7 +98,9 @@ static void drv_memo_reset(void);
 static void rp_miss_reset(void);   // g_miss_n, below: a submission's draws start the render-area miss count again
 static void tbc_reset(void);   // (below)
 static int g_tbs_on; static uint64_t g_tbs_sub = 1;   // static texel buffers (tbuf_static): DM_VK_TBUF_STATIC as this submission read it, and the submissions recorded with it on
+static int g_cd_gated;   // (below)
 void vka_draw_sub_begin(VkCommandBuffer cb, unsigned slot) {
+    g_cd_gated = 0;
     g_cb = cb; g_slot = slot % NSLOT; vka_dyn_invalidate();
     rp_miss_reset();
     { void vka_mem_rec_thread(void); vka_mem_rec_thread(); }   // the address lookups' cache outside TLS for the recording thread (vka_mem.c)
@@ -152,6 +154,7 @@ static struct {
     int dwrote;                                          // the pass wrote its depth / stencil attachment (a draw, a clear in it, a CLEAR load op): a draw sampling it ends the pass first (vka_dfeed_split)
     int oqsys;                                           // a draw of the pass announced the feedback loop for an occlusion query (DM_VK_OQ_SYSMEM, vka_oqsys.h)
     struct { vka_img *im, *sh; uint32_t lv, l0, nl, bw, bh; VkBuffer zb; VkDeviceSize zo; } bc[8]; int nbc;   // block-compressed targets drawn through their shadows (bcrt_attach), copied back at the pass end   // zb is the staging buffer of a depth texture drawn through a colour view (zrt_attach)
+    vka_img *fim[9]; int nfim; int narrow;               // its attachments' images; begun behind a narrow barrier only (DM_VK_BAR_PASS)
     int rsc; float rsf;                                  // its targets are scaled images (DM_RES_SCALE, vka_rp_rs), and the factor (1.0 when not): viewports and scissors are scaled by it
 } R;
 // Inline uniform updates (OP_UPDATE_UB) that came with a render pass open (DM_VK_UB_DEFER, default 1): Vulkan forbids vkCmdCopyBuffer inside a rendering pass, and ending the
@@ -202,6 +205,7 @@ static void ub_flush(void) {
 
     if (last_n) vka_rw_point(g_cb, 'u', 0, last_n, last_d);
 }
+static int g_ub_carry;   // vka_rp_end was called for the pass of the draw being recorded (rp_end_draw): deferred updates stay deferred over it
 void vka_ub_flush(void) { if (!R.on && UB.q.n) { vka_disp_settle(g_cb); ub_flush(); } }   // flush outside-pass deferred UBs
 static void inst_close(void);
 int vka_rp_ub_defer(uint64_t dst, uint64_t n, const void *data) {
@@ -220,6 +224,35 @@ int vka_rp_ub_defer(uint64_t dst, uint64_t n, const void *data) {
     { void inst_reset_on_ub(void); inst_reset_on_ub(); }
     return 1;
 }
+// DM_VK_COPY_DEFER: the game's small buffer copies between draws (nvnCommandBufferCopyBufferToBuffer), kept as inline updates are. Pokémon Sword copies the constants of
+// each reflection-cube face (144 bytes) into the same uniform buffer before drawing it, about 220 copies a frame in the Wild Area: each ended the pass, with full barriers
+// around it (X6 Native's DM_GR_CBFWD, measured there on a Mali-G615: 46 ms a frame to under 33). The bytes are read now (vka_tex_gw_read: guest memory with every write
+// recorded before it applied; the game may not change a copy's source before the GPU is done with it), so only a source the host knows is taken: not one a shader or a
+// texture copy wrote in work the GPU has not done. The draws after it read a shadow, any other reader flushes the queue first (ub_hazard, vka_exec.c).
+// 1: with a pass open; 2: also between passes, and the queue is carried from one draw pass to the next (vka_ub_carry), so the passes keep narrow barriers between them
+static uint64_t g_cd_in, g_cd_taken;
+static int g_cd_gated;   // the submission is recorded past a wait for an event the CPU has not set (vka_exec.c vka_rp_gate): the CPU may still write a source
+void vka_rp_copy_gated(void) { g_cd_gated = 1; }
+static int copy_defer(void) { return VKA_ENV("DM_VK_COPY_DEFER", V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? 2 : 0); }
+int vka_memu_on(void);
+int vka_ub_carry(void) { return copy_defer() >= 2 && !vka_mesh_on() && !vka_memu_on(); }   // (NVN2 mesh draws copy their records and run compute before a pass opens)
+int vka_rp_copy_defer(uint64_t src, uint64_t dst, uint64_t n) {
+    int on = copy_defer(); g_cd_in++;
+    if (on <= 0 || g_cd_gated || !n || n > 4096 || (!R.on && on < 2) || (src < dst + n && dst < src + n)) return 0;
+    uint8_t b[4096];
+    if (!vka_tex_gw_read(src, n, b) || !vka_rp_ub_defer(dst, n, b)) return 0;
+    g_cd_taken++; return 1;
+}
+void vka_rp_copy_stats(char *b, size_t n, double frames) {
+    static uint64_t i0, t0;
+    if (n) b[0] = 0;
+    if (frames > 0 && g_cd_in != i0) snprintf(b, n, "buffer copies per frame: %.1f, %.1f kept with the uniform updates (DM_VK_COPY_DEFER)", (g_cd_in - i0) / frames, (g_cd_taken - t0) / frames);
+    i0 = g_cd_in; t0 = g_cd_taken;
+}
+// The open pass ends because the draw being recorded needs another one: nothing but that draw comes next, so deferred updates stay deferred (its reads were checked, ub_hazard)
+// (a long queue is not carried: every draw's buffers are looked up in it; nor over a transform feedback capture, whose copy to memory comes after the updates before it)
+int vka_tf_pending(void);
+static void rp_end_draw(void) { g_ub_carry = vka_ub_carry() && UB.q.n <= 64 && !vka_tf_pending(); vka_rp_end(); g_ub_carry = 0; }
 // Clears waiting for the pass of their targets (vka_rp_clear), in order: the next draw over the same targets opens its pass with them (loadOp CLEAR, or vkCmdClearAttachments),
 // anything else does them outside a pass first (pc_flush), as before
 enum { NPC = 16 };
@@ -380,7 +413,9 @@ void vka_rp_end(void) {
     VkAccessFlags acc = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
     if (R.df || R.sf) { src |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT; acc |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT; }
     if (R.swrite) { src |= VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT; acc |= VK_ACCESS_SHADER_WRITE_BIT; }
-    vka_barrier_stages(g_cb, src, acc, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+    // DM_VK_BAR_PASS: a pass that only drew leaves it due, and the next pass of draws gets one to its fragment side only (vka_gbar.h vkpb)
+    if (!vka_gbar_pass_end(g_cb, &src, &acc, R.swrite, R.fim, R.nfim)) vka_barrier_stages(g_cb, src, acc, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+    else if (vka_gp_active) vka_gp_mark(g_cb, __FILE_NAME__, __LINE__);
 
     vka_xp_ts(g_cb, 1);
     bcrt_flush();        // block-compressed targets drawn through shadows: their blocks back (bcrt_attach)
@@ -390,7 +425,7 @@ void vka_rp_end(void) {
         else if (R.bc_x1 > R.bc_x0 && R.bc_y1 > R.bc_y0) vka_tex_bc_sync_queue_rect(R.cim[i], R.clv[i], R.cl0[i], R.cnl_ci[i], R.bc_x0, R.bc_y0, R.bc_x1 - R.bc_x0, R.bc_y1 - R.bc_y0);
     }
 
-    ub_flush();          // inline uniform updates deferred during the pass: copied into placed guest RAM
+    if (!g_ub_carry) ub_flush();   // inline uniform updates deferred during the pass: copied into placed guest RAM (kept when the next draw's pass follows: DM_VK_COPY_DEFER=2)
     vka_tf_flush(g_cb);  // what the pass's draws captured by transform feedback: copied into the game's buffers (vka_tf.c)
     R.on = 0; R.dloop = 0; vka_tex_feedback(NULL, NULL, 0);   // R.dloop
     if (vka_nan_on()) vka_nan_pass(g_cb, R.cim, R.clv, R.cl0, R.nci);
@@ -581,6 +616,7 @@ static uint8_t draw_rast_colors(vka_shader *const sh[VKA_NSTAGE], const vka_dsta
 }
 static uint8_t draw_img_alias_colors(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d, vka_img *const catt[8], int n);   // (below, after g_wk)
 static int walk_has_rw_img(void);   // (below, after g_wk)
+static int vread_fresh(vka_shader *const sh[VKA_NSTAGE]);   // (below, after g_wk)
 static int rp_keeps_color_store(uint8_t rmask, uint8_t img_mask) {
     return vka_rp_keeps_color_store(R.c_load, R.c_dc, rmask, img_mask);
 }
@@ -588,15 +624,18 @@ static int rp_keeps_color_store(uint8_t rmask, uint8_t img_mask) {
 // Opens the pass over the bound targets: 0 = it cannot (no target can be an attachment), logged
 static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], int same_targets) {   // share the draw's target comparison
     uint8_t rmask = 0; int rw_img = walk_has_rw_img();
+    int vr = 0;   // the pass goes on behind a narrow barrier, and this draw samples an image drawn before it ahead of the fragment stage: it ends, whole barrier next (DM_VK_BAR_PASS)
     if (R.on) {
         if (!g_pass_keep) return 1;
-        if (same_targets && rp_area_fits(sc, has_sc, d, rt, has_rt)) {
+        vr = R.narrow && vread_fresh(sh);
+        if (!vr && same_targets && rp_area_fits(sc, has_sc, d, rt, has_rt)) {
             if (!R.c_dc && !rw_img) return 1;
             rmask = draw_rast_colors(sh, d);
             if (rp_keeps_color_store(rmask, rw_img ? draw_img_alias_colors(sh, d, R.catt, (int)R.ncolor) : 0)) return 1;
         }
-        vka_rp_end();
+        rp_end_draw();
     }   // different targets or image-only store-op boundary ends the pass at its draw
+    if (vka_gbar_fresh_any() && (vr || vread_fresh(sh))) vka_gbar_pass_whole(g_cb);
     if (PC.n && !rt_same(rt, has_rt, &PC.rt, 1)) pc_flush();                             // clears of other targets: done before
     // the targets at one scale before the pass is laid out over them (DM_RES_SCALE)
     int rs = vka_rs_on() ? vka_rp_rs(rt, has_rt) : 0;
@@ -760,7 +799,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
         if (fb) {
             VkRenderPassAttachmentBeginInfo ab = {VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO, NULL, na, views};
             VkRenderPassBeginInfo rb = {VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, .pNext = na ? &ab : NULL, .renderPass = rp, .framebuffer = fb, .renderArea = R.area, .clearValueCount = na, .pClearValues = cv};
-            vk.vkCmdBeginRenderPass(g_cb, &rb, VK_SUBPASS_CONTENTS_INLINE); R.classic = 1;
+            R.narrow = vka_gbar_pass_begin(g_cb); vk.vkCmdBeginRenderPass(g_cb, &rb, VK_SUBPASS_CONTENTS_INLINE); R.classic = 1;
         }
     }
     if (dp) {   // DM_VK_XP_TS bit 4, narrowed by its bits 16, 32 and 64 (experiment): 16 only when the depth image differs from the last depth pass's, 32 only with a depth clear
@@ -769,7 +808,8 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
         if ((!(sel & 1) || cur != last) && (!(sel & 2) || dp->loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR) && (!(sel & 4) || lastw >= 8192)) vka_xp_ts(g_cb, 4);
         last = cur; lastw = w;
     }
-    if (!R.classic) vk.vkCmdBeginRendering(g_cb, &ri);
+    if (!R.classic) { R.narrow = vka_gbar_pass_begin(g_cb); vk.vkCmdBeginRendering(g_cb, &ri); }
+    memcpy(R.fim, fb_im, sizeof fb_im); R.nfim = nfb;
     R.on = 1; vka_n_rp++; if (g_dyn_filter == 2) vka_dyn_invalidate();   // DM_VK_DYN_FILTER=2: the dynamic state set again at each pass (bisect)
     else if (VKA_ENV("DM_VK_DS_PASS", 1)) ds_forget();   // the depth / stencil state set again in each pass (ds_forget)
     g_zdir = 0;
@@ -1877,6 +1917,17 @@ static void walk_all(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE]) {
     if (g_prof) g_ps[0] += cntvct() - t0_;
 }
 static int walk_has_rw_img(void) { return g_wk.has_rw_img; }
+// DM_VK_BAR_PASS: a stage before the fragment one reads an image drawn into since the last barrier to every stage, or may (the texture pool, a failed walk)
+static int vread_fresh(vka_shader *const sh[VKA_NSTAGE]) {
+    if (!vka_gbar_fresh_any()) return 0;
+    for (int st = 0; st < VKA_NSTAGE; st++) {
+        if (!sh[st] || st == 1) continue;
+        if (g_wk.n[st] < 0 || (g_wk.pool[st] & VKA_POOL_READS)) return 1;
+        const vka_res *r = g_wk.r[st];
+        for (int i = 0; i < g_wk.n[st]; i++) if ((r[i].what == VKA_R_TEX || r[i].what == VKA_R_IMG || r[i].what == VKA_R_TBUF) && r[i].tid && vka_tex_id_fresh_rec(r[i].tid, r[i].dim)) return 1;
+    }
+    return 0;
+}
 // cross-format compute storage image alias copy
 static void cs_img_alias_prep(const vka_shader *cs) {
     g_csa_n = 0;
@@ -3153,17 +3204,17 @@ DRAW_STEP int draw_pass_prepare(draw_st *c) {
     int images_pending = make_images(d, sh, 1);
     if (images_pending || vka_tex_bc_sync_any_pending()) {
         if (images_pending && make_sampled_images(sh, 1)) {   // (none without images_pending: make_images' test covers these bindings)
-            if (R.on) vka_rp_end();   // sampled images that need first-use work are prepared outside the pass
+            if (R.on) vka_rp_end(); else vka_ub_flush();   // sampled images that need first-use work are prepared outside the pass (after updates carried from the last one)
             make_sampled_images(sh, 0);
         }
         bc_sync_reads(sh, !images_pending && rp_keeps(rt, has_rt, sc, has_sc, d), "draw sampled texture");   // (images_pending: the pass ends below anyway, so its targets are copied too)
     }
-    if (images_pending) { vka_rp_end(); make_images(d, sh, 0); }
+    if (images_pending) { vka_rp_end(); vka_ub_flush(); make_images(d, sh, 0); }
 
     if (vka_rs_on()) rs_fetch_fix(sh, d);   // DM_RES_SCALE: a shader that fetches by pixel sees its 2D textures at one scale
     if (R.on && R.bar_pending && bar_hazard(sh, d)) { g_bar_late++; vka_rp_end(); }   // the game barrier taken inside the pass is needed here: the pass ends (its full barrier) first
     ubs_tick();   // DM_VK_UB_STATS
-    if (R.on && UB.q.n && ub_hazard(d, sh, mesh, dw, di, mdi_n, mdi_st)) vka_rp_end();   // bounded draw ranges
+    if (UB.q.n && ub_hazard(d, sh, mesh, dw, di, mdi_n, mdi_st)) { if (R.on) vka_rp_end(); else vka_ub_flush(); }   // bounded draw ranges (no pass open: updates carried from the last one, vka_ub_carry)
     // reuse the attachment comparison and depth scan if the pass stays open
     int same_targets = R.on && rt_same(rt, has_rt, &R.rt, R.has_rt);
     uint64_t depth_checked_pass = UINT64_MAX;

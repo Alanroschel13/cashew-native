@@ -320,6 +320,7 @@ DM_VK_B2T_MIRROR	developer	Graphics			text			both
 DM_VK_BANDS	developer	Graphics			text			both						
 DM_VK_BAR_KEEP	developer	Diagnostics			text			both						
 DM_VK_BAR_NARROW	developer	Graphics			text			both						
+DM_VK_BAR_PASS	advanced	Performance	Overlap render passes	a game is slow on a Mali GPU, or objects flicker there	toggle	Off=0;On=1	On with Arm's own driver, off elsewhere	both	Not measured on a phone yet.					
 DM_VK_BAR_SCOPED	developer	Graphics			text			both						
 DM_VK_BC_DECODE	advanced	Graphics	BC texture conversion	textures are missing on a Mali or PowerVR GPU, or the game runs out of memory there	choice	Off=0;Every BC format=1;Smaller, lower quality=2	Only the formats the GPU driver lacks, at full quality	both	Not measured on a phone yet.					
 DM_VK_BC_RT	developer	Graphics			text			both						
@@ -333,6 +334,7 @@ DM_VK_CHUNK_PASS	developer	Graphics			text			both
 DM_VK_CLASSIC_RP	advanced	Performance	Classic render passes		toggle			game		Game settings > Classic render passes				
 DM_VK_COALESCE_PCT	developer	Graphics			text			both						
 DM_VK_COMPILE_TRACE	developer	Diagnostics			text			both						
+DM_VK_COPY_DEFER	advanced	Performance	Keep small copies in the pass	a game is slow on a Mali GPU, or lighting or reflections look wrong there	choice	Off=0;Inside a pass=1;Across passes=2	Across passes with Arm's own driver, off elsewhere	both	Not measured on a phone yet.					
 DM_VK_CRT	developer	Graphics			text			both						
 DM_VK_CRT_LINES	developer	Graphics			text			both						
 DM_VK_CS_ASYNC	developer	Graphics			text			both						

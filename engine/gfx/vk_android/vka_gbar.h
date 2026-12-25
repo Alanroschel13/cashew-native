@@ -83,4 +83,33 @@ static inline int vkgb_host_bar(uint32_t s, uint32_t d, uint32_t src_acc, uint32
     return others ? VKGB_H_WORK : VKGB_H_SINCE_NONE;
 }
 
+// ---------- The barrier at a draw pass's end (DM_VK_BAR_PASS; vka_gbar.c vka_gbar_pass_end) ----------
+// A pass that only drew leaves its barrier due (VKPB_DUE) instead of recording it to every stage: on a tiler such a barrier holds the next pass's vertex and tiling work
+// back until this pass's fragment work is done. What comes next decides: another pass of the game's draws gets one to the fragment side only (vkpb_begin: its vertex work
+// may overlap), unless a vertex-side stage samples an image drawn since the last whole barrier; anything else gets the barrier to every stage, as before. The stages and
+// accesses are kept over narrow barriers (src, acc), so the whole barrier that follows covers every pass since the last one.
+// (X6 Native, dm/gfx/gr/gr_vk.c g_gbar: 42 to 35 ms of GPU time in Pokémon Sword on a Mali-G615)
+enum { VKPB_NOTHING, VKPB_WHOLE, VKPB_NARROW };   // what to record
+typedef struct { uint8_t due; uint32_t src, acc; } vkpb;
+static inline void vkpb_reset(vkpb *p) { p->due = 0; p->src = p->acc = 0; }
+// A pass ended: writes: its shaders stored to memory. The barrier to record now (VKPB_WHOLE, *src / *acc its first scope) or VKPB_NOTHING (left due)
+static inline int vkpb_end(vkpb *p, int on, int writes, uint32_t *src, uint32_t *acc) {
+    p->src |= *src; p->acc |= *acc;
+    if (on && !writes) { p->due = 1; return VKPB_NOTHING; }
+    *src = p->src; *acc = p->acc; vkpb_reset(p); return VKPB_WHOLE;
+}
+// A pass of the game's draws is about to begin. vread: its first draw reads, before the fragment stage, an image drawn since the last whole barrier
+static inline int vkpb_begin(vkpb *p, int vread, uint32_t *src, uint32_t *acc) {
+    if (!p->due) return VKPB_NOTHING;
+    *src = p->src; *acc = p->acc;
+    if (vread) { vkpb_reset(p); return VKPB_WHOLE; }
+    p->due = 0; return VKPB_NARROW;
+}
+// Any other work outside a pass (full: it is a barrier from every stage and write to every stage, which covers what is due)
+static inline int vkpb_work(vkpb *p, int full, uint32_t *src, uint32_t *acc) {
+    if (full) { vkpb_reset(p); return VKPB_NOTHING; }
+    if (!p->due) return VKPB_NOTHING;
+    *src = p->src; *acc = p->acc; vkpb_reset(p); return VKPB_WHOLE;
+}
+
 #endif

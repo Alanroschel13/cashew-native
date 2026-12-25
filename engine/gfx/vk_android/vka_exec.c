@@ -157,6 +157,8 @@ void gpb_set_frame(uint64_t f) {
           vka_rp_bar_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_rp_dfeed_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_gbar_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
+          vka_gbar_pass_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
+          vka_rp_copy_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           oq_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           { char rb[1400]; vka_rs_stats(rb, sizeof rb, n); if (rb[0]) VLOG("%s", rb); }   // DM_RES_SCALE (vka_resscale.inc)
           { void vka_drv_memo_stats(char *b, size_t n); vka_drv_memo_stats(pb, sizeof pb); if (pb[0]) VLOG("%s", pb); }
@@ -2013,14 +2015,21 @@ static int exec(const uint8_t *p, int depth) {   // 1: parked at a wait (g_pk ho
         case OP_COPY_T2B: case OP_COPY_T2T: case OP_REPORT_COUNTER: vka_disp_settle(g_cb); break;   // OP_UPDATE_UB settles only on fallback / flush
         default: break;
         }
+        if (h.op == OP_COPY_B2B && g_cb) {   // DM_VK_COPY_DEFER: a small copy taken without ending the pass
+            uint64_t cs, cd, cn; memcpy(&cs, a, 8); memcpy(&cd, (const uint8_t *)a + 8, 8); memcpy(&cn, (const uint8_t *)a + 16, 8);
+            if (vka_rp_copy_defer(cs, cd, cn)) { mdx_write(); if (g_rcl) rcl_op(h.op, a); if (h.size < 8) return 0; p += h.size; continue; }
+        }
         // flush outside-pass deferred inline uniform updates before the next GPU consumer.
         // OP_SIGNAL_EVENT / OP_FENCE_SYNC publish only on GPU completion (after sub_commit / submission end flush,
         // and any waiter goes through OP_WAIT_EVENT / OP_WAIT_SYNC); OP_REPORT_COUNTER only writes queries or posts
         // completion records; OP_RENDER_COND evaluates rc_known() on the CPU from completed report records.
         if (h.op != OP_UPDATE_UB) {
             switch (h.op) {
-            case OP_DRAW: case OP_DRAW_IDX: case OP_DRAW_TEX: case OP_CLEAR_COLOR: case OP_CLEAR_DS: case OP_CLEAR_TEX: case OP_CLEAR_BUF:
-            case OP_COPY_B2B: case OP_COPY_B2T: case OP_COPY_T2B: case OP_COPY_T2T: case OP_DISPATCH: case OP_DLSS: case OP_BARRIER:
+            case OP_DRAW: case OP_DRAW_IDX: case OP_BARRIER: case OP_CLEAR_COLOR: case OP_CLEAR_DS:   // these read no buffer but a draw, whose reads are checked (ub_hazard): kept over them
+                if (vka_ub_carry()) break;   // DM_VK_COPY_DEFER=2
+                if (!vka_rp_is_open()) vka_ub_flush();
+                break;
+            case OP_DRAW_TEX: case OP_CLEAR_TEX: case OP_CLEAR_BUF: case OP_COPY_B2B: case OP_COPY_B2T: case OP_COPY_T2B: case OP_COPY_T2T: case OP_DISPATCH: case OP_DLSS:
             case OP_WAIT_EVENT: case OP_WAIT_SYNC: case OP_TF_STATE:
                 if (!vka_rp_is_open()) vka_ub_flush();
                 break;
@@ -2119,6 +2128,7 @@ static void gate_ev_wait(const void *a) {   // (on the encoder thread when it is
     vk.vkCmdWaitEvents(ga.cb, 1, &ga.ev, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 1, &mb, 0, NULL, 0, NULL);
 }
 void vka_rp_gate(uint64_t g, VkEvent ev) {
+    { void vka_rp_copy_gated(void); vka_rp_copy_gated(); }   // DM_VK_COPY_DEFER reads no source from here on
     if (g_cb && g_nx < NCHUNK && g_stat_ops > g_sub_ops0) { vka_disp_settle(g_cb); vka_rp_end(); chunk(); }
     if (g > g_gate_next) g_gate_next = g;   // (two gates before a submission: the later one, as gates open in order)
     if (g_cb && ev) {   // (outside a pass: a wait with the host stage may not be in one)

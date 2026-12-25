@@ -850,7 +850,7 @@ final class GameSettings {
             // Describe the game-owned default for an optional presentation cap.
             Profile p = Profile.of(g.titleId);
             if (rc != null) labels[0] = "Recommended (" + Prefs.paceLabel(rc) + ")";
-            else if (FrameRateCaps.ownedBefore(p)) labels[0] = "Default (" + Prefs.paceLabel(FrameRateCaps.defaultLimit(p)) + ")";   // opt-in present pacing and fps_owned_default: 60 fps, 30 without 60
+            else if (FrameRateCaps.ownedBefore(p)) labels[0] = "Default (" + Prefs.paceLabel(Prefs.limitDefault(g.titleId)) + ")";   // opt-in present pacing and fps_owned_default: 60 fps, 30 without 60
             else if (pl > 0) labels[0] = "Default (this game's: " + Prefs.paceLabel(Prefs.paceOf(pl)) + ")";
             else labels[0] = "Default (Settings: " + Prefs.paceLabel(Prefs.paceOf(Prefs.fpsCap(a))) + ")";
             int checked = 0, cur = Prefs.paceCap(a, g.titleId), hz = Prefs.displayMaxHz(a);
@@ -876,9 +876,9 @@ final class GameSettings {
         String[] labels = new String[n + 2];
         Integer rc = Prefs.recCap(a, g.titleId);
         Profile tp = Profile.of(g.titleId);
-        int dflt = FrameRateCaps.targetDefault(tp, Prefs.of(a).contains("fps_cap") ? Prefs.fpsCap(a) : null);
+        int dflt = Prefs.capDefault(a, g.titleId);
         // the profile's own target when the main screen's cap was never set (fps cap audit B3: EA SPORTS FC 27 starts at its 30)
-        labels[0] = rc != null || dflt >= 0 || tp == null ? firstLabel(rc != null ? MainActivity.capLabel(rc) : null, MainActivity.capLabel(Prefs.fpsCap(a))) : "Default (this game's: " + tp.fpsTarget + " fps)";
+        labels[0] = rc != null || dflt >= 0 || tp == null ? firstLabel(rc != null ? MainActivity.capLabel(rc) : null, MainActivity.capLabel(dflt >= 0 ? dflt : Prefs.fpsCap(a))) : "Default (this game's: " + tp.fpsTarget + " fps)";
         labels[1] = MainActivity.capLabel(-1);
         int checked = 0;
         boolean own = Prefs.ownFpsCap(a, g.titleId);

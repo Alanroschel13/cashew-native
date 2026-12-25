@@ -248,7 +248,7 @@ public final class Prefs {
         // opt-in present pacing and fps_owned_default, Game owned until a pick before 0.1.8, start at 60 fps (30 without 60) until the player picks a cap
         // (Game owned among them); before the profile's limit and the main screen's (FrameRateCaps.defaultLimit)
         boolean owned = FrameRateCaps.ownedBefore(p);
-        int defaultCap = owned ? FrameRateCaps.defaultLimit(p) : of(c).getInt("fps_cap", -1);
+        int defaultCap = owned ? limitDefault(titleId) : of(c).getInt("fps_cap", -1);
         int v = FrameRateCaps.normalize(of(c).getInt(gameKey("fps_cap", titleId), r != null ? r : pl > 0 && !owned ? pl : defaultCap), paceMax(titleId));
         if (p != null && !p.fpsModes.isEmpty()) return p.fpsMode(v);
         return v > 0 && p != null && v < p.fpsLimitMin ? p.fpsLimitMin : v;
@@ -523,10 +523,28 @@ public final class Prefs {
     static int fpsCap(Context c, String titleId) {
         migrateFpsCap(c, titleId);
         Integer r = limited(titleId) ? null : recCap(c, titleId);
-        int dflt = FrameRateCaps.targetDefault(Profile.of(titleId), of(c).contains("fps_cap") ? fpsCap(c) : null);
+        int dflt = capDefault(c, titleId);
         int v = of(c).getInt(gameKey("fps_cap", titleId), r != null ? r : dflt);
         return limited(titleId) ? capOf(v) : FrameRateCaps.targetCap(v, offeredCaps(c, titleId));
     }
+    /** The cap a game starts at on the Dimensity 8300 and 8200 (MT6897, MT6896) until the player picks one: 30 for the games that run between 30 and 60 there, whose
+     *  uneven frames look worse than an even 30 (X6 Native's Auto on these phones); 0: no default of the phone's own */
+    static int phoneCap(String titleId) {
+        if (titleId == null || !strongByDefault()) return 0;
+        switch (titleId.toUpperCase(java.util.Locale.ROOT)) {
+            case "0100ABF008968000": case "01008DB008C2C000":   // Pokémon Sword, Shield
+            case "01001F5010DFA000": return 30;                 // Pokémon Legends: Arceus
+            default: return 0;
+        }
+    }
+    /** The fps_target list's cap with no choice for the game and none recommended: the main screen's when set, else the phone's own, else FrameRateCaps.targetDefault */
+    static int capDefault(Context c, String titleId) {
+        int phone = phoneCap(titleId);
+        if (of(c).contains("fps_cap")) return FrameRateCaps.targetDefault(Profile.of(titleId), fpsCap(c));
+        return phone > 0 ? phone : FrameRateCaps.targetDefault(Profile.of(titleId), null);
+    }
+    /** The frame limit list's cap of a game in FrameRateCaps.ownedBefore until the player picks one */
+    static int limitDefault(String titleId) { int phone = phoneCap(titleId); return phone > 0 ? phone : FrameRateCaps.defaultLimit(Profile.of(titleId)); }
     /** Whether the game starts with a cap chosen for it, its own or the recommended one (a limited game passes DM_FPS_LIMIT only then: GameActivity) */
     static boolean chosenFpsCap(Context c, String titleId) { return ownFpsCap(c, titleId) || recCap(c, titleId) != null; }
 

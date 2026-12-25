@@ -106,7 +106,7 @@ class DefaultLimit(unittest.TestCase):
         prefs = (SRC / 'Prefs.java').read_text(encoding='utf-8')
         pace = body(prefs, 'static int paceCap(Context c, String titleId)')
         self.assertIn('boolean owned = FrameRateCaps.ownedBefore(p);', pace)
-        self.assertIn('int defaultCap = owned ? FrameRateCaps.defaultLimit(p) :', pace)
+        self.assertIn('int defaultCap = owned ? limitDefault(titleId) :', pace)
         self.assertNotIn('GAME_OWNED : of(c)', pace, 'Game owned is no default')
         act = (SRC / 'GameActivity.java').read_text(encoding='utf-8')
         self.assertIn('if (Prefs.chosenFpsCap(this, id) || FrameRateCaps.ownedBefore(prof)) { int pace = Prefs.paceCap(this, id); env.add("DM_FPS_LIMIT=" + limitRate(pace)); }', act,
@@ -114,7 +114,7 @@ class DefaultLimit(unittest.TestCase):
         self.assertIn('List<String> to = Prefs.chosenFpsCap(this, id) ? unknownNotes : quietNotes;', act, 'a default 60 without its variant: the log line, no toast')
         self.assertIn('for (String n : quietNotes) Native.note(n);', act)
         gs = (SRC / 'GameSettings.java').read_text(encoding='utf-8')
-        self.assertIn('labels[0] = "Default (" + Prefs.paceLabel(FrameRateCaps.defaultLimit(p)) + ")"', gs)
+        self.assertIn('labels[0] = "Default (" + Prefs.paceLabel(Prefs.limitDefault(g.titleId)) + ")"', gs)
         self.assertNotIn('"Default (Game owned)"', gs)
 
 

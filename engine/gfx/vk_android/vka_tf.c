@@ -249,6 +249,7 @@ static void tf_copy_barrier(VkCommandBuffer cb) {   // every later reader of the
                        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_TRANSFORM_FEEDBACK_WRITE_BIT_EXT);
 }
 
+int vka_tf_pending(void) { return g_npend != 0; }
 void vka_tf_flush(VkCommandBuffer cb) {
     if (!g_npend) return;
     // order transform feedback writes before transfer reads (pass-end barrier no longer drains ALL_COMMANDS)

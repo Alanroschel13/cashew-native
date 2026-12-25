@@ -139,6 +139,34 @@ int main(void) {
     }
 
 
+    // The barrier at a draw pass's end (vkpb, DM_VK_BAR_PASS): every sequence of up to 7 of: a pass that only draws, one whose first draw samples a drawn image ahead of
+    // the fragment stage, one that stores to memory, other work, a full barrier. Two passes always have a barrier from the first's stages between them, to the fragment side
+    // at least; other work after a pass, a vertex-side read and what follows a storing pass have one to every stage
+    {
+        enum { P_DRAW, P_VREAD, P_STORE, P_WORK, P_FULL, P_N };
+        for (int n = 1; n <= 7 && fails < 5; n++) {
+            long count = 1; for (int k = 0; k < n; k++) count *= P_N;
+            for (int on = 0; on < 2; on++) for (long c = 0; c < count && fails < 5; c++) {
+                vkpb p; vkpb_reset(&p); uint32_t whole = 0, frag = 0;   // the passes (a bit each) ordered against every later stage, against later fragment work
+                uint32_t src, acc, ended = 0, stored = 0; long x = c;
+                for (int k = 0; k < n; k++, x /= P_N) {
+                    int e = (int)(x % P_N), b; uint32_t me = 1u << k;
+                    if (e == P_FULL) { b = vkpb_work(&p, 1, &src, &acc); CHECK(b == VKPB_NOTHING, "a full barrier recorded another"); whole = frag = ended; continue; }
+                    if (e == P_WORK) { b = vkpb_work(&p, 0, &src, &acc); if (b == VKPB_WHOLE) { whole |= src; frag |= src; } CHECK((whole & ended) == ended, "work at %d of %ld (on %d): passes %#x, ordered %#x", k, c, on, ended, whole); continue; }
+                    b = vkpb_begin(&p, e == P_VREAD, &src, &acc);
+                    if (b == VKPB_WHOLE) { whole |= src; frag |= src; } else if (b == VKPB_NARROW) frag |= src;
+                    if (e == P_VREAD && b == VKPB_NOTHING) CHECK((whole & ended) == ended, "a vertex-side read with nothing due at %d of %ld", k, c);   // (as vka_draw.c: only images drawn since the last whole barrier count)
+                    if (e == P_VREAD) CHECK((whole & ended) == ended, "vertex-side read at %d of %ld (on %d): passes %#x, ordered %#x", k, c, on, ended, whole);
+                    CHECK((frag & ended) == ended && (whole & stored) == stored, "pass at %d of %ld (on %d): passes %#x, fragment %#x; stored %#x, whole %#x", k, c, on, ended, frag, stored, whole);
+                    ended |= me; if (e == P_STORE) stored |= me;
+                    src = acc = me; b = vkpb_end(&p, on, e == P_STORE, &src, &acc);
+                    if (b == VKPB_WHOLE) { whole |= src; frag |= src; }
+                    CHECK(on || b == VKPB_WHOLE, "DM_VK_BAR_PASS=0 left a barrier due");
+                }
+            }
+        }
+    }
+
     // Every sequence of up to 8 commands, with the switch on and off
     int seq[8], total = 0;
     for (int n = 1; n <= 8 && fails < 5; n++) {

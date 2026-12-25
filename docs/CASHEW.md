@@ -45,6 +45,9 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 | Texturas BC convertidas na CPU | Novo: só os formatos que o driver não lê (`engine/gfx/tex/bc_decode.c`, `etc_encode.c`) | Avançado › BC texture conversion, `DM_VK_BC_DECODE=0` |
 | Pontos pretos por NaN, limite em ±65000 | Novo: `vka_nanfix.h`, ligado no driver da Arm | Avançado › Black dot fix, `DM_VK_NAN_FIX=0` |
 | Threads fora dos núcleos fracos; clock ilegível no HyperOS | Novo: núcleo forte medido pela capacidade (`cpu_place.h`); ligado de fábrica no MT6897 e no MT6896 | Use fast cores; `DM_CPU_NO_LITTLE=0` |
+| Barreira estreita entre passes que só desenham (GPU 42 → 35 ms no Sword) | Novo: `DM_VK_BAR_PASS` (`vka_gbar.h`, vkpb). O fim do passe segura só os fragmentos do seguinte; antes segurava tudo | Avançado › Overlap render passes, `DM_VK_BAR_PASS=0` |
+| Cópias pequenas dentro do passe (`DM_GR_CBFWD`, cerca de 220 por quadro na Wild Area) | Novo: `DM_VK_COPY_DEFER`. A cópia entra na fila das atualizações de constantes e atravessa os passes sem barreira | Avançado › Keep small copies in the pass, `DM_VK_COPY_DEFER=0` |
+| Auto = 30 fps na Mali | Novo: Sword, Shield e Legends: Arceus começam em 30 no MT6897 e no MT6896 (`Prefs.phoneCap`) | Frame rate cap do jogo |
 | (faltava no Peanuts) memória do jogo no driver da Arm | Novo: memória dividida por dma-buf quando o driver não tem mapas posicionados (`vka_fd_alias.h`) | `DM_VK_DMAHEAP=0` |
 
 ### Já existia no Peanuts
@@ -52,14 +55,16 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 | Do registro | No Peanuts |
 |---|---|
 | Quadro enviado em partes de 150 desenhos (`DM_GR_SPLIT`) | `DM_VK_CHUNK_PASS`, 150 de fábrica; linha Split long passes no menu |
-| Barreiras estreitas | `DM_VK_BAR_SCOPED`, `DM_VK_BAR_NARROW` |
+| Barreiras estreitas entre dispatches (não entre passes: veja acima) | `DM_VK_BAR_SCOPED`, `DM_VK_BAR_NARROW` |
+| Pipelines em segundo plano | Background pipelines, ligado de fábrica |
 | 3 threads de pipeline | `DM_VK_PSO_SLOTS`, 4 fora do Turnip |
 | Espera ativa nas travas (`DM_SVC_SPIN_US`) | `PN_LOCK_SPIN=<µs>`, 0 de fábrica: ainda não foi medido neste motor |
 | Preempção no mesmo núcleo | chave `core_preempt` do perfil |
 
 ### Não veio, e por quê
 
-- `DM_GR_LAYERED`, `DM_GR_CBFWD`, `DM_NR_VDROP_NOFS`, Steady picture, `mali_lit_standin`: são de partes do motor `dm` que não existem aqui.
+- Cubos de reflexo em camadas (`DM_GR_LAYERED`, 158 → 68 passes no Sword): **ainda falta**. Exige juntar as seis faces num passe só e reescrever os shaders delas. As duas linhas novas acima tiram as barreiras desses passes, não os passes.
+- `DM_NR_VDROP_NOFS`, Steady picture, `mali_lit_standin`: são de partes do motor `dm` que não existem aqui.
 - LOD, sombras e grama de Sword, Scarlet e Arceus: usam endereços fixos de cada versão do jogo.
 - O que o registro reprovou: `SYNC_LAG`, rodízio dos cubos, prioridade -10 na thread principal.
 

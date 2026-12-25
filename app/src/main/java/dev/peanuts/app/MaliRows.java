@@ -17,6 +17,10 @@ final class MaliRows {
                 "For textures this GPU cannot read. Smaller helps when memory runs out. From the next start."));
         add.accept(row(a, g, done, "✂️", "Split long passes", "DM_VK_CHUNK_PASS", new String[] {"Off", "Every 80 draws", "Every 150 draws", "Every 300 draws"}, new String[] {"0", "80", "150", "300"},
                 "Sends long frames to the GPU in parts. Fewer draws a part can stop a GPU reset. From the next start."));
+        add.accept(row(a, g, done, "🚧", "Overlap render passes", "DM_VK_BAR_PASS", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                "Lets the GPU start a pass before the last one is done. Turn off if objects flicker. From the next start."));
+        add.accept(row(a, g, done, "📋", "Keep small copies in the pass", "DM_VK_COPY_DEFER", new String[] {"Off", "Inside a pass", "Across passes"}, new String[] {"0", "1", "2"},
+                "Fewer passes in Pokémon Sword and Shield. Turn off if lighting or reflections look wrong. From the next start."));
     }
 
     private static Ui.Setting row(MainActivity a, Game g, Runnable done, String emoji, String title, String env, String[] names, String[] values, String note) {

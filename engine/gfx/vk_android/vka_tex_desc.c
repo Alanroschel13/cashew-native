@@ -749,6 +749,15 @@ int vka_tex_id_in_pass_rec(int id, uint8_t dim) {
     }
     return vka_tex_id_in_pass(id);
 }
+int vka_tex_id_fresh_rec(int id, uint8_t dim) {
+    if (id <= 0 || !vka_gbar_fresh_any()) return 0;
+    if (id < (1 << 20) && VKA_ENV("DM_VK_TEX_MEMO", 1)) { const vmemo *m = vm_slot(id, dim); if (vm_hit(m, id, dim) && m->im) return vka_gbar_fresh(m->im); }
+    pthread_mutex_lock(&g_tmu);
+    int r = 0; const treg_ent *te = treg_lookup(id);
+    if (te->t.serial) { smap_ent *e = map_get(te->t.serial); if (e && e->im) r = vka_gbar_fresh(e->im); }
+    pthread_mutex_unlock(&g_tmu);
+    return r;
+}
 // vka_tex_id_view for the recording thread (one thread at a time: the replay worker, or the submitting thread inline), with the memo; storage images take the full path
 VkImageView vka_tex_id_view_rec(int id, VkCommandBuffer cb, uint8_t dim, int storage, VkFormat *actual) {   // these views are always in GENERAL
     if (storage || id <= 0 || id >= (1 << 20) || !VKA_ENV("DM_VK_TEX_MEMO", 1)) return id_view(id, cb, dim, storage, NULL, VK_FORMAT_UNDEFINED, actual, NULL);
