@@ -484,6 +484,23 @@ static void rec_start(void) {
     LOG("DM_REC: recording player 1's input to %s as DM_KEYS steps in presented frames", e);
 }
 
+// The camera stick's sensitivity (DM_CAMERA_SENS, the launcher's Camera stick speed): the right stick's deflection times a factor, its direction kept and its length held at
+// the stick's end. Applied to what the controllers and the touch controls give, before DM_REC (a recording has what the game read), never to scripted input
+static _Atomic float g_cam_sens = 1; static pthread_once_t g_cam_once = PTHREAD_ONCE_INIT;
+static void cam_env(void) { const char *e = getenv("DM_CAMERA_SENS"); float f = e ? (float)atof(e) : 0; if (f > 0) atomic_store(&g_cam_sens, f > 4 ? 4 : f); }
+void dm_camera_sens(float f) { pthread_once(&g_cam_once, cam_env); if (f > 0) atomic_store(&g_cam_sens, f > 4 ? 4 : f); }   // live, from the in-game panel (after the env's value)
+static void cam_scale(int32_t *x, int32_t *y) {
+    pthread_once(&g_cam_once, cam_env);
+    float f = atomic_load_explicit(&g_cam_sens, memory_order_relaxed);
+    if (f == 1 || (!*x && !*y)) return;
+    float fx = *x * f, fy = *y * f, l = sqrtf(fx * fx + fy * fy);
+    if (f > 1 && l > 32767) {   // held at the end; a square stick's corner, longer than that already, keeps its own length
+        float own = sqrtf((float)*x * *x + (float)*y * *y), end = own > 32767 ? own : 32767;
+        fx *= end / l; fy *= end / l;
+    }
+    *x = (int32_t)lrintf(fx < -32767 ? -32767 : fx > 32767 ? 32767 : fx); *y = (int32_t)lrintf(fy < -32767 ? -32767 : fy > 32767 ? 32767 : fy);
+}
+
 static void fill(NpadState *s, uint32_t id, uint32_t style) {
     styles_now("[RED] the game reads a controller's state without having set its supported styles");   // a no-op once they are set
     memset(s, 0, sizeof *s);
@@ -502,6 +519,7 @@ static void fill(NpadState *s, uint32_t id, uint32_t style) {
         b |= atomic_load(&g_pad_btn[p]) | atomic_exchange(&g_pad_latch[p], 0);
         uint64_t v = atomic_load(&g_pad_axes[p]); for (int i = 0; i < 4; i++) a[i] = pick(a[i], ax(v, i));
     }
+    cam_scale(&a[2], &a[3]);
     if (!pl) {   // the physical sources so far (DM_REC records them, DM_BTN_SHAKE only from player 1's own controller and the keyboard, as shake_note), then the scripted path
         if (atomic_load_explicit(&g_rec_on, memory_order_relaxed)) rec_read((b & 0xffffull) | ((atomic_load(&g_btn) | atomic_load(&g_pad_btn[0])) & DM_BTN_SHAKE), a);
         b |= atomic_load(&g_sc_btn) | atomic_exchange(&g_sc_latch, 0);

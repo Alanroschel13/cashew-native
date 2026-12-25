@@ -56,6 +56,8 @@ void nxhost_prewarm_skip(void);
 #pragma weak nxhost_motion_start
 #pragma weak nxhost_motion_stop
 #pragma weak nxhost_motion_rotation
+#pragma weak nxhost_camera_sens
+void nxhost_camera_sens(float factor);
 #pragma weak nxhost_motion_sens
 void nxhost_motion_sens(float factor);
 #pragma weak nxhost_lifecycle
@@ -527,6 +529,7 @@ JNIEXPORT jboolean JNICALL Java_dev_peanuts_app_Native_padMotion(JNIEnv *env, jc
 }
 JNIEXPORT jboolean JNICALL Java_dev_peanuts_app_Native_motionStart(JNIEnv *env, jclass cls) { (void)env; (void)cls; return nxhost_motion_start ? nxhost_motion_start() : JNI_FALSE; }
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_motionStop(JNIEnv *env, jclass cls) { (void)env; (void)cls; if (nxhost_motion_stop) nxhost_motion_stop(); }
+JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_cameraSens(JNIEnv *env, jclass cls, jfloat f) { (void)env; (void)cls; if (nxhost_camera_sens) nxhost_camera_sens(f); }
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_motionSens(JNIEnv *env, jclass cls, jfloat f) { (void)env; (void)cls; if (nxhost_motion_sens) nxhost_motion_sens(f); }
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_motionRotation(JNIEnv *env, jclass cls, jint r) { (void)env; (void)cls; if (nxhost_motion_rotation) nxhost_motion_rotation(r); }
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_lifecycle(JNIEnv *env, jclass cls, jint ev) { (void)env; (void)cls; if (nxhost_lifecycle) nxhost_lifecycle(ev); }

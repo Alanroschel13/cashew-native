@@ -38,6 +38,13 @@ public final class CompanionCrt {
         "  float edge = e.x * e.y;\n" +
         "  if (edge <= 0.0) return half4(0.0, 0.0, 0.0, 1.0);\n" +
         "  float3 col = content.eval(rect.xy + l * rect.zw).rgb;\n" +
+        "  if (k2.w > 2.5) {\n" +   // the colour looks, without crt.frag's sharpening: the page is not scaled up here
+        "    float l0 = dot(col, float3(0.2126, 0.7152, 0.0722));\n" +
+        "    float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));\n" +
+        "    float3 g = k2.w < 3.5 ? (mix(float3(l0), col, 1.0 + 0.35 * (1.0 - sat)) - 0.5) * 1.06 + 0.5\n" +
+        "                          : mix(float3(l0), (col - 0.5) * 1.12 + 0.5, 1.08) * float3(1.02, 1.0, 0.97);\n" +
+        "    return half4(half3(clamp(g, 0.0, 1.0) * edge), 1.0);\n" +
+        "  }\n" +
         "  if (k2.w > 1.5) {\n" +
         "    float2 a = p * (k.x / rect.w) * 6.2831853;\n" +
         "    float yf = (16.0 + sin(a.y)) / 17.0;\n" +
@@ -71,7 +78,7 @@ public final class CompanionCrt {
 
     /** vka_present.c crt_copy's looks, by DM_VK_CRT: rows, scanline strength, mask strength, curvature, vignette, brightness, look */
     static final float[][] LOOKS = {{0}, {360, 0.55f, 0, 0, 0, 1.20f, 0}, {270, 0.70f, 0.30f, 0, 0.20f, 1.40f, 0}, {270, 0.70f, 0.30f, 0.035f, 0.40f, 1.45f, 0},
-                                    {270, 0, 0, 0, 0, 1, 1}, {180, 0, 0, 0, 0, 1, 2}};
+                                    {270, 0, 0, 0, 0, 1, 1}, {180, 0, 0, 0, 0, 1, 2}, {270, 0, 0, 0, 0, 1, 3}, {270, 0, 0, 0, 0, 1, 4}};
 
     /** The rows a look draws over a picture h pixels high: at most one per 3 pixels, as crt_copy keeps them */
     static float rows(int mode, float h) { return Math.max(1f, Math.min(LOOKS[mode][0], h / 3f)); }

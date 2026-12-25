@@ -8,9 +8,29 @@ layout(push_constant) uniform P {
     vec2 size;   // the letterbox in pixels (dw, dh)
     vec4 uv;     // texture coordinates = uv.xy + l * uv.zw for the letterbox's own l in 0..1 (uv.w < 0: the texture is stored bottom-up)
     vec4 k;      // scanlines over the height, scanline strength 0..1, mask strength 0..1, curvature
-    vec4 k2;     // vignette strength, brightness, the mask's pitch in pixels, 1 = the dot-matrix look, 2 = the LCD3x look (k.x is then their rows of cells)
+    vec4 k2;     // vignette strength, brightness, the mask's pitch in pixels, 1 = the dot-matrix look, 2 = the LCD3x look (k.x is then their rows of cells), 3 = vibrant and 4 = cinematic colours
 } pc;
 layout(location = 0) out vec4 o;
+
+// The colour looks, after the X6 Native engine's upscaler (GPL-3.0-or-later): vibrant lifts muted colours more than vivid ones, with a touch of contrast;
+// cinematic has stronger contrast and a slightly warm tone. They take the upscaler's place, so the picture is sharpened a little, held inside its neighbours' range
+vec3 grade(vec2 at, vec3 c, float look) {
+    vec2 t = 1.0 / vec2(textureSize(tex, 0));
+    vec3 n = texture(tex, at - vec2(0.0, t.y)).rgb, s = texture(tex, at + vec2(0.0, t.y)).rgb, e = texture(tex, at + vec2(t.x, 0.0)).rgb, w = texture(tex, at - vec2(t.x, 0.0)).rgb;
+    vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
+    vec3 room = clamp(min(lo, 1.0 - hi) / max(hi, vec3(1.0 / 1024.0)), 0.0, 1.0);
+    c = clamp(c + sqrt(room) * 0.7 * (4.0 * c - n - s - e - w) * 0.25, lo, hi);
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    if (look < 3.5) {
+        float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+        c = mix(vec3(l), c, 1.0 + 0.35 * (1.0 - sat));
+        c = (c - 0.5) * 1.06 + 0.5;
+    } else {
+        c = (c - 0.5) * 1.12 + 0.5;
+        c = mix(vec3(l), c, 1.08) * vec3(1.02, 1.0, 0.97);
+    }
+    return clamp(c, 0.0, 1.0);
+}
 
 void main() {
     ivec2 q = ivec2(gl_FragCoord.xy);
@@ -25,6 +45,7 @@ void main() {
     float edge = e.x * e.y;
     if (edge <= 0.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec3 col = texture(tex, pc.uv.xy + l * pc.uv.zw).rgb;
+    if (pc.k2.w > 2.5) { o = vec4(grade(pc.uv.xy + l * pc.uv.zw, col, pc.k2.w) * edge, 1.0); return; }
     // Dot matrix: a handheld LCD's round dots, after Themaister's public-domain dot shader (libretro handheld/shaders/dot.slang, its defaults: gamma 2.4,
     // shine 0.05, blend 0.65, soft 0, so its nine samples are one). Square cells, k.x rows of them over the height, at least 3 screen pixels each
     // LCD3x: an LCD's red, green and blue subpixel columns and faint rows, after Gigaherz's public-domain lcd3x shader (libretro handheld/shaders/lcd3x.slang,

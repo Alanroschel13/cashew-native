@@ -95,6 +95,9 @@ final class Native {
 
     static native void motionStop();
 
+    /** The in-game panel's Camera stick speed, live (a factor: 1 = the stick as it is). */
+    static native void cameraSens(float factor);
+
     /** The in-game panel's Motion sensitivity, live (a factor: 1 = the real turn). */
     static native void motionSens(float factor);
 

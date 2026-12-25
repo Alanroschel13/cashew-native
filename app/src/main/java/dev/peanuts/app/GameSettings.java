@@ -181,6 +181,7 @@ final class GameSettings {
         advanced.info = "For testing and troubleshooting.";
 
         // ---- Picture ----
+        picture.add(PicturePreset.row(a, g, again));
         List<ResPresets.Preset> rps = ResPresets.presets(prof);
         boolean simple = Prefs.simpleRes(a, id);   // a game with Resolution presets and the tester rows off (Settings › Help): Resolution's choices alone, no Advanced, Upscaler or Dynamic resolution
         if (!rps.isEmpty()) {   // a profile with res_preset rows: one Resolution (window and 3D scene together, ResPresets); Advanced shows the two settings apart
@@ -233,6 +234,9 @@ final class GameSettings {
         }
         if (Prefs.drsGame(id) && !simple)   // the host's dynamic resolution slider: testers only for a game with Resolution presets (Quality is the game's own dynamic resolution)
             speed.add(track(recRows, Recommend.DRS, new Ui.Setting(a, "📏", "Dynamic resolution", v -> drs(a, g, again)).value(drsValue(Prefs.drs(a, id))).chevron(a)));
+        if (Prefs.sustainedHere(a))   // Android's sustained performance mode (GameActivity), where the phone has it
+            speed.add(new Ui.Setting(a, "🌡️", "Steady clocks", null).toggle(a, Prefs.sustained(a, id), (b, on) -> Prefs.sustained(a, id, on))
+                    .says("Lower, even speed for long play", "Full speed until the phone gets warm"));
         if (BuildConfig.NX_LSFG)   // the generator for this game (Lsfg.choice), a list as the Upscaler's; its target, multiplier and motion estimation stay Settings' for every game
             speed.add(new Ui.Setting(a, "✨", "Frame generation", v -> frameGen(a, g, again)).value(Lsfg.summary(a, id)).chevron(a));
         speed.add(track(recRows, Recommend.DRIVER, new Ui.Setting(a, "🎮", "GPU driver", v -> dev.peanuts.ui.DriverActivity.openForGame(a, g.titleId, g.name)).value(driverShort(a, id)).chevron(a)));   // the full GPU driver page, scoped to this game
@@ -318,6 +322,7 @@ final class GameSettings {
             controls.add(new Ui.Setting(a, "🧩", "Controller layout", v -> controllerLayout(a, g, again))
                     .value(dev.peanuts.touch.KitLayouts.label(touch, id, dev.peanuts.touch.KitLayouts.choice(touch, id))).chevron(a));
         controls.add(new Ui.Setting(a, "🎯", "Motion sensitivity", v -> motionSens(a, g, again)).value(Prefs.MOTION_NAMES[Prefs.motionSens(a, id)]).note("How far the phone's gyro turns the aim; from the next start").chevron(a));
+        controls.add(new Ui.Setting(a, "🎥", "Camera stick speed", v -> cameraSens(a, g, again)).value(Prefs.cameraName(Prefs.cameraSens(a, id))).note("How far the right stick turns the camera; from the next start").chevron(a));
         // the Xbox button labels row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
 
         // ---- Advanced: for testers ----
@@ -335,6 +340,7 @@ final class GameSettings {
                 .says("Texture data in a file: needs GBs free", "Texture data in compressed RAM"));
         advanced.add(new Ui.Setting(a, "⚡", "Use fast cores", null).toggle(a, Prefs.pinThreads(a, id), (b, on) -> Prefs.pinThreads(a, id, on))
                 .says("Busy threads off the small cores", "Android places the threads"));
+        MaliRows.add(a, g, again, advanced::add);
         advanced.add(new Ui.Setting(a, "⏸️", "Pause on return", null).toggle(a, Prefs.pauseOnReturn(a, id), (b, on) -> Prefs.pauseOnReturn(a, id, on))
                 .says("Back from the background: paused until a tap", "Back from the background: runs at once"));
         Ui.Setting advRow = new Ui.Setting(a, "🛠️", "Advanced switches", null).chevron(a);   // every switch for this game, by area, with search (AdvancedPage.java)
@@ -964,6 +970,12 @@ final class GameSettings {
     private static void motionSens(MainActivity a, Game g, Runnable done) {   // the phone's gyro scale (Prefs.MOTION_PCT, DM_MOTION_SENS); read when the game starts
         StepSlider.dialog(a, "Motion sensitivity", " · " + g.name, Prefs.MOTION_NAMES, Prefs.motionSens(a, g.titleId), "Slower", "Faster",
                           Prefs.MOTION_NAMES[Prefs.MOTION_DEFAULT], Prefs.ownMotionSens(a, g.titleId), v -> Prefs.motionSens(a, g.titleId, v), done);
+    }
+    private static void cameraSens(MainActivity a, Game g, Runnable done) {   // the right stick's factor (Prefs.CAMERA_PCT, DM_CAMERA_SENS); the in-game panel changes it live
+        String[] names = new String[Prefs.CAMERA_PCT.length];
+        for (int i = 0; i < names.length; i++) names[i] = Prefs.cameraName(i);
+        StepSlider.dialog(a, "Camera stick speed", " · " + g.name, names, Prefs.cameraSens(a, g.titleId), "Slower", "Faster",
+                          names[Prefs.CAMERA_DEFAULT], Prefs.ownCameraSens(a, g.titleId), v -> Prefs.cameraSens(a, g.titleId, v), done);
     }
     private static void drs(MainActivity a, Game g, Runnable done) {   // the render size's range (Prefs.DRS), from the next start; the in-game panel changes it live
         DrsSlider.dialog(a, " · " + g.name, Prefs.drs(a, g.titleId), firstLabel(recLabel(Prefs.DRS_NAMES, Recommend.DRS_VALUES, Prefs.rec(a, g.titleId, Recommend.DRS)), Prefs.DRS_NAMES[Prefs.drs(a)]), Prefs.ownDrs(a, g.titleId), v -> Prefs.drs(a, g.titleId, v), done);

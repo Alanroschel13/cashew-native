@@ -53,7 +53,12 @@ public final class Prefs {
     static boolean rumble(Context c, String titleId) { return of(c).getBoolean(gameKey("rumble", titleId), rumble(c)); }
     static void rumble(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("rumble", titleId), on).commit(); }
     /** Use fast cores (Native.pinThreads): the main screen's default (off: not measured yet, and it may work against the ADPF hint session of vka_perf.c), then each game's own */
-    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", false); }
+    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", strongByDefault()); }
+    /** On from the start on the Dimensity 8300 and 8200 (MT6897, MT6896), as the X6 Native apps have it: four small cores that Android gives the game's threads to */
+    private static boolean strongByDefault() {
+        String s = android.os.Build.SOC_MODEL.toLowerCase(java.util.Locale.ROOT);
+        return s.startsWith("mt6897") || s.startsWith("mt6896");
+    }
     static void pinThreadsDefault(Context c, boolean on) { of(c).edit().putBoolean("pin_threads", on).commit(); }
     static boolean pinThreads(Context c, String titleId) { return of(c).getBoolean(gameKey("pin_threads", titleId), pinThreads(c)); }
     static void pinThreads(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("pin_threads", titleId), on).commit(); }
@@ -251,7 +256,7 @@ public final class Prefs {
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
     static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }
     /** Game settings › Reset to defaults: every choice of the game's own back to the main screen's default (Extra environment's lines stay) */
-    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "fg_choice", "lsfg"};   // console_mode (ScreenMode), res_scale (ResScale); fg_choice: the frame generator (Lsfg.choice), lsfg: its older on / off (moved by Lsfg.migrate)
+    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "crt_mode", "camera_pct", "sustained", "pin_threads", "vk_pso_async", "console_mode", "res_scale", "fg_choice", "lsfg"};   // console_mode (ScreenMode), res_scale (ResScale); fg_choice: the frame generator (Lsfg.choice), lsfg: its older on / off (moved by Lsfg.migrate)
     static void resetGame(Context c, String titleId) {
         SharedPreferences.Editor e = of(c).edit();
         for (String k : GAME_SETTINGS) e.remove(gameKey(k, titleId));
@@ -568,6 +573,26 @@ public final class Prefs {
         return best;
     }
     static float motionFactor(Context c, String titleId) { return MOTION_PCT[motionSens(c, titleId)] / 100f; }
+    /** Game settings › Controls › Camera stick speed: the right stick's deflection times a step of CAMERA_PCT (100 % = the stick as it is); DM_CAMERA_SENS */
+    static final int[] CAMERA_PCT = {50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200};
+    static final int CAMERA_DEFAULT = 5;
+    static String cameraName(int i) { return CAMERA_PCT[i] + "%"; }
+    static boolean ownCameraSens(Context c, String titleId) { return of(c).contains(gameKey("camera_pct", titleId)); }
+    static int cameraSens(Context c, String titleId) {
+        int pct = of(c).getInt(gameKey("camera_pct", titleId), 100);
+        for (int i = 0; i < CAMERA_PCT.length; i++) if (CAMERA_PCT[i] == pct) return i;
+        return CAMERA_DEFAULT;
+    }
+    static void cameraSens(Context c, String titleId, Integer v) {
+        if (v == null) of(c).edit().remove(gameKey("camera_pct", titleId)).commit(); else of(c).edit().putInt(gameKey("camera_pct", titleId), CAMERA_PCT[v]).commit();
+    }
+    /** Game settings › Speed › Steady clocks: Android's sustained performance mode for the game's window (GameActivity), where the phone has it. Off by default */
+    static boolean sustained(Context c, String titleId) { return of(c).getBoolean(gameKey("sustained", titleId), false); }
+    static void sustained(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("sustained", titleId), on).commit(); }
+    static boolean sustainedHere(Context c) {
+        android.os.PowerManager p = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        return p != null && p.isSustainedPerformanceModeSupported();
+    }
     /** null removes the game's own choice */
     static void motionSens(Context c, String titleId, Integer v) {
         if (v == null) of(c).edit().remove(gameKey("motion_pct", titleId)).commit(); else of(c).edit().putInt(gameKey("motion_pct", titleId), MOTION_PCT[v]).commit();

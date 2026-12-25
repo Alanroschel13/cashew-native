@@ -49,7 +49,7 @@ final class SidePanel extends FrameLayout {
     static String[] TAB_NAMES = {"Performance", "Display", "Controls", "General"};   // not final, ModsPanel.opening puts Mods between Controls and General
     static int TAB_PERF = 0, TAB_DISPLAY = 1, TAB_CONTROLS = 2, TAB_GENERAL = 3;   // not final: ModsPanel puts Peanuts first, Cheats and Mods before Controls, General last
     private int tab = TAB_PERF;
-    private static final int FOCUS = 0xFFFFD54F;   // the tab bar's selected tab and the focus frame: a banana yellow, dark text on it
+    private static final int FOCUS = 0xFF4FD1FF;   // the tab bar's selected tab and the focus frame: a banana yellow, dark text on it
 
     // A controller: its confirm and back keys (padButtons), the held direction and its repeat
     private int confirm = KeyEvent.KEYCODE_BUTTON_B, back = KeyEvent.KEYCODE_BUTTON_A;
@@ -85,10 +85,10 @@ final class SidePanel extends FrameLayout {
         scroll.addView(box);
         LinearLayout sh = new LinearLayout(a);   // the tab bar fixed at the top, the tab's rows scrolling under it
         sh.setOrientation(LinearLayout.VERTICAL);
-        sh.setBackgroundColor(0xF0202124);
+        sh.setBackgroundColor(0xF00B0D11);
         tabs = new LinearLayout(a);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setBackgroundColor(0xFF2D2E31);
+        tabs.setBackgroundColor(0xFF14171D);
         sh.addView(tabs, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         sh.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         addView(sh, new LayoutParams(PanelLook.widthPx(Prefs.panelSize(a), dp, a.getResources().getDisplayMetrics().widthPixels), LayoutParams.MATCH_PARENT, Gravity.END));
@@ -253,7 +253,7 @@ final class SidePanel extends FrameLayout {
         if (row && now == firstRow()) scroll.smoothScrollTo(0, 0);   // the first row brings what stands over it back into sight
         float dp = getResources().getDisplayMetrics().density;
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(0x26FFD54F);
+        d.setColor(0x264FD1FF);
         now.setDefaultFocusHighlightEnabled(false);   // the frame alone, no grey veil under it
         android.graphics.drawable.GradientDrawable own = now.getBackground() instanceof android.graphics.drawable.GradientDrawable ? (android.graphics.drawable.GradientDrawable) now.getBackground() : null;
         boolean yellow = own != null && own.getColor() != null && own.getColor().getDefaultColor() == FOCUS;
@@ -280,7 +280,7 @@ final class SidePanel extends FrameLayout {
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);   // one size for every tab, set once the bar is laid out (tabTextSize)
             t.setPadding(pad, 0, pad, 0);
             t.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            t.setTextColor(on ? 0xFF000000 : 0xFFE8EAED);
+            t.setTextColor(on ? 0xFF000000 : 0xFFF1F3F6);
             t.setBackgroundColor(on ? FOCUS : 0);
             t.setSelected(on);
             t.setFocusable(true);
@@ -292,7 +292,7 @@ final class SidePanel extends FrameLayout {
         x.setText("×");
         x.setGravity(Gravity.CENTER);
         x.setTextSize(18);
-        x.setTextColor(0xFFE8EAED);
+        x.setTextColor(0xFFF1F3F6);
         x.setFocusable(true);
         x.setOnClickListener(v -> close());
         x.setContentDescription("Close the panel, back to the game");
@@ -818,6 +818,12 @@ final class SidePanel extends FrameLayout {
         ends[0] = "Slow";
         ends[ends.length - 1] = "Fast";
         k.notches(0, "tilt", "Motion sensitivity", "How strongly the game answers when you tilt.", ends, Prefs.motionSens(act, g), i -> Prefs.MOTION_NAMES[i], i -> { Prefs.motionSens(act, g, i); Native.motionSens(Prefs.MOTION_PCT[i] / 100f); });
+
+        String[] cam = new String[Prefs.CAMERA_PCT.length];
+        java.util.Arrays.fill(cam, "");
+        cam[0] = "Slow";
+        cam[cam.length - 1] = "Fast";
+        k.notches(0, "tilt", "Camera stick speed", "How far the right stick turns the camera.", cam, Prefs.cameraSens(act, g), Prefs::cameraName, i -> { Prefs.cameraSens(act, g, i); Native.cameraSens(Prefs.CAMERA_PCT[i] / 100f); });
 
         TouchControls t = rows.touch();
         t.refreshPrefs();   // the rows show what the page may have changed since the game started

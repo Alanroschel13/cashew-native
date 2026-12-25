@@ -34,7 +34,7 @@ public final class FilterPick {
     private FilterPick() {}
 
     /** The filters by CrtFilter.MODES' index */
-    private static final int OFF = 0, SCANLINES = 1, CRT = 2, CURVED = 3, DOTS = 4, LCD = 5;
+    private static final int OFF = 0, SCANLINES = 1, CRT = 2, CURVED = 3, DOTS = 4, LCD = 5, VIBRANT = 6, CINEMATIC = 7;
 
     public static void open(Activity a, String[] names, int at, IntConsumer pick, Runnable closed) {
         Sheet.Body body = new Sheet.Body(a);
@@ -134,6 +134,15 @@ public final class FilterPick {
             p.setColor(0x70000000);
             for (float x = 0; x < w; x += cell) c.drawRect(x, 0, x + cell * 0.22f, h, p);
             for (float y = 0; y < h; y += cell) c.drawRect(0, y, w, y + cell * 0.22f, p);
+        } else if (mode == VIBRANT || mode == CINEMATIC) {   // about crt.frag's grade
+            android.graphics.ColorMatrix m = new android.graphics.ColorMatrix(), k = new android.graphics.ColorMatrix();
+            m.setSaturation(mode == VIBRANT ? 1.25f : 1.08f);
+            float g = mode == VIBRANT ? 1.06f : 1.12f, o = 127.5f * (1 - g);
+            k.set(new float[] {g * (mode == VIBRANT ? 1 : 1.02f), 0, 0, 0, o, 0, g, 0, 0, o, 0, 0, g * (mode == VIBRANT ? 1 : 0.97f), 0, o, 0, 0, 0, 1, 0});
+            m.postConcat(k);
+            p.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
+            c.drawBitmap(src, 0, 0, p);
+            p.setColorFilter(null);
         } else c.drawBitmap(src, 0, 0, p);
         if (mode == CRT || mode == CURVED || mode == LCD) {   // the mask: red, green and blue stripes
             int o = mode == LCD ? 0x96 : 0xC0;   // what a stripe lets through of the other two colours; it darkens, so black stays black

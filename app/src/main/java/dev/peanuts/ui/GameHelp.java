@@ -46,6 +46,12 @@ public final class GameHelp {
         m.put("Button mapping", "Which button of your controller presses which Switch button, for this game. Default follows Settings.");
         m.put("On-screen controller", "The touch buttons for this game: its own Show, Size, sticks and layout. What is not set here follows Settings.");
         m.put("Controller layout", "Which touch layout this game uses: the one for all games, your own for it, or one its build kit brought. A kit's layout is never changed; editing it makes it yours.");
+        m.put("Camera stick speed", "How far the right stick turns the camera. 100% is the stick as it is. The in-game menu changes it at once.");
+        m.put("Picture preset", "Performance, Balanced or Quality: sets the resolution scale, the upscaler and background pipelines together. Each can still be changed on its own.");
+        m.put("Steady clocks", "Asks Android for a lower speed the phone can hold for a long time, instead of a high one that drops when it gets warm.");
+        m.put("Black dot fix", "Keeps broken numbers out of the picture on a Mali GPU, which shows them as black dots or blocks. Auto is on with Arm's own driver.");
+        m.put("BC texture conversion", "Turns textures a Mali GPU cannot read into ones it can. Auto does it only for the formats the driver lacks.");
+        m.put("Split long passes", "Sends long frames to the GPU in parts, so one part is never long enough for the driver to give up on it. Auto splits every 150 draws.");
         m.put("Motion sensitivity", "How far the phone's gyro turns the aim. From the next start.");
         m.put("amiibo", "Lets this game find your amiibo on Peanuts' own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
         // Companion

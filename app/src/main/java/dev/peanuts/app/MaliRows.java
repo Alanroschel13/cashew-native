@@ -1,0 +1,34 @@
+package dev.peanuts.app;
+
+import android.content.Context;
+
+/** Game settings › Advanced on an Arm GPU (Mali, Immortalis): the switches that help on Arm's own driver, by name. Each is an Advanced switch kept for the game; Auto leaves it to the host */
+final class MaliRows {
+    private MaliRows() {}
+
+    /** Whether the phone's own driver is Arm's, from what the readiness check or the launcher's GLES probe found */
+    static boolean here(Context c) { return dev.peanuts.ui.MaliDriver.arm(Prefs.facts(c, Recommend.SYSTEM)); }
+
+    static void add(MainActivity a, Game g, Runnable done, java.util.function.Consumer<Ui.Setting> add) {
+        if (!here(a)) return;
+        add.accept(row(a, g, done, "⚫", "Black dot fix", "DM_VK_NAN_FIX", new String[] {"Off", "What shaders write", "Writes and texture reads"}, new String[] {"0", "1", "2"},
+                "Removes black dots and blocks on a Mali GPU. From the next start."));
+        add.accept(row(a, g, done, "🧱", "BC texture conversion", "DM_VK_BC_DECODE", new String[] {"Off", "Every BC format", "Smaller, lower quality"}, new String[] {"0", "1", "2"},
+                "For textures this GPU cannot read. Smaller helps when memory runs out. From the next start."));
+        add.accept(row(a, g, done, "✂️", "Split long passes", "DM_VK_CHUNK_PASS", new String[] {"Off", "Every 80 draws", "Every 150 draws", "Every 300 draws"}, new String[] {"0", "80", "150", "300"},
+                "Sends long frames to the GPU in parts. Fewer draws a part can stop a GPU reset. From the next start."));
+    }
+
+    private static Ui.Setting row(MainActivity a, Game g, Runnable done, String emoji, String title, String env, String[] names, String[] values, String note) {
+        String own = AdvancedSettings.own(a, env, g.titleId), now = AdvancedSettings.effective(a, env, g.titleId);
+        String[] labels = new String[names.length + 1];
+        labels[0] = "Auto";
+        System.arraycopy(names, 0, labels, 1, names.length);
+        int at = own == null ? 0 : java.util.Arrays.asList(values).indexOf(own) + 1, shown = now == null ? 0 : java.util.Arrays.asList(values).indexOf(now) + 1;
+        return new Ui.Setting(a, emoji, title, v -> new dev.peanuts.ui.Sheet(a).setTitle(title + " \u00b7 " + g.name).setSingleChoiceItems(labels, own != null && at == 0 ? -1 : at, (x, w) -> {
+            AdvancedSettings.set(a, env, g.titleId, w == 0 ? null : values[w - 1]);
+            x.dismiss();
+            done.run();
+        }).setNegativeButton("Cancel", null).show()).value(now != null && shown == 0 ? now : labels[shown]).note(note).chevron(a);
+    }
+}

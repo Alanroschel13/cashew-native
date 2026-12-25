@@ -39,6 +39,25 @@
         <item name="pnWarnTint">@color/pn_classic_warn_tint</item>
     </style>
 
+    <!-- The X6 Native apps' graphite and cyan -->
+    <style name="PeanutsColors.X6" parent="">
+        <item name="pnBg">#FF0B0D11</item>
+        <item name="pnCard">#FF14171D</item>
+        <item name="pnCardStroke">#FF262B35</item>
+        <item name="pnTint">#FF1C2230</item>
+        <item name="pnPrimary">#FF4FD1FF</item>
+        <item name="pnPrimaryDeep">#FF2E9BFF</item>
+        <item name="pnOnPrimary">#FF0B0D11</item>
+        <item name="pnText">#FFF1F3F6</item>
+        <item name="pnText2">#FF9AA3B2</item>
+        <item name="pnAccent">#FF4FD1FF</item>
+        <item name="pnLeaf">#FF5BD6A0</item>
+        <item name="pnOnLeaf">#FF06231A</item>
+        <item name="pnDanger">#FFFF7A6B</item>
+        <item name="pnDangerTint">#FF2E1718</item>
+        <item name="pnWarnTint">#FF2E2513</item>
+    </style>
+
     <!-- True black, the cards only just above it -->
     <style name="PeanutsColors.Black" parent="">
         <item name="pnBg">#FF000000</item>
