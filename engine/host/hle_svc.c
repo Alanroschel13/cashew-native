@@ -1,5 +1,8 @@
 // Horizon kernel system calls (triggered by the SDK runtime once the SDK is loaded). Only what the P1 boot chain needs is implemented: memory layout + heap + query + debug output + timing.
 // Register convention: inputs w1.. / outputs w0=Result, x1=value (GetInfo / SetHeapSize), consistent with the public Horizon ABI.
+#ifdef __ANDROID__
+#include "plat/plat_pipe_copy.h"
+#endif
 #include "dm.h"
 #include <sys/mman.h>
 #include "plat/plat_guestmap.h"
@@ -252,6 +255,11 @@ uint64_t dm_guest_unmapped(uintptr_t a, size_t n) {
 static size_t guest_copy(void *d, const void *s, size_t n) {
     struct iovec l = {d, n}, r = {(void *)s, n};
     ssize_t got = process_vm_readv(getpid(), &l, 1, &r, 1, 0);
+    if (got == (ssize_t)n) return n;
+#ifdef __ANDROID__
+    // Inaccessible, or mapped device memory (a pool on a dma-buf, Mali's system driver): the pipe tells them apart (plat_pipe_copy.h)
+    if (got >= 0 || errno == EFAULT) { if (got < 0) got = 0; return (size_t)got + plat_pipe_copy((uint8_t *)d + got, (const uint8_t *)s + got, n - (size_t)got); }
+#endif
     if (got >= 0) return (size_t)got;
     if (errno == EFAULT) return 0;
     static _Atomic int nred; if (!atomic_fetch_add(&nred, 1)) LOG("[RED] process_vm_readv refused (errno %d): guest pages are copied without fault protection", errno);

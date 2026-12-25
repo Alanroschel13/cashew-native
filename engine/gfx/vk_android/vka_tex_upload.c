@@ -1,5 +1,6 @@
 // Texture uploads from guest storage: tracked, filled, banded and sparse uploads, the parallel upload, zero rows and the same-bytes checks
 #include "vka_tex_int.h"
+#include "vka_bcdec.h"
 static uint64_t g_rows_up;   // bytes of partial row re-uploads (upload_rows_tracked)
 int mem_any(const uint8_t *p, uint64_t n) { uint64_t i = 0, v; for (; i + 8 <= n; i += 8) { memcpy(&v, p + i, 8); if (v) return 1; } for (; i < n; i++) if (p[i]) return 1; return 0; }
 uint64_t g_st_up[4], g_reup;
@@ -113,8 +114,9 @@ int upload_rows_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb, size_t 
     im->stamp = nvn_dirty_now(); nvn_dirty_protect(t->mem, t->L.size);   // stamp, protect, then read (upload_tracked)
     img_edges_take(im);
     if (tbuf) { tbuf_rows_copy(im, t, cb, r0, r1, &g_rows_up); return 1; }   // tbuf (see above)
-    vka_span s; if (!vka_scratch(pitch * (r1 - r0), 16, &s)) return 1;
-    for (uint32_t y = r0; y < r1; y++) memcpy(s.ptr + (size_t)(y - r0) * pitch, t->mem + (size_t)y * st, pitch);
+    vka_span s; uint8_t *g; if (!up_stage(f, bx, r1 - r0, 16, &s, &g)) return 1;
+    for (uint32_t y = r0; y < r1; y++) memcpy(g + (size_t)(y - r0) * pitch, t->mem + (size_t)y * st, pitch);
+    up_stage_done(f, bx, r1 - r0, &s, g);
     uint32_t y0 = r0 * f->bh, y1 = r1 * f->bh > im->h ? im->h : r1 * f->bh;
     VkBufferImageCopy c = {s.off, bx * f->bw, (r1 - r0) * f->bh, {im->aspect, 0, 0, 1}, {0, (int32_t)y0, 0}, {im->w, y1 - y0, 1}};
     vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
@@ -163,9 +165,11 @@ int upload_bands_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb, size_t
                 if (!band_bytes) k1 = nb;
                 uint32_t y0 = k * band_rows, y1 = k1 * band_rows < by ? k1 * band_rows : by;
                 size_t sz = (size_t)(y1 - y0) * pitch;
-                vka_span s; if (!vka_scratch(sz, 16, &s)) { free(bst); return 0; }
-                if (nvn_deswizzle_rows(d, tl, ly, t->mem, s.ptr - (size_t)y0 * pitch, pitch, y0, y1)) {
+                vka_span s; uint8_t *g; if (!up_stage(f, bx, y1 - y0, 16, &s, &g)) { free(bst); return 0; }
+                if (nvn_deswizzle_rows(d, tl, ly, t->mem, g - (size_t)y0 * pitch, pitch, y0, y1)) {
+                    up_stage_drop(f, g);
                     VRED_ONCE("texture serial %llu format %#x target %d: no CPU deswizzle", (unsigned long long)t->serial, d->format, d->target); free(bst); return 0; }
+                up_stage_done(f, bx, y1 - y0, &s, g);
                 uint32_t py0 = y0 * f->bh, py1 = y1 * f->bh > h ? h : y1 * f->bh;
                 VkBufferImageCopy cp = {s.off, bx * f->bw, (y1 - y0) * f->bh, {im->aspect, lv, ly, 1}, {0, (int32_t)py0, 0}, {w, py1 - py0, 1}};
                 vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
@@ -206,7 +210,9 @@ static int zero_src(void) {
 // Block rows [y0, y1) of image level i, layer ly (w x h texels, bx blocks a row, pitch bytes a row) as zero texels from the zero buffer: 0 = not done (no buffer, or a row wider
 // than it), the caller zeroes them through scratch memory
 static int zero_rows(vka_img *im, VkCommandBuffer cb, uint32_t i, uint32_t ly, uint32_t w, uint32_t h, uint32_t bx, size_t pitch, uint32_t y0, uint32_t y1) {
-    const vka_fmt *f = &im->f; uint32_t per = (uint32_t)(ZHALF / pitch);
+    const vka_fmt *f = &im->f;
+    if (f->bc) { if (!vkbc_zero_is_zero(f->bc, f->hblk)) return 0; pitch = (size_t)bx * f->hb; }   // (a converted format: zero blocks that are zero texels, or converted ones through scratch memory)
+    uint32_t per = (uint32_t)(ZHALF / pitch);
     if (!per || !zero_src()) return 0;
     VkBufferImageCopy rg[64]; uint32_t n = 0;
     for (uint32_t y = y0; y < y1; y += per) {
@@ -301,19 +307,22 @@ static void upload_sparse_parts(vka_img *im, VkCommandBuffer cb, uint64_t gen, u
                 any = 1;
                 size_t sz = (size_t)(y1 - y0) * pitch * (is3d ? (im->depth >> i ? im->depth >> i : 1) : 1);
                 if (st == 1 && !is3d && zero_rows(im, cb, i, ly, w, h, bx, pitch, y0, y1)) { zeroed += sz; continue; }
-                vka_span s; if (!vka_scratch(sz, 16, &s)) { VRED("sparse texture serial %llu: no scratch memory for level %u layer %u (%zu bytes)", (unsigned long long)im->serial, lv, ly, sz); goto out; }
-                if (st == 1) { if (is_astc(f->vk)) for (size_t q = 0; q + 16 <= sz; q += 16) memcpy(s.ptr + q, k_astc_zero, 16); else memset(s.ptr, 0, sz); zeroed += sz; }
+                uint32_t gr = (y1 - y0) * (is3d ? (im->depth >> i ? im->depth >> i : 1) : 1); vka_span s; uint8_t *g;
+                if (!up_stage(f, bx, gr, 16, &s, &g)) { VRED("sparse texture serial %llu: no scratch memory for level %u layer %u (%zu bytes)", (unsigned long long)im->serial, lv, ly, sz); goto out; }
+                if (st == 1) { if (is_astc(f->vk)) for (size_t q = 0; q + 16 <= sz; q += 16) memcpy(g + q, k_astc_zero, 16); else memset(g, 0, sz); zeroed += sz; }
                 else {
                     uint64_t so = off + BAND_OFF(k), sl = band_bytes ? BAND_OFF(k1) - BAND_OFF(k) : len;
                     if (so + sl > off + len) sl = off + len - so;
-                    if (sl > cap) { free(part); cap = sl; if (!(part = malloc(cap))) { VRED("sparse texture serial %llu: copy of %llu bytes not allocated", (unsigned long long)im->serial, (unsigned long long)sl); goto out; } }
+                    if (sl > cap) { free(part); cap = sl; if (!(part = malloc(cap))) { up_stage_drop(f, g); VRED("sparse texture serial %llu: copy of %llu bytes not allocated", (unsigned long long)im->serial, (unsigned long long)sl); goto out; } }
                     mapped += sl - nvn_sparse_copy(im->vpool, part, mem + so, sl);
                     if (is_astc(f->vk)) astc_zero_blocks(part, sl);
                     // the deswizzler reads level lv of layer ly at its offset in the whole storage, and writes row y at y * pitch: part holds just this run's bytes
-                    if (nvn_deswizzle_rows(d, lv, ly, (const uint8_t *)((uintptr_t)part - (uintptr_t)so), s.ptr - (size_t)y0 * pitch, pitch, y0, y1)) {
+                    if (nvn_deswizzle_rows(d, lv, ly, (const uint8_t *)((uintptr_t)part - (uintptr_t)so), g - (size_t)y0 * pitch, pitch, y0, y1)) {
+                        up_stage_drop(f, g);
                         VRED_ONCE("texture serial %llu format %#x target %d: no CPU deswizzle", (unsigned long long)im->serial, d->format, d->target); goto out; }
                     up += sz;
                 }
+                up_stage_done(f, bx, gr, &s, g);
                 uint32_t py0 = y0 * f->bh, py1 = y1 * f->bh > h ? h : y1 * f->bh;
                 uint32_t dz = is3d ? (im->depth >> i ? im->depth >> i : 1) : 1;
                 VkBufferImageCopy c = {s.off, bx * f->bw, (y1 - y0) * f->bh, {im->aspect, i, ly, 1}, {0, (int32_t)py0, 0}, {w, py1 - py0, dz}};
@@ -356,7 +365,8 @@ static void upload_(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *n
 // and layer) are cut into runs of block rows (nvn_deswizzle_rows, at least ~64 KB each) that the helpers and the calling thread take in turn; the copies are recorded after
 // all of them, in the same order as before. Only uploads of at least DM_VK_UPLOAD_MT_MIN bytes (default 256 KB): the first uploads of a level's textures came in loading
 // frames, 1-93 textures a frame, all deswizzled on the replay thread one after another
-typedef struct { const nvn_texdesc *d; const uint8_t *src; uint8_t *dst; size_t pitch; uint32_t lv, ly, y0, y1; _Atomic int *bad; } up_part;   // bad: its piece's flag
+typedef struct { const nvn_texdesc *d; const uint8_t *src; uint8_t *dst; size_t pitch; uint32_t lv, ly, y0, y1; _Atomic int *bad;   // bad: its piece's flag
+    const vka_fmt *cf; uint8_t *cdst; uint32_t bx, by, z; } up_part;   // cf: a converted BC format (vka_bcdec.h): the rows go on from dst into cdst, for each of z slices of by rows; d NULL: only that
 // The cursor holds the batch size in its high word and the next index in its low word.
 // Claim both together: a delayed worker can see the same index in a smaller batch where that index is out of bounds.
 // Publishing the cursor makes the parts visible to a successful claim. If the same cursor recurs in a later batch,
@@ -371,6 +381,14 @@ static struct {
     uint64_t gen;
     int nth;
 } UP = {PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_COND_INITIALIZER};
+static int up_part_do(const up_part *q) {
+    if (q->d && nvn_deswizzle_rows(q->d, q->lv, q->ly, q->src, q->dst, q->pitch, q->y0, q->y1)) return 1;
+    if (q->cf) for (uint32_t z = 0; z < q->z; z++) {
+        size_t r = (size_t)z * q->by + q->y0;
+        vkbc_rows(q->cf->bc, q->cf->hblk, q->dst + r * q->pitch, q->pitch, q->bx, q->y1 - q->y0, q->cdst + r * q->bx * q->cf->hb);
+    }
+    return 0;
+}
 static pthread_mutex_t g_up_one = PTHREAD_MUTEX_INITIALIZER;   // one parallel upload at a time (another thread's upload runs on its own thread)
 static void up_run(void) {   // take parts until none is left
     for (;;) {
@@ -380,7 +398,7 @@ static void up_run(void) {   // take parts until none is left
         if (part_index >= part_count) return;
         if (!atomic_compare_exchange_weak(&UP.cursor, &cursor, cursor + 1)) continue;
         up_part *q = &UP.parts[part_index];
-        if (nvn_deswizzle_rows(q->d, q->lv, q->ly, q->src, q->dst, q->pitch, q->y0, q->y1)) { atomic_store(&UP.fail, 1); atomic_store(q->bad, 1); }
+        if (up_part_do(q)) { atomic_store(&UP.fail, 1); atomic_store(q->bad, 1); }
         if (atomic_fetch_add(&UP.done, 1) + 1 == part_count) {
             pthread_mutex_lock(&UP.mu);
             pthread_cond_broadcast(&UP.done_cv);
@@ -421,6 +439,21 @@ static int up_parallel(up_part *p, uint32_t n, int *fail) {
     pthread_mutex_unlock(&g_up_one);
     return 1;
 }
+int up_stage(const vka_fmt *f, uint32_t bx, uint32_t rows, VkDeviceSize align, vka_span *s, uint8_t **g) {
+    if (!f->bc) { if (!vka_scratch((VkDeviceSize)bx * f->bpb * rows, align, s)) return 0; *g = s->ptr; return 1; }
+    if (!(*g = malloc((size_t)bx * f->bpb * rows))) return 0;   // (converted from ordinary memory: staging may be uncached, slow to read back)
+    if (vka_scratch((VkDeviceSize)bx * f->hb * rows, align, s)) return 1;
+    free(*g); *g = NULL; return 0;
+}
+void up_stage_drop(const vka_fmt *f, uint8_t *g) { if (f->bc) free(g); }
+void up_stage_done(const vka_fmt *f, uint32_t bx, uint32_t rows, const vka_span *s, uint8_t *g) {
+    if (!f->bc) return;
+    up_part p[32]; _Atomic int bad = 0; int fail = 0; size_t pitch = (size_t)bx * f->bpb;
+    uint32_t per = (uint32_t)((32768 + pitch - 1) / pitch), least = (rows + 31) / 32, n = 0; if (per < least) per = least; if (!per) per = 1;
+    for (uint32_t y = 0; y < rows; y += per) p[n++] = (up_part){.dst = g, .pitch = pitch, .y0 = y, .y1 = y + per < rows ? y + per : rows, .bad = &bad, .cf = f, .cdst = s->ptr, .bx = bx, .by = rows, .z = 1};
+    if (!up_parallel(p, n, &fail)) for (uint32_t i = 0; i < n; i++) up_part_do(&p[i]);
+    free(g);
+}
 // The block-linear pieces of a texture of at least DM_VK_UPLOAD_MT_MIN bytes, deswizzled in parallel into their scratch spans and copied; 0 = not taken (the serial path does it)
 static int upload_mt(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *nbytes) {
     const nvn_texdesc *d = &t->d; const vka_fmt *f = &im->f;
@@ -433,30 +466,31 @@ static int upload_mt(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *
     }
     int minb = VKA_ENV("DM_VK_UPLOAD_MT_MIN", 256 << 10);
     if (total < (uint64_t)(minb > 0 ? minb : 1) || npieces > 4096 || VKA_ENV("DM_VK_UPLOAD_MT", 3) <= 0) return 0;
-    typedef struct { vka_span s; uint32_t lv, ly, w, h, z, bx, by; size_t pitch; _Atomic int bad; } piece_t;
+    typedef struct { vka_span s; uint8_t *g; uint32_t lv, ly, w, h, z, bx, by; size_t pitch; _Atomic int bad; } piece_t;
     piece_t *pc = malloc(npieces * sizeof *pc); up_part *parts = NULL; uint32_t np = 0, cap = 0;
     if (!pc) return 0;
     uint32_t k = 0;
     for (uint32_t lv = 0; lv < im->levels; lv++) {
         uint32_t w = im->w >> lv ? im->w >> lv : 1, h = im->h >> lv ? im->h >> lv : 1, z = is3d ? (im->depth >> lv ? im->depth >> lv : 1) : 1;
-        uint32_t bx = (w + f->bw - 1) / f->bw, by = (h + f->bh - 1) / f->bh; size_t pitch = (size_t)bx * f->bpb, piece = pitch * by * z;
+        uint32_t bx = (w + f->bw - 1) / f->bw, by = (h + f->bh - 1) / f->bh; size_t pitch = (size_t)bx * f->bpb;
         int rows = nvn_deswizzle_block_rows(d, lv + im->base);   // (the texture's level: image level lv is texture level lv + base, a soft texture's)
-        if (rows < 0 || (uint32_t)rows != by) { free(pc); free(parts); return 0; }   // (a shape the serial path reports)
+        if (rows < 0 || (uint32_t)rows != by) { while (k) up_stage_drop(f, pc[--k].g); free(pc); free(parts); return 0; }   // (a shape the serial path reports)
         for (uint32_t ly = 0; ly < im->layers; ly++, k++) {
-            piece_t *q = &pc[k]; *q = (piece_t){{0}, lv, ly, w, h, z, bx, by, pitch, 0};
-            if (!vka_scratch(piece, 16, &q->s)) goto cut;   // (no scratch: as the serial path, the pieces before it are uploaded)
+            piece_t *q = &pc[k]; *q = (piece_t){{0}, NULL, lv, ly, w, h, z, bx, by, pitch, 0};
+            if (!up_stage(f, bx, by * z, 16, &q->s, &q->g)) goto cut;   // (no scratch: as the serial path, the pieces before it are uploaded)
             // Runs of block rows of at least ~64 KB (all slices of a 3D level in each)
             uint32_t per = (uint32_t)((65536 + pitch * z - 1) / (pitch * z)); if (!per) per = 1;
             for (uint32_t y = 0; y < by; y += per) {
-                if (np == cap) { cap = cap ? cap * 2 : 64; up_part *n2 = realloc(parts, cap * sizeof *parts); if (!n2) { free(pc); free(parts); return 0; } parts = n2; }
-                parts[np++] = (up_part){d, t->mem, q->s.ptr, pitch, lv + im->base, ly, y, y + per < by ? y + per : by, &q->bad};
+                if (np == cap) { cap = cap ? cap * 2 : 64; up_part *n2 = realloc(parts, cap * sizeof *parts); if (!n2) { for (uint32_t j = 0; j <= k; j++) up_stage_drop(f, pc[j].g); free(pc); free(parts); return 0; } parts = n2; }
+                parts[np++] = (up_part){d, t->mem, q->g, pitch, lv + im->base, ly, y, y + per < by ? y + per : by, &q->bad, f->bc ? f : NULL, q->s.ptr, bx, by, z};
             }
         }
     }
 cut:;
     int fail = 0;
-    if (!up_parallel(parts, np, &fail)) { for (uint32_t i = 0; i < np; i++) if (nvn_deswizzle_rows(parts[i].d, parts[i].lv, parts[i].ly, parts[i].src, parts[i].dst, parts[i].pitch, parts[i].y0, parts[i].y1)) { fail = 1; *parts[i].bad = 1; } }
+    if (!up_parallel(parts, np, &fail)) { for (uint32_t i = 0; i < np; i++) if (up_part_do(&parts[i])) { fail = 1; *parts[i].bad = 1; } }
     free(parts);
+    for (uint32_t i = 0; i < k; i++) up_stage_drop(f, pc[i].g);
     // A piece that could not be deswizzled ends the upload there, as on the serial path: the pieces before it are copied, it and those after it are not
     if (fail) VRED_ONCE("texture serial %llu format %#x target %d: no CPU deswizzle", (unsigned long long)t->serial, d->format, d->target);
     uint64_t bytes = 0;
@@ -501,9 +535,9 @@ static void upload_(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *n
             return;
         }
         for (uint32_t ly = 0; ly < (linear ? 1 : im->layers); ly++) {
-            vka_span s; if (!vka_scratch(piece, 16, &s)) { free(part); return; }
-            if (linear) { for (uint32_t y = 0; y < by; y++) memcpy(s.ptr + y * pitch, src + y * stride, pitch); }
-            else if (nvn_deswizzle(d, lv + im->base, ly, src, s.ptr, pitch)) { VRED_ONCE("texture serial %llu format %#x target %d: no CPU deswizzle", (unsigned long long)t->serial, d->format, d->target); free(part); return; }   // (image level lv is texture level lv + base: a soft texture's; a sparse pool's go above)
+            vka_span s; uint8_t *g; if (!up_stage(f, bx, by * z, 16, &s, &g)) { free(part); return; }
+            if (linear) { for (uint32_t y = 0; y < by; y++) memcpy(g + y * pitch, src + y * stride, pitch); }
+            else if (nvn_deswizzle(d, lv + im->base, ly, src, g, pitch)) { up_stage_drop(f, g); VRED_ONCE("texture serial %llu format %#x target %d: no CPU deswizzle", (unsigned long long)t->serial, d->format, d->target); free(part); return; }   // (image level lv is texture level lv + base: a soft texture's; a sparse pool's go above)
             if (d->format >= 0x79 && d->format <= 0x94 && vka_nan_on()) {   // DM_VK_NANSCAN: all-zero blocks of ASTC textures (an all-zero ASTC block is an error block)
                 uint64_t zb = 0, nb = piece / 16; for (uint64_t k = 0; k < nb; k++) if (!mem_any(s.ptr + 16 * k, 16)) zb++;
                 const char *dm = VKA_ENV_STR("DM_VK_NANSCAN_DUMP"); static _Atomic int nd;   // <format>x<w>: level 0 of such textures written to DM_TEMP (diagnostic, at most 64)
@@ -513,6 +547,7 @@ static void upload_(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *n
                 }
                 static _Atomic int nz; if (zb && atomic_fetch_add(&nz, 1) < 64) VLOG("NaN scan: upload of serial %llu format %#x level %u layer %u: %llu of %llu blocks all zero (storage %p)", (unsigned long long)t->serial, d->format, lv, ly, (unsigned long long)zb, (unsigned long long)nb, (const void *)t->mem);
             }
+            up_stage_done(f, bx, by * z, &s, g);
             VkBufferImageCopy c = {s.off, bx * f->bw, by * f->bh, {im->aspect, lv, ly, 1}, {0, 0, 0}, {w, h, z}};
             vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
             bytes += piece;

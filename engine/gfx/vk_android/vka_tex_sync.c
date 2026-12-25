@@ -646,14 +646,16 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // image retirement
         if (!im) continue;                    // its image went with its pool before the copy (rw_cancel_locked)
         if (im->rw_pend) im->rw_pend--;       // (the entry's own reference is let go below)
         if (!im->gpu_owned && !img_pool_dead(im) && !im->rsc) {   // rsc (a region in the texture's pixels: never into a scaled image, which the GPU owns anyway)
-            vka_span s;
-            if (vka_scratch(w->size, 16, &s)) {
+            vka_span s; uint8_t *g; const vka_fmt *wf = &im->f;
+            uint32_t wbx = (w->w + wf->bw - 1) / wf->bw, wby = (w->h + wf->bh - 1) / wf->bh;
+            if (up_stage(wf, wbx, wby, 16, &s, &g)) {
                 if (rw_overlaps(w, rw_since)) { vka_barrier(cb); rw_reset(); rw_since = i; }   // only copies since the last barrier, small ones by texel (rw_overlaps)
-                memcpy(s.ptr, w->data, w->size);
+                memcpy(g, w->data, w->size);   // (w->size = wbx * bpb * wby: gpb_tex_write_region)
+                up_stage_done(wf, wbx, wby, &s, g);
                 VkBufferImageCopy c = {
                     .bufferOffset = s.off,
-                    .bufferRowLength = 0,
-                    .bufferImageHeight = 0,
+                    .bufferRowLength = wbx * wf->bw,   // (rows of whole blocks, also where the texture ends inside one)
+                    .bufferImageHeight = wby * wf->bh,
                     .imageSubresource = {
                         .aspectMask = im->aspect,
                         .mipLevel = w->level,
@@ -867,7 +869,7 @@ static int rt_gpu(vka_img *im, unsigned level, unsigned layer0, const NVNcopyReg
     uint32_t lv = level;
     if (!vka_img_lv(im, &lv) || im->samples > 1 || (im->aspect & ~(VkImageAspectFlags)VK_IMAGE_ASPECT_COLOR_BIT)) return 0;
     int bw, bh, gbpb = nvn_fmt_bpb(im->d.format, &bw, &bh);
-    if (gbpb != im->f.bpb || bw != im->f.bw || bh != im->f.bh) return 0;   // the image is not in the guest's bytes (a substituted format)
+    if (im->f.bc || gbpb != im->f.bpb || bw != im->f.bw || bh != im->f.bh) return 0;   // the image is not in the guest's bytes (a substituted format)
     int is3d = im->d.target == NVN_TEXTURE_TARGET_3D;
     VkDeviceSize n = (VkDeviceSize)wb * hb * nz;
     pthread_mutex_lock(&g_rtmu);

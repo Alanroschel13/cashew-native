@@ -8,6 +8,11 @@ full license text.
 Additional per-component and bundled third-party license notices are listed in
 the Android NOTICE.md and the third_party README.md.
 
+The texture block converters (engine/gfx/tex/bc_decode, engine/gfx/tex/etc_encode)
+and the fix for NaN values in pixel shaders (engine/gfx/vk_android/vka_nanfix.h)
+come from Galar Native and its X6 Native fork, GPL-3.0-or-later:
+Copyright (c) 2026 jhaizhou (d2r-mobile, nxnative) and Galar Native contributors.
+
 ===============================================================================
 Preserved upstream MIT license notice
 ===============================================================================

@@ -1,5 +1,6 @@
 // NVN texture formats as Vulkan formats, their feature cache and the learned view formats (the texture cache's: vka_tex.c)
 #include "vka_tex_int.h"
+#include "vka_bcdec.h"
 
 // ---------- Formats ----------
 typedef struct { VkFormat vk; uint8_t kind, srgb; } fmt_ent;
@@ -76,12 +77,25 @@ static int fmt_of_slow(int nf, vka_fmt *o) {
     fmt_ent e = fmt_ent_of(nf); int bw, bh, bpb = nvn_fmt_bpb(nf, &bw, &bh);
     if (e.vk == VK_FORMAT_D24_UNORM_S8_UINT && !(feats(e.vk) & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) e.vk = VK_FORMAT_D32_SFLOAT_S8_UINT;
     if (e.vk == VK_FORMAT_X8_D24_UNORM_PACK32 && !(feats(e.vk) & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) e.vk = VK_FORMAT_D32_SFLOAT;
+    vkbc_sub bs = {0};
+    if (e.vk >= VK_FORMAT_BC1_RGB_UNORM_BLOCK && e.vk <= VK_FORMAT_BC7_SRGB_BLOCK) {   // a device that samples no BC (Arm's Mali): converted at upload
+        int sw = VKA_ENV("DM_VK_BC_DECODE", -1);
+        int native = (feats(e.vk) & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
+        if (vkbc_wanted(sw, native) && vkbc_pick(e.vk, sw == 2, &bs)) {
+            if (bs.blk && !(feats(bs.vk) & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)) vkbc_pick(e.vk, 0, &bs);   // (no ETC2 / ASTC here: plain texels)
+            static _Atomic int said; if (!atomic_exchange(&said, 1))
+                VLOG("BC textures: %s, converted on the CPU while uploading to %s (DM_VK_BC_DECODE=%d)", native ? "sampled by this driver but conversion was asked for" : "not sampled by this driver",
+                     sw == 2 ? "ETC2 / EAC / ASTC blocks" : "plain texels, 2 to 8 times the memory", sw);
+            if (bs.blk) bc_transcode_fast(1);   // (the full-search encoders take 5 to 9 times as long)
+            e.vk = bs.vk;
+        }
+    }
     if (e.vk == VK_FORMAT_UNDEFINED || !bpb || !(feats(e.vk) & (VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT))) {
         static uint64_t logged[4]; unsigned b = (unsigned)nf & 255;
         if (!(__atomic_fetch_or(&logged[b >> 6], 1ull << (b & 63), __ATOMIC_RELAXED) >> (b & 63) & 1)) VRED("NVN format %#x has no Vulkan format on this device (VkFormat %d)", nf, e.vk);
         return 0;
     }
-    *o = (vka_fmt){e.vk, e.srgb ? srgb_twin(e.vk) : e.vk, e.kind, e.srgb, (uint8_t)bpb, (uint8_t)bw, (uint8_t)bh};
+    *o = (vka_fmt){e.vk, e.srgb ? srgb_twin(e.vk) : e.vk, e.kind, e.srgb, (uint8_t)bpb, (uint8_t)bw, (uint8_t)bh, bs.bc, bs.hb, bs.blk};
     return 1;
 }
 

@@ -34,7 +34,7 @@ static inline int vka_red_repeat(void) { static int n = -1; if (n < 0) { const c
     X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR)
 #define VKA_DEVICE_FNS(X) \
     X(vkGetDeviceQueue) X(vkDeviceWaitIdle) X(vkQueueSubmit) X(vkQueueWaitIdle) X(vkQueueBindSparse) X(vkGetImageSparseMemoryRequirements) \
-    X(vkAllocateMemory) X(vkFreeMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkMapMemory2KHR) X(vkUnmapMemory2KHR) X(vkGetMemoryFdKHR) \
+    X(vkAllocateMemory) X(vkFreeMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkMapMemory2KHR) X(vkUnmapMemory2KHR) X(vkGetMemoryFdKHR) X(vkGetMemoryFdPropertiesKHR) \
     X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkGetBufferDeviceAddress) \
     X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkGetImageMemoryRequirements2) X(vkBindImageMemory) X(vkCreateImageView) X(vkDestroyImageView) \
     X(vkCreateSampler) X(vkDestroySampler) \
@@ -307,9 +307,18 @@ typedef struct {
     VkFormat view;         // the format views and clears use
     uint8_t kind;          // 0 float / unorm / snorm, 1 uint, 2 sint, 3 depth, 4 stencil, 5 depth-stencil
     uint8_t srgb;          // stored as UNORM, cleared with an sRGB-encoded colour
-    uint8_t bpb, bw, bh;
+    uint8_t bpb, bw, bh;   // of the guest's storage (bytes a block, block size in texels)
+    // A BC format this device does not sample, kept as another one (vka_bcdec.h): bc its kind (0: none, the image holds the guest's blocks), hb the bytes a guest block
+    // becomes in the image's format, hblk 1 when the image's format has 4x4 blocks too (ETC2 / EAC / ASTC), 0 when it is
+    // decoded texels, 2 when it is packed texels (BC6H as B10G11R11)
+    int8_t bc; uint8_t hb, hblk;
 } vka_fmt;
 int vka_fmt_of(int nvn_format, vka_fmt *f);         // 0 = no Vulkan format (logged once per format)
+// Staging for rows of guest blocks (bx a row, rows in all, depth slices included). *g is where the guest's bytes go, tightly packed. For most formats it is the span itself; for a converted BC
+// format (vka_bcdec.h) it is a copy in ordinary memory that up_stage_done converts into the span and frees. 0 = no memory
+int up_stage(const vka_fmt *f, uint32_t bx, uint32_t rows, VkDeviceSize align, vka_span *s, uint8_t **g);
+void up_stage_done(const vka_fmt *f, uint32_t bx, uint32_t rows, const vka_span *s, uint8_t *g);
+void up_stage_drop(const vka_fmt *f, uint8_t *g);
 // An image's memory (vka_imgmem.c): space in a shared block (blk, at off, units of 256 bytes) or a dedicated allocation (blk NULL, off 0); size = its memory requirements' size
 // z: zero-shared memory (vka_imem_bind_zero; dm is the shared allocation, freed with its last image)
 // fam: a family allocation (vka_imem_bind_fam; dm is shared by an image family, freed with its last image)

@@ -11,6 +11,7 @@
 #include "../nvn/dmsh_chain.h"
 #include "../nvn/dmsh_chain_vk.h"
 #include "game_profile.h"
+#include "vka_nanfix.h"
 #include "vka_spvpatch.h"
 #include "vka_dynsrc.h"
 #include "plat/plat.h"
@@ -504,6 +505,9 @@ static void prep_words(const dmsh_vk_entry *e, uint64_t key, uint32_t **w, size_
         size_t count = 0;
         uint32_t *precise = vka_spv_precise_depth(*w, *nb / sizeof **w, &count);
         if (precise) { free(*w); *w = precise; *nb = count * sizeof **w; }
+        unsigned nf = vka_nanfix_mask(VKA_ENV("DM_VK_NAN_FIX", V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? 2 : 0));   // no NaN out of a pixel shader (vka_nanfix.h)
+        uint32_t *finite = nf ? vka_spv_nanfix(*w, *nb / sizeof **w, nf, &count) : NULL;
+        if (finite) { free(*w); *w = finite; *nb = count * sizeof **w; }
     }
     if (e->flags & DMSH_VK_F_SUBGROUP) single_lane(key, e->stage, w, nb);
     if (e->flags & DMSH_VK_F_SUBGROUP) quad_shfl(key, e->stage, w, nb);   // quad shuffles keep their helper lanes

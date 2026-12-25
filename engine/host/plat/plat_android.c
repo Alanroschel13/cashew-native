@@ -3,6 +3,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE   // process_vm_readv, pipe2 (the Android build defines it for every file)
 #endif
+#include "plat_pipe_copy.h"
 #include "../dm.h"
 #include <dirent.h>
 #include <ftw.h>
@@ -63,16 +64,9 @@ static int vm_copy(uint64_t addr, void *local, size_t len, int wr) {
     struct iovec l = {local, len}, r = {(void *)(uintptr_t)addr, len};
     ssize_t n = wr ? process_vm_writev(getpid(), &l, 1, &r, 1, 0) : process_vm_readv(getpid(), &l, 1, &r, 1, 0);
     if (n == (ssize_t)len) return 0;
-    if (n < 0 && (errno == ENOSYS || errno == EPERM)) {   // seccomp or an old kernel: a pipe copies through the kernel too (reads only; a write has no such path)
-        if (wr) return -1;
-        int p[2]; if (pipe2(p, O_CLOEXEC)) return -1;
-        size_t done = 0;
-        while (done < len) { size_t k = len - done > 4096 ? 4096 : len - done;
-            if (write(p[1], (const uint8_t *)(uintptr_t)addr + done, k) != (ssize_t)k || read(p[0], (uint8_t *)local + done, k) != (ssize_t)k) break;
-            done += k; }
-        close(p[0]); close(p[1]); return done == len ? 0 : -1;
-    }
-    return -1;
+    // seccomp or an old kernel refuses the call (ENOSYS, EPERM); guest memory on a dma-buf has no pages to pin (EFAULT, or a part): the kernel copies through a pipe
+    if (n < 0 && errno != ENOSYS && errno != EPERM && errno != EFAULT) return -1;
+    return (wr ? plat_pipe_copy((void *)(uintptr_t)addr, local, len) : plat_pipe_copy(local, (const void *)(uintptr_t)addr, len)) == len ? 0 : -1;
 }
 int plat_mem_read(uint64_t addr, void *out, size_t len) { return vm_copy(addr, out, len, 0); }
 int plat_mem_write(uint64_t addr, const void *src, size_t len) { return vm_copy(addr, (void *)src, len, 1); }

@@ -4,8 +4,9 @@ import java.util.Map;
 
 /**
  * Placed memory maps on an Arm GPU (Mali, Immortalis; GitHub issues #20 and #262). Arm's own driver has neither VK_KHR_map_memory2 nor
- * VK_EXT_map_memory_placed, so on these phones System is no way out of a missing placed map: only a PanVK build that has them is, and not every
- * PanVK build does (on Arm's kbase kernel driver a build needs its own way to place memory). The start-up notice (GameActivity.readinessDecide) and
+ * VK_EXT_map_memory_placed; there the app shares the game's memory another way (engine/gfx/vk_android/vka_fd_alias.h, the fact memory.fdAlias), and the
+ * readiness check then passes. These words are for a phone where neither works: only a PanVK build with placed maps is a way out, and not every
+ * PanVK build has them (on Arm's kbase kernel driver a build needs its own way to place memory). The start-up notice (GameActivity.readinessDecide) and
  * the GPU driver page take their words from here. No Android classes, so it runs on the JVM.
  */
 public final class MaliDriver {
@@ -32,11 +33,11 @@ public final class MaliDriver {
     public static String advice(String driver, Map<String, String> f) {
         String where = "Settings › GPU driver › Add a driver";
         if (driver == null)
-            return ".\n\nThe phone's own Mali driver has no placed memory maps, so nothing is drawn: the screen stays black while the game runs. "
+            return ".\n\nThe phone's own Mali driver has no placed memory maps and the other ways to share the game's memory did not work, so nothing is drawn: the screen stays black while the game runs. "
                     + "Install a PanVK driver that has them (" + where + ") and pick it there, or in this game's Game settings.";
         boolean loaded = f != null && f.containsKey("gpu.name") && !f.getOrDefault("driver.custom", "").isEmpty();
         if (!loaded && f != null && f.containsKey("gpu.name"))
-            return ".\n\nThe picked GPU driver (" + driver + ") did not load, so the phone's own Mali driver ran, and it has no placed memory maps: "
+            return ".\n\nThe picked GPU driver (" + driver + ") did not load, so the phone's own Mali driver ran, and it cannot share the game's memory here: "
                     + "the screen stays black while the game runs. Try another PanVK build (" + where + "), there or in this game's Game settings.";
         return ".\n\nWith this GPU driver (" + driver + ") nothing is drawn: the screen stays black while the game runs. "
                 + "The phone's own Mali driver has no placed memory maps either. Pick a PanVK build that has them (" + where + "), "
@@ -45,6 +46,6 @@ public final class MaliDriver {
 
     /** The GPU driver page's hint under Add a driver on a Mali or Immortalis phone */
     static String hint() {
-        return "Games need a PanVK build with placed memory maps, and not every build has them. Check the release notes for your GPU model.";
+        return "Try System, the phone's own driver, first. If games do not draw with it, a PanVK build with placed memory maps may help; not every build has them.";
     }
 }

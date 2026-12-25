@@ -27,6 +27,7 @@
 int nxhost_main(int argc, char **argv);
 
 // ---- The host's launcher interface: the headers are the host's own, so a signature change there fails here at compile time; every entry point is weak ----
+#include "cpu_place.h"
 #include "input_android.h"
 #include "../../../../engine/peanuts/peanuts_local.h"   // pn_local_ipv4_at (log_env)
 #include "vk_android.h"
@@ -692,19 +693,24 @@ static long cpu_max_khz(int c) {
     FILE *f = fopen(path, "r"); long v = 0; if (f) { if (fscanf(f, "%ld", &v) != 1) v = 0; fclose(f); }
     return v;
 }
+static long cpu_num(int c, const char *name, long none) {   // /sys/devices/system/cpu/cpu<c>/<name>, none when it cannot be read (cpu0 has no online file: it always is)
+    char path[96]; snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/%s", c, name);
+    FILE *f = fopen(path, "r"); long v = none; if (f) { if (fscanf(f, "%ld", &v) != 1) v = none; fclose(f); }
+    return v;
+}
 JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_pinThreads(JNIEnv *env, jclass cls, jboolean separateMain) {
     (void)env; (void)cls;
-    static cpu_set_t fast, mid; static int ready;
+    static cpu_set_t fast, mid; static int ready, use_cap = 1;
     if (!ready) {
         int n = (int)sysconf(_SC_NPROCESSORS_CONF); if (n > CPU_SETSIZE) n = CPU_SETSIZE;
-        long top = 0;
-        for (int c = 0; c < n; c++) { long k = cpu_max_khz(c); if (k > top) top = k; }
-        if (!top) return -1;   // no cpufreq: leave the scheduler alone
-        // Fast: the cores at the top clock. Middle: the others at 75 % of it or more (a mid cluster: 2.8 of 3.19 GHz on a Snapdragon 8 Gen 2, 3.53 of 4.32 on an
+        const char *nl = getenv("DM_CPU_NO_LITTLE"); if (nl && !strcmp(nl, "0")) use_cap = 0;
+        cpu_fact cf[64]; uint64_t fb, mb; long top = 0; if (n > 64) n = 64;
+        for (int c = 0; c < n; c++) { cf[c] = (cpu_fact){cpu_max_khz(c), cpu_num(c, "cpu_capacity", 0), cpu_num(c, "online", 1) != 0}; if (cf[c].khz > top) top = cf[c].khz; }
+        if (!cpu_place(cf, n, use_cap, &fb, &mb)) return -1;   // no cpufreq: leave the scheduler alone
+        // Fast: the cores at the top clock. Middle: the others of 60 % of the top capacity, or without capacities at 75 % of the top clock or more (a mid cluster: 2.8 of 3.19 GHz on a Snapdragon 8 Gen 2, 3.53 of 4.32 on an
         // 8 Elite), never the small cores (1.8 of 2.8 on an older big.LITTLE). Without a middle group the encoder and the game share the fast cores
         CPU_ZERO(&fast); CPU_ZERO(&mid);
-        for (int c = 0; c < n; c++) { long k = cpu_max_khz(c); if (k == top) CPU_SET(c, &fast); else if (k * 4 >= top * 3) CPU_SET(c, &mid); }
-        if (!CPU_COUNT(&mid)) mid = fast;
+        for (int c = 0; c < n; c++) { if (fb >> c & 1) CPU_SET(c, &fast); if (mb >> c & 1) CPU_SET(c, &mid); }   // (the rules: cpu_place.h)
         ready = 1;
         fprintf(stderr, "[nxlaunch] thread placement: the replay thread on %d core(s) at %ld MHz, the encoder and the game on %d%s\n",
                 CPU_COUNT(&fast), top / 1000, CPU_COUNT(&mid), CPU_EQUAL(&mid, &fast) ? " (the same: no middle cluster)" : "");

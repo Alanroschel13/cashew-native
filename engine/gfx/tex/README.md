@@ -4,13 +4,15 @@ The part of the graphics layer that unpacks the Switch's "block-linear" texture 
 
 Block linear is how the Tegra X1 GPU stores textures: the data is not one row after another, but interleaved in small blocks of 64 bytes × 8 rows (GOBs), and several GOBs are then stacked into larger blocks according to a "block height" and a "block depth". The game's packaged texture files are in exactly this layout, and Vulkan's optimal tiling is not, so it must be undone before the copy into the Vulkan image. Games built for the Switch 2 order the 16-byte pieces inside a GOB differently (`nvn_gob_switch2`, set by the NVN layer).
 
-NVN format numbers become Vulkan formats in the replay (`fmt_ent_of` in `../vk_android/vka_tex_fmt.c`); block-compressed formats (BC1 to BC7, ASTC) are uploaded and sampled as they are, with no decompression.
+NVN format numbers become Vulkan formats in the replay (`fmt_ent_of` in `../vk_android/vka_tex_fmt.c`); block-compressed formats (BC1 to BC7, ASTC) are uploaded and sampled as they are where the driver has them. BC formats it does not have (Arm's own Mali driver has none) are converted on the CPU first (`../vk_android/vka_bcdec.h`).
 
 ## Files
 
 | File | Contents |
 |---|---|
 | `nvn_deswizzle.h`, `nvn_deswizzle.c` | `nvn_deswizzle()`: deswizzles one level and one layer from block linear to linear; `nvn_deswizzle_rows()`: the same for a range of block rows, so several threads can decode one level in parts; `nvn_deswizzle_bands()`: a level's bands of GOB rows, so a sparse texture's mapped bands are uploaded alone; `nvn_swizzle()`: the reverse; `nvn_bl_offset()`: the block-linear address of a single point. Pure C |
+| `bc_decode.h`, `bc_decode.c` | BC1 to BC7 blocks to plain texels |
+| `etc_encode.h`, `etc_encode.c` | Plain texels to ETC2, EAC and ASTC blocks (fast encoders), for `DM_VK_BC_DECODE=2` |
 | `tests/` | Unit tests |
 
 The offsets of each level and layer within the storage, and the block height and block depth actually used by each level, are all taken from `../nvn/nvn_tex.c` (`nvn_tex_layout`, `nvn_tex_level_offset`, `nvn_tex_level_tiles`); this directory only does addressing and moving within a level. Packaged parameters override the automatic block dimensions: [Packaged texture block dimensions and linear storage rows](../../../peanuts-docs/reference/nvn-objects.md#packaged-texture-block-dimensions-and-linear-storage-rows).

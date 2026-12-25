@@ -14,8 +14,16 @@ PRELUDE = r"""
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 typedef int nvn_texdesc;
+typedef uint64_t VkDeviceSize;
+typedef struct { uint8_t *ptr; } vka_span;
+typedef struct { uint32_t bpb; int8_t bc; uint8_t hb, hblk; } vka_fmt;   // no conversion (bc 0) in this test
+static inline int vka_scratch(VkDeviceSize n, VkDeviceSize a, vka_span *s) { (void)n; (void)a; (void)s; return 0; }
+static inline void vkbc_rows(int bc, int blk, const uint8_t *src, size_t pitch, uint32_t bx, uint32_t rows, uint8_t *out) {
+    (void)bc; (void)blk; (void)src; (void)pitch; (void)bx; (void)rows; (void)out;
+}
 #define VKA_ENV(key, fallback) 1
 #define vka_fp_host(name) ((void)0)
 

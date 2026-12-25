@@ -1231,6 +1231,38 @@ static VkImageAspectFlags copy_aspect(const vka_img *im, const char *what) {
     VRED_ONCE("%s of a packed depth-stencil texture (format %#x) is not on Vulkan yet: NVN's buffer layout interleaves what Vulkan copies by aspect", what, im->d.format);
     return 0;
 }
+// Buffer → a BC texture this device keeps in another format (vka_bcdec.h). Many games stream their textures this way, from a staging buffer the CPU filled. The blocks are
+// read by the CPU now, with the recorded GPU copies and fills over them applied (vka_tex_gw_read), and converted into staging. Open: blocks a shader wrote into the buffer
+// in work not done yet are read as they were before it
+static void copy_bt_conv(const p_copy_b2t *c, vka_img *im, unsigned lv, unsigned lv_game, unsigned l0, size_t row, size_t img, uint32_t rows, int is3d, int nz, uint64_t span) {
+    const vka_fmt *f = &im->f; uint32_t bx = (uint32_t)(c->r.width + f->bw - 1) / f->bw; size_t wb = (size_t)bx * f->bpb;
+    uint8_t *in = malloc(span), *g = NULL; vka_span s, m = {0};
+    if (in && !vka_tex_gw_read(c->src, span, in)) {   // bytes the CPU cannot know yet (a shader's), or not mapped: as memory holds them
+        VRED_ONCE("buffer → converted BC texture (format %#x): the source %#llx (%llu bytes) has GPU writes the CPU does not see yet, or is not mapped", im->d.format, (unsigned long long)c->src, (unsigned long long)span);
+        if (!vka_cpu_read_gpu(c->src, span, in)) { free(in); return; }
+    }
+    if (!in) return;
+    if (!up_stage(f, bx, rows * (uint32_t)nz, 16, &s, &g)) { free(in); return; }
+    for (int z = 0; z < nz; z++) for (uint32_t y = 0; y < rows; y++) memcpy(g + ((size_t)z * rows + y) * wb, in + (size_t)z * img + (size_t)y * row, wb);
+    free(in);
+    int mir = !is3d && vka_scratch(wb * rows * (size_t)nz, 256, &m);   // the guest's blocks, for the copy into the texture's own storage below
+    if (mir) memcpy(m.ptr, g, wb * rows * (size_t)nz);
+    up_stage_done(f, bx, rows * (uint32_t)nz, &s, g);
+    for (int z = 0; z < (is3d ? 1 : nz); z++) {
+        VkBufferImageCopy r = {s.off + (VkDeviceSize)z * rows * bx * f->hb, bx * f->bw, rows * f->bh, {VK_IMAGE_ASPECT_COLOR_BIT, lv, is3d ? 0 : l0 + (uint32_t)c->r.zoffset + (uint32_t)z, 1},
+                               {c->r.xoffset, c->r.yoffset, is3d ? c->r.zoffset : 0}, {(uint32_t)c->r.width, (uint32_t)c->r.height, is3d ? (uint32_t)nz : 1}};
+        // NVN rounds a small level's copy up to whole blocks; a plain-texel image takes no texel past its edge
+        uint32_t w = im->w >> lv ? im->w >> lv : 1, h = im->h >> lv ? im->h >> lv : 1;
+        if (r.imageOffset.x < 0 || r.imageOffset.y < 0 || (uint32_t)r.imageOffset.x >= w || (uint32_t)r.imageOffset.y >= h) break;
+        if (r.imageExtent.width > w - (uint32_t)r.imageOffset.x) r.imageExtent.width = w - (uint32_t)r.imageOffset.x;
+        if (r.imageExtent.height > h - (uint32_t)r.imageOffset.y) r.imageExtent.height = h - (uint32_t)r.imageOffset.y;
+        vk.vkCmdCopyBufferToImage(g_cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
+    }
+    vka_img_written(im);
+    if (mir) for (int z = 0; z < nz; z++) if (!vka_tex_b2t_mirror(g_cb, im, c->tex, lv_game, l0 + (unsigned)(c->r.zoffset + z), &c->r, m.buf, m.off + (VkDeviceSize)z * wb * rows, wb, wb * rows)) break;
+    g_stat_ops++;
+    vka_barrier(g_cb);
+}
 // Buffer ↔ texture: c->src is the buffer's guest address. Rows are SetCopyRowStride bytes apart (tightly packed without it), layers / slices SetCopyImageStride
 static void copy_bt(const p_copy_b2t *c, int to_tex) {
     if (!c->tex) return;
@@ -1251,6 +1283,7 @@ static void copy_bt(const p_copy_b2t *c, int to_tex) {
     int is3d = im->depth > 1 || c->tex->d.target == NVN_TEXTURE_TARGET_3D, nz = c->r.depth > 0 ? c->r.depth : 1;
     if (row % f->bpb) { VRED_ONCE("buffer copy row stride %zu is not a whole number of %u-byte blocks", row, f->bpb); return; }
     uint64_t span = img * (size_t)(nz - 1) + row * (rows - 1) + (size_t)((c->r.width + f->bw - 1) / f->bw) * f->bpb;
+    if (f->bc) { if (to_tex) copy_bt_conv(c, im, lv, lv_game, l0, row, img, (uint32_t)rows, is3d, nz, span); else VRED_ONCE("texture → buffer copy of a converted BC texture (format %#x): the image has no guest blocks, not done", im->d.format); return; }
     VkBuffer b; VkDeviceSize o;
     if (!vka_gpu_addr(c->src, span, &b, &o)) { static _Atomic int nr; if (atomic_fetch_add(&nr, 1) < 8) VRED("%s at %#llx (%llu bytes) is not in placed guest RAM", to_tex ? "buffer → texture copy source" : "texture → buffer copy destination", (unsigned long long)c->src, (unsigned long long)span); return; }   // resolve virtual pool buffers
     vka_span s = {0}; VkDeviceSize al = asp == VK_IMAGE_ASPECT_COLOR_BIT ? (f->bpb % 4 == 0 ? f->bpb : f->bpb % 2 == 0 ? 2 * f->bpb : 4 * f->bpb) : 4;   // a whole block and a multiple of 4

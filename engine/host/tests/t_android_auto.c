@@ -96,8 +96,10 @@ int main(void) {
     CHECK(!val(r, n, "DM_VK_DESC_LOCK"), "512.863: no descriptor lock");
 
 
-    // Another driver (Mali, 9): nothing; the cap on the output is kept
-    CHECK(vka_auto_rules(&(vka_auto_in){.driver_id = 9, .mesh_ext = 1, .vin_dyn_ext = 1, .prof_one_lane = 1, .prof_prepass_cut = 1, .prof_push_desc_off = 1}, r, 16) == 0, "other driver: no rule");   // push_desc_qcom_old
+    // Arm's own driver (Mali, 9): the NaN fix alone, whatever the profile says for Qualcomm's; another driver: nothing; the cap on the output is kept
+    n = vka_auto_rules(&(vka_auto_in){.driver_id = VKA_DRV_ARM, .mesh_ext = 1, .vin_dyn_ext = 1, .prof_one_lane = 1, .prof_prepass_cut = 1, .prof_push_desc_off = 1}, r, 16);
+    CHECK(n == 1 && !strcmp(r[0].key, "DM_VK_NAN_FIX"), "Arm: the NaN fix alone");
+    CHECK(vka_auto_rules(&(vka_auto_in){.driver_id = 7, .mesh_ext = 1, .vin_dyn_ext = 1, .prof_one_lane = 1, .prof_prepass_cut = 1, .prof_push_desc_off = 1}, r, 16) == 0, "other driver: no rule");
     CHECK(vka_auto_rules(&(vka_auto_in){.driver_id = VKA_DRV_TURNIP}, r, 2) == 2, "at most max rules");
 
     // The line

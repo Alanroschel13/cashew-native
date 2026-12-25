@@ -16,7 +16,7 @@ changes. Most custom drivers are Turnip, the open Mesa driver for Snapdragon (Ad
 You need a custom driver when the device's own driver lacks something games need. Games need Vulkan 1.3 and placed
 memory maps, among other things. When one is missing, the check before a game starts says so (**Not ready for this
 game**, with the missing items by name), and Settings › Help › **Readiness check** shows it too. On a Mali or Immortalis
-GPU this is always the case: see [Can a Mali or other non-Adreno device use a custom
+GPU, start with the phone's own driver: see [Can a Mali or other non-Adreno device use a custom
 driver?](#can-a-mali-or-other-non-adreno-device-use-a-custom-driver)
 
 Try one when a game is slow, draws wrongly or stops on the driver you use now. A driver can make one game better and
@@ -32,8 +32,8 @@ mark one build as the best. To choose one:
   example "This phone's GPU is Adreno 740. Look for drivers made for Adreno 7xx." Each file says which GPUs it is made
   for, and a file made for another family says **Not made for this phone's** GPU;
 - leave out a build the app marks as broken on your device ([below](#why-does-the-app-say-a-driver-draws-broken-on-this-phone));
-- on a Mali or Immortalis GPU, take a PanVK build with placed memory maps
-  ([below](#can-a-mali-or-other-non-adreno-device-use-a-custom-driver)).
+- on a Mali or Immortalis GPU, stay on **System** if the readiness check passes with it, else take a PanVK build with
+  placed memory maps ([below](#can-a-mali-or-other-non-adreno-device-use-a-custom-driver)).
 
 Whichever you use, name it when you report a bug: the issue forms ask for it.
 
@@ -141,15 +141,22 @@ ran Crash Bandicoot N. Sane Trilogy at 60 fps (log median) and The Legend of Zel
 mode at 48 fps: 60 for its first minute, then 40 to 58 as the phone grew hot and lowered its clocks. On a PowerVR GPU the
 system driver is the only one.
 
-On a Mali or Immortalis GPU, the device's own driver has no placed memory maps. Games need them to show their picture:
-without them the screen stays black while the game runs. So on these devices **System** is no way out, and not every
-PanVK build has them either. Under **Add a driver** the app says so: "Games need a PanVK build with placed memory maps,
-and not every build has them. Check the release notes for your GPU model." **PanVK faux123** says its builds have them
-on Mali-G57 and G77 from v1.1.5.
+On a Mali or Immortalis GPU, start with **System**. The device's own driver has no placed memory maps, which games need
+to show their picture, but the app can share the game's memory with that driver in two other ways, and tests them on
+your phone at the readiness check. Three things are different on Arm's own driver:
+
+- it has no BC textures, the formats most games use, so the app converts them as they load. That takes more memory and
+  longer loads;
+- pixel shaders are kept from writing broken numbers, which show as black dots or dotted clothes there
+  (`DM_VK_NAN_FIX=0` in Settings › Advanced turns that off);
+- this was written for a Mali-G615 (Dimensity 8300) and has not been measured on a phone yet.
+
+If neither way works on your phone, the check fails and a PanVK build with placed memory maps is the way out. Not every
+build has them. **PanVK faux123** says its builds have them on Mali-G57 and G77 from v1.1.5.
 
 The check before a game starts tells you which case you are in (**Not ready for this game**):
 
-- with **System**: the phone's own Mali driver has no placed memory maps;
+- with **System**: the phone's own Mali driver has no placed memory maps and the other ways did not work either;
 - with a PanVK build that did not load: the phone's own Mali driver ran instead;
 - with a PanVK build that loaded but lacks them: pick another PanVK build.
 

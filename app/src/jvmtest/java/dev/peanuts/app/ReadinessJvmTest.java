@@ -72,6 +72,10 @@ public final class ReadinessJvmTest {
         check(!Readiness.any(l, Readiness.Status.FAIL) && find(l, "BC textures").status == Readiness.Status.WARNING && Readiness.summary("X", f, l).contains(": WARN;")
                 && Readiness.summary("X", f, l).endsWith("missing (degraded): BC textures"), "no BC formats: " + l);
 
+        // The host converts them on the CPU (Arm's own Mali driver): nothing is missing
+        l = Readiness.evaluate(Readiness.merge(all.replace("textureCompressionBC=1", "textureCompressionBC=0") + "texture.bcDecode=1\n", 14.66, 36), rows);
+        check(find(l, "BC textures").status == Readiness.Status.PASS, "converted BC formats: " + l);
+
         // Missing: a required row fails, a degraded one warns, a degraded row of a failed fact is left out, a host need fails once per title
         f = Readiness.merge(all.replace("limit.maxComputeSharedMemorySize=49152", "limit.maxComputeSharedMemorySize=32768").replace("sparse.format.bc6h=1", "sparse.format.bc6h=0")
                 .replace("ext.VK_EXT_map_memory_placed=1\nfeature.memoryMapPlaced=1\n", ""), 11.2, 36);
