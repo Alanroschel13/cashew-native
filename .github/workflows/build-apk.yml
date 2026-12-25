@@ -52,7 +52,7 @@ jobs:
       - name: The large tables
         run: python scripts/tables.py get
       - name: The on-device packer's native side
-        run: zsh packer/android/build.sh "$W/pack"
+        run: zsh scripts/ondevice-stage.sh "$W/pack"   # packer/android/build.sh, and the worker and C modules the APK also needs
       - name: Signing key
         id: key
         uses: actions/cache@v4
