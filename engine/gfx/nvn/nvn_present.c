@@ -208,6 +208,7 @@ typedef struct { uint64_t f; double fr, nv, t_s, make_ms, up_mb, up_ms; unsigned
 // the GPU's at print time
 void gpb_frame_extra(uint64_t f, char *out, size_t n);
 void gpb_gpu_extra(uint64_t f, char *out, size_t n);
+__attribute__((weak)) void gpb_game_work(uint64_t wall_ns, uint64_t acquire_ns, uint64_t queue_ns, uint64_t fences_ns) { (void)wall_ns; (void)acquire_ns; (void)queue_ns; (void)fences_ns; }   // (vka_perf.c: the game threads' performance hint)
 __attribute__((weak)) int dm_guest_wait_take(uint64_t *total_ns, uint64_t *max_ns, uint64_t *sleep_ns, uint64_t *native_ns, char *what, size_t n) { (void)total_ns; (void)max_ns; (void)sleep_ns; (void)native_ns; if (n) what[0] = 0; return 0; }   // (the host's hle_thread.c: this thread's guest waits)
 __attribute__((weak)) void dm_fs_time(uint64_t *open_ns, uint64_t *read_ns, uint64_t *read_bytes) { if (open_ns) *open_ns = 0; if (read_ns) *read_ns = 0; if (read_bytes) *read_bytes = 0; }   // (the host's hle_fs.c; graphics unit tests link without it)
 static lf_rec g_lf[LFN];
@@ -584,6 +585,7 @@ NVN(nvnQueuePresentTexture, void, NVNqueue *q, NVNwindow *w, int idx) {
         double fr = (t0 - prev_in) / 1e6, wk = (t0 - prev_out) / 1e6, nv = atomic_exchange(&g_nvn_ns, 0) / 1e6;
         tpush(0, fr); tpush(1, wk); tpush(2, nv);
         double sync_ms = atomic_exchange(&g_sync_ns, 0) / 1e6;
+        gpb_game_work(t0 - prev_out, g_acq_wait_ns, g_pq_wait_ns, (uint64_t)(sync_ms * 1e6));
         trow(f, "@frame_ms", fr); trow(f, "@work_ms", wk); trow(f, "@nvn_ms", nv); trow(f, "@sync_ms", sync_ms); trow(f, "@itv", (double)present_itv(o));
         // Slow-frame attribution (taken only when DM_NVN_TSV is on): this frame's present-thread CPU time (−1 if the thread changed), CPU of all threads in the process, acquire wait accumulated per frame, present call time (same base as the GPU / on-screen present times: ms since process start)
         trow(f, "@wait_ms", g_acq_wait_ns / 1e6); trow(f, "@pq_wait_ms", g_pq_wait_ns / 1e6);

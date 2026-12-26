@@ -18,7 +18,7 @@ public final class CashewAuto {
     /** What Auto decides for a game: the launcher's own keys, and the switches of the Mali rows (MaliRows) */
     private static final String[] KEYS = {ResScale.KEY, ScreenMode.KEY, "fps_cap", "vk_pso_async", "render_pct", "opt_DM_CASHEW_SCENE_SCALE", "opt_DM_CASHEW_LIGHT_SHADOWS", "opt_DM_CASHEW_NEAR_SPAWN"};
     private static final String[] SWITCHES = {"DM_VK_PSO_SLOTS", "PN_LOCK_SPIN", "DM_CORE_PREEMPT", "DM_VK_NAN_FIX", "DM_VK_BC_DECODE", "DM_VK_CHUNK_PASS", "DM_VK_BAR_PASS",
-            "DM_VK_COPY_DEFER", "DM_VK_LAYERED", "DM_VK_LAYER_CAP", "DM_VK_TF_JOIN", "DM_NVN_CMD_SHADOW", "DM_VK_COPY_RUN", "DM_VK_TEX_BULK", "DM_VK_IMG_AHEAD", "DM_CASHEW_SCENE_SCALE", "DM_CASHEW_NEAR_SPAWN", "DM_CASHEW_LIGHT_SHADOWS", "DM_RES_SCALE"};
+            "DM_VK_COPY_DEFER", "DM_VK_LAYERED", "DM_VK_LAYER_CAP", "DM_VK_TF_JOIN", "DM_NVN_CMD_SHADOW", "DM_VK_COPY_RUN", "DM_VK_TEX_BULK", "DM_VK_IMG_AHEAD", "DM_VK_ADPF_GAME", "DM_CPU_GAME_STRONG", "DM_CASHEW_SCENE_SCALE", "DM_CASHEW_NEAR_SPAWN", "DM_CASHEW_LIGHT_SHADOWS", "DM_RES_SCALE"};
 
     /** Whether this phone and this game have a profile */
     public static boolean here(String id) { return Prefs.strongByDefault() && CashewProfile.supported(id); }
@@ -64,7 +64,7 @@ public final class CashewAuto {
         out.add(new Line(Say.t("Frame rate goal", "Meta de quadros"), cap > 0 ? cap + " fps" : Say.t("The game's", "A do jogo"), p.contains(Prefs.gameKey("fps_cap", id))));
         if (CashewProfile.galar(id)) {
             boolean on = Prefs.gameOption(c, id, "DM_CASHEW_SCENE_SCALE");
-            out.add(new Line(Say.t("3D world", "Mundo 3D"), on ? Say.t("60 to 100 %", "60 a 100 %") : "100 %", p.contains(Prefs.gameKey("opt_DM_CASHEW_SCENE_SCALE", id))));
+            out.add(new Line(Say.t("3D world", "Mundo 3D"), on ? Say.t("50 to 100 %", "50 a 100 %") : "100 %", p.contains(Prefs.gameKey("opt_DM_CASHEW_SCENE_SCALE", id))));
             on = Prefs.gameOption(c, id, "DM_CASHEW_LIGHT_SHADOWS");
             out.add(new Line(Say.t("Shadows", "Sombras"), on ? Say.t("Light", "Leves") : Say.t("Full", "Completas"), p.contains(Prefs.gameKey("opt_DM_CASHEW_LIGHT_SHADOWS", id))));
             on = Prefs.gameOption(c, id, "DM_CASHEW_NEAR_SPAWN");

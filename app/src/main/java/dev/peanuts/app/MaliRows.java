@@ -47,6 +47,10 @@ final class MaliRows {
                     "Shorter stops when new places and characters appear in Pokémon Sword and Shield. From the next start."));
             add.accept(row(a, g, done, "📦", "Texture memory ready ahead", "DM_VK_IMG_AHEAD", new String[] {"Off", "On"}, new String[] {"0", "1"},
                     "Takes memory for textures before a frame needs it. Uses up to 64 MB more. From the next start."));
+            add.accept(row(a, g, done, "🏃", "Processor speed for the game", "DM_VK_ADPF_GAME", new String[] {"Off", "Steady", "Higher"}, new String[] {"0", "75", "60"},
+                    "Asks Android for faster cores when the game itself runs late. Uses more power. From the next start."));
+            add.accept(row(a, g, done, "🧠", "Game on every fast core", "DM_CPU_GAME_STRONG", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Shares the fastest core with the game. Needs Use fast cores. From the next start."));
         }
     }
 

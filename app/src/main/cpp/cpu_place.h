@@ -21,4 +21,7 @@ static inline int cpu_place(const cpu_fact *c, int n, int use_cap, uint64_t *fas
     if (!*mid) *mid = *fast;
     return 1;
 }
+// DM_CPU_GAME_STRONG=1: the replay, the encoder and the game share every strong core, the fastest too. A game whose own threads are what runs late (Pokémon Sword: three busy
+// ones and the encoder on three cores, beside a fastest core the replay used for 6 of 33 ms) gets one core more
+static inline void cpu_place_share(uint64_t *fast, uint64_t *mid) { *fast = *mid = *fast | *mid; }
 #endif

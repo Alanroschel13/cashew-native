@@ -710,13 +710,14 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_pinThreads(JNIEnv *env, jclas
         cpu_fact cf[64]; uint64_t fb, mb; long top = 0; if (n > 64) n = 64;
         for (int c = 0; c < n; c++) { cf[c] = (cpu_fact){cpu_max_khz(c), cpu_num(c, "cpu_capacity", 0), cpu_num(c, "online", 1) != 0}; if (cf[c].khz > top) top = cf[c].khz; }
         if (!cpu_place(cf, n, use_cap, &fb, &mb)) return -1;   // no cpufreq: leave the scheduler alone
+        const char *gs = getenv("DM_CPU_GAME_STRONG"); int share = gs && atoi(gs) == 1; if (share) cpu_place_share(&fb, &mb);
         // Fast: the cores at the top clock. Middle: the others of 60 % of the top capacity, or without capacities at 75 % of the top clock or more (a mid cluster: 2.8 of 3.19 GHz on a Snapdragon 8 Gen 2, 3.53 of 4.32 on an
         // 8 Elite), never the small cores (1.8 of 2.8 on an older big.LITTLE). Without a middle group the encoder and the game share the fast cores
         CPU_ZERO(&fast); CPU_ZERO(&mid);
         for (int c = 0; c < n; c++) { if (fb >> c & 1) CPU_SET(c, &fast); if (mb >> c & 1) CPU_SET(c, &mid); }   // (the rules: cpu_place.h)
         ready = 1;
         fprintf(stderr, "[nxlaunch] thread placement: the replay thread on %d core(s) at %ld MHz, the encoder and the game on %d%s\n",
-                CPU_COUNT(&fast), top / 1000, CPU_COUNT(&mid), CPU_EQUAL(&mid, &fast) ? " (the same: no middle cluster)" : "");
+                CPU_COUNT(&fast), top / 1000, CPU_COUNT(&mid), share ? " (the same: every strong core, DM_CPU_GAME_STRONG)" : CPU_EQUAL(&mid, &fast) ? " (the same: no middle cluster)" : "");
     }
     // With two fast cores, give replay and guest main one each. Leave the other guest threads on the middle cores.
     cpu_set_t replay = fast, main_core = fast;

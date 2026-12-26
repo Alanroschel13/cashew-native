@@ -1501,7 +1501,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         if (host) Native.touchControlsState(pressed, sticks);
         else tried.state(pressed, sticks);
         Arrays.fill(pressed, nHost, ALL, 0);   // the parked buttons, which are not drawn
-        boolean changed = s0 != sticks[0] || s1 != sticks[1] || s2 != sticks[2] || s3 != sticks[3], tick = false;
+        boolean moved = s0 != sticks[0] || s1 != sticks[1] || s2 != sticks[2] || s3 != sticks[3], changed = false, tick = false;
         for (int s = 0; s < 2; s++) {   // a floated stick's first tilt past 0.3, as the host has it: the log says each mode works
             if (floatId[s] < 0) { tiltSaid[s] = false; continue; }
             if (tiltSaid[s] || Math.hypot(sticks[2 * s], sticks[2 * s + 1]) <= 0.3) continue;
@@ -1514,7 +1514,22 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
             prev[i] = pressed[i];
         }
         if (tick && haptics) pressFeel.play();
-        if (changed) invalidate();
+        if (changed || moved && !host) invalidate();
+        else if (moved) stickMoved();
+    }
+
+    /** A stick that only moved is drawn again at most 30 times a second: the panel gives a touch 120 times a second, and each redraw of this view took the game's cores. The game
+     *  has the stick's place at once either way (Native), and a press is drawn at once */
+    private static final long STICK_DRAW_MS = 33;
+    private long stickDrawn;
+    private boolean stickQueued;
+    private final Runnable stickDraw = () -> { stickQueued = false; stickDrawn = android.os.SystemClock.uptimeMillis(); invalidate(); };
+    private void stickMoved() {
+        if (stickQueued) return;
+        long wait = stickDrawn + STICK_DRAW_MS - android.os.SystemClock.uptimeMillis();
+        if (wait <= 0) { stickDraw.run(); return; }
+        stickQueued = true;
+        postDelayed(stickDraw, wait);
     }
 
     // ---- Drawing ----

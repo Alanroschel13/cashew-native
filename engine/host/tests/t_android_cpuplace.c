@@ -7,6 +7,7 @@ int main(void) {
     uint64_t f, m;
     cpu_fact d8300[8] = {{2200000, 221, 1}, {2200000, 221, 1}, {2200000, 221, 1}, {2200000, 221, 1}, {3200000, 996, 1}, {3200000, 996, 1}, {3200000, 996, 1}, {3350000, 1024, 1}};
     CHECK(cpu_place(d8300, 8, 1, &f, &m) && f == 0x80 && m == 0x70);
+    cpu_place_share(&f, &m); CHECK(f == 0xF0 && m == 0xF0);
     d8300[5].khz = d8300[6].khz = 0; d8300[6].online = 0;   // parked: their capacity still says what they are
     CHECK(cpu_place(d8300, 8, 1, &f, &m) && f == 0x80 && m == 0x70);
     CHECK(cpu_place(d8300, 8, 0, &f, &m) && f == 0x80 && m == 0x10);   // by clocks alone, as before

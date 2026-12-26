@@ -7,6 +7,7 @@ void dm_guest_write_prepare(void *p, size_t n) { (void)p; assert(n == 4); }
 int plat_mem_read(uint64_t a, void *out, size_t n) { memcpy(out, (const void *)(uintptr_t)a, n); return 0; }
 static float g_ms = 40; static int g_scaled;
 float vka_gpu_frame_ms(void) { return g_ms; }
+static int g_cap = 30; int dm_fps_target(void) { return g_cap; }
 int vka_scene_is_scaled(void) { return g_scaled; }
 int main(int argc, char **argv) {
     const char *v = argc > 1 ? argv[1] : "1"; int known = argc < 3;
@@ -38,5 +39,13 @@ int main(int argc, char **argv) {
     g_ms = 15; for (int i = 0; i < 1800; i++) dm_scene_scale_tick(); assert(*req == 0.6f);
     for (int i = 0; i < 3600; i++) dm_scene_scale_tick(); assert(*req > 0.6f);
     g_ms = -1; float f = *req; for (int i = 0; i < 600; i++) dm_scene_scale_tick(); assert(*req == f);   // no GPU time
+    ss_auto a = {0, 0, 0};   // a 60 cap: 20 ms is too long there and fine at 30
+    assert(ss_check(&a, 20, 30) == 1.0f && ss_check(&a, 20, 60) == 0.85f && ss_check(&a, 17, 60) == 0.7f && ss_check(&a, 15, 60) == 0.7f);
+    for (int i = 0; i < 200; i++) assert(ss_check(&a, 12, 60) == 0.7f);   // 0.85 would take up to 17.7 ms
+    for (int i = 0; i < 4; i++) ss_check(&a, 9, 60);
+    assert(ss_check(&a, 9, 60) == 0.85f);
+    ss_auto b = {0, 0, 0}; for (int i = 0; i < 9; i++) ss_check(&b, 40, 60);
+    assert(b.i == 4 && ss_check(&b, 25, 30) == 0.6f);   // 50 % only over 30 fps
+    ss_auto c45 = {1, 0, 0}; assert(ss_check(&c45, 20, 45) == 0.85f && ss_check(&c45, 21, 45) == 0.7f);
     return 0;
 }

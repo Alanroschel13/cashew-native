@@ -8,6 +8,7 @@
 // the frame's GPU work against the target instead of only its busy percentage (on the SM8850 phone the same replayed frame took 35 ms of GPU time right after a busy
 // stretch and 94-98 ms after 2.6 s of idle GPU: its clock follows load). DM_VK_ADPF_GPU=0 (live) reports CPU time only
 #include "vka.h"
+#include "vka_gamehint.h"
 #include <dlfcn.h>
 #include <stdlib.h>
 #include <sys/resource.h>
@@ -364,6 +365,77 @@ static void ts_busiest(const tsnap *base, const tsnap *now, char *out, size_t n)
         o += (size_t)snprintf(out + o, n - o, "%s '%s' %.0f", k ? "," : "", nm, top[k].d / 1e6);
     }
 }
+// The game's own threads in a second session (DM_VK_ADPF_GAME=<p>, 0 / unset off, restart; vka_gamehint.h has the rules): target p % of the game's period, each present reports
+// how long the game's work took. The replay's session above stays as it is. The threads are found by the sampler thread below from its readings (never by the game's thread, which
+// would stop for the scan), so DM_LONGFRAME_THREADS=0 leaves the session with the presenting thread alone. One line every 5 s says how long each of them ran and waited for a core
+static struct { pthread_mutex_t mu; APerformanceHintSession *s; int tid[GH_MAX], n, fails; int64_t target; } GH = {.mu = PTHREAD_MUTEX_INITIALIZER};
+static _Atomic int g_gh_present; static _Atomic uint64_t g_gh_work, g_gh_over, g_gh_n;
+static int gh_on(void) { static _Atomic int v = -1; int x = atomic_load(&v); if (x < 0) { const char *e = getenv("DM_VK_ADPF_GAME"); x = gh_pct(e ? atoi(e) : 0); atomic_store(&v, x); } return x; }
+static int64_t gh_target(void) { int64_t vka_floor_period_ns(void); return vka_floor_period_ns() * gh_on() / 100; }
+static void gh_set(const int *t, int n) {   // GH.mu held
+    if (n <= 0 || GH.fails >= 3) return;
+    int32_t id[GH_MAX]; for (int i = 0; i < n; i++) id[i] = t[i];
+    if (!(GH.s && H.threads && !H.threads(GH.s, id, (size_t)n))) {
+        if (GH.s && H.close) H.close(GH.s);
+        GH.target = gh_target(); GH.s = H.create(H.get(), id, (size_t)n, GH.target);
+        if (!GH.s) { GH.n = 0; GH.fails++; VRED("ADPF session of the game's %d threads not made", n); return; }
+    }
+    memcpy(GH.tid, t, (size_t)n * sizeof *t); GH.n = n;
+    VLOG("ADPF session of the game: %d threads, target %.2f ms (DM_VK_ADPF_GAME=%d)", n, GH.target / 1e6, gh_on());
+}
+void gpb_game_work(uint64_t wall_ns, uint64_t acquire_ns, uint64_t queue_ns, uint64_t fences_ns) {   // the game's presenting thread, at each present
+    if (!gh_on() || !avail()) return;
+    static __thread int me; if (!me) me = (int)gettid();
+    atomic_store_explicit(&g_gh_present, me, memory_order_relaxed);
+    uint64_t w = gh_work(wall_ns, acquire_ns, queue_ns, fences_ns); if (!w) return;
+    int64_t tgt = gh_target();
+    atomic_fetch_add_explicit(&g_gh_work, w, memory_order_relaxed); atomic_fetch_add_explicit(&g_gh_n, 1, memory_order_relaxed); if ((int64_t)w > tgt) atomic_fetch_add_explicit(&g_gh_over, 1, memory_order_relaxed);
+    if (pthread_mutex_trylock(&GH.mu)) return;   // the sampler is changing the session: this frame goes unreported rather than wait
+    if (!GH.s) gh_set(&me, 1);
+    if (GH.s) { if (tgt != GH.target) { GH.target = tgt; H.target(GH.s, tgt); } H.report(GH.s, (int64_t)w); }
+    pthread_mutex_unlock(&GH.mu);
+}
+static void ts_name(int tid, char *nm, size_t n) {
+    char path[64]; snprintf(path, sizeof path, "/proc/self/task/%d/comm", tid); snprintf(nm, n, "?");
+    FILE *f = fopen(path, "re"); if (f) { if (fgets(nm, (int)n, f)) nm[strcspn(nm, "\n")] = 0; fclose(f); }
+}
+static void gh_line(const tsnap *now) {   // the sampler thread: the game's threads, and the app's own drawing (the first thread of the process and RenderThread)
+    static struct { int tid; vkpace_thr v; } was[GH_MAX + 2]; static uint64_t f0, w0, o0, n0; static int ui;
+    uint64_t f1 = vka_frame(), w1 = atomic_load(&g_gh_work), o1 = atomic_load(&g_gh_over), n1 = atomic_load(&g_gh_n);
+    int t[GH_MAX + 2] = {0}, n; char nm[32];
+    pthread_mutex_lock(&GH.mu); n = GH.n; memcpy(t, GH.tid, (size_t)n * sizeof *t); int64_t tgt = GH.target; pthread_mutex_unlock(&GH.mu);
+    for (int i = 0; !ui && i < now->n; i++) { ts_name(now->e[i].tid, nm, sizeof nm); if (!strcmp(nm, "RenderThread")) ui = now->e[i].tid; }
+    t[n++] = (int)getpid(); if (ui) t[n++] = ui;
+    char b[700]; size_t o = 0; b[0] = 0; double nf = f1 > f0 ? (double)(f1 - f0) : 0;
+    __typeof__(was) next; memset(&next, 0, sizeof next);
+    for (int i = 0; i < n; i++) {
+        vkpace_thr v = {0}; if (!pace_thr(t[i], &v)) continue;
+        next[i].tid = t[i]; next[i].v = v;
+        for (int j = 0; nf > 0 && f0 && j < GH_MAX + 2; j++) if (was[j].tid == t[i]) {
+            vkpace_thr d = vkpace_thr_delta(&was[j].v, &v); ts_name(t[i], nm, sizeof nm);
+            if (o < sizeof b) o += (size_t)snprintf(b + o, sizeof b - o, "%s'%s' %.1f + %.1f", o ? ", " : "", nm, d.run_ns / 1e6 / nf, d.wait_ns / 1e6 / nf);
+        }
+    }
+    memcpy(was, next, sizeof was);
+    if (b[0] && n1 > n0) VLOG("pace game up to frame %llu, a frame: work %.1f ms, %.0f %% of the frames over the target of %.1f ms; ms on a core + waiting for one: %s", (unsigned long long)f1,
+                              (w1 - w0) / 1e6 / (double)(n1 - n0), 100.0 * (double)(o1 - o0) / (double)(n1 - n0), tgt / 1e6, b);
+    f0 = f1; w0 = w1; o0 = o1; n0 = n1;
+}
+static void gh_scan(const tsnap *base, const tsnap *now) {   // the sampler thread: the busiest guest threads between two readings into the session
+    gh_use u[TS_MAX], g[GH_MAX]; int n = 0, k = 0, alive[TS_MAX], want[GH_MAX]; char nm[32];
+    for (int i = 0; i < now->n; i++) {
+        alive[i] = now->e[i].tid; uint64_t prev = 0; for (int j = 0; j < base->n; j++) if (base->e[j].tid == now->e[i].tid) { prev = base->e[j].ns; break; }
+        u[n].tid = now->e[i].tid; u[n++].ns = now->e[i].ns > prev ? now->e[i].ns - prev : 0;
+    }
+    gh_sort(u, n);
+    for (int i = 0; i < n && k < GH_MAX && u[i].ns; i++) { ts_name(u[i].tid, nm, sizeof nm); if (gh_guest(nm)) g[k++] = u[i]; }
+    int p = atomic_load_explicit(&g_gh_present, memory_order_relaxed); if (!p) return;   // no present yet
+    if (!gh_has(alive, now->n, p)) p = 0;
+    int nw = gh_pick(p, g, k, now->t - base->t, want);
+    pthread_mutex_lock(&GH.mu);
+    if (gh_changed(GH.tid, GH.n, want, nw, alive, now->n)) gh_set(want, nw);
+    pthread_mutex_unlock(&GH.mu);
+}
 static void *ts_main(void *a) {
     (void)a; pthread_setname_np(pthread_self(), "dm-lfthreads");
     tsnap *tmp = malloc(sizeof *tmp), *base = malloc(sizeof *base); if (!tmp || !base) return NULL;
@@ -390,6 +462,13 @@ static void *ts_main(void *a) {
             if (g_tsq[q].f == fq && g_tsq[q].state == 1) { memcpy(g_tsq[q].s, b, sizeof b); g_tsq[q].state = 2; }   // (else a newer frame took the slot meanwhile: asked again)
         }
         if (ok) { g_ts[g_tsn++ % TS_RING] = *tmp; next = ts_now() + (uint64_t)ts_period_ms() * 1000000ull; }
+        if (ok && gh_on() && avail()) {   // (the ring is this thread's own to write, so tmp and base can be read without the lock)
+            static uint64_t scan, line; const tsnap *old = NULL;
+            for (unsigned k = 0; k < TS_RING && k < g_tsn; k++) { const tsnap *s = &g_ts[(g_tsn - 1 - k) % TS_RING]; if (tmp->t - s->t >= 2000000000ull) { old = s; break; } }
+            if (old && tmp->t - scan >= 2000000000ull) { scan = tmp->t; *base = *old; pthread_mutex_unlock(&g_tsmu); gh_scan(base, tmp);
+                if (tmp->t - line >= 5000000000ull) { line = tmp->t; gh_line(tmp); }
+                pthread_mutex_lock(&g_tsmu); }
+        }
     }
     return NULL;
 }

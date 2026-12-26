@@ -58,6 +58,7 @@ DM_COOP_ROOM	developer	Game			text			both
 DM_COOP_TCP	developer	Game			text			both						
 DM_CORE_LOCK_SECS	developer	Performance			text			both						
 DM_CORE_PREEMPT	developer	Game			text			both						
+DM_CPU_GAME_STRONG	advanced	Performance	Game on every fast core	single long frames while the GPU has time left	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_CPU_NO_LITTLE	developer	Game			text			both						
 DM_CRA_LIB	developer	Diagnostics			text			both						
 DM_CTL	internal	Diagnostics			text			both						set by the launcher
@@ -314,6 +315,7 @@ DM_USER	developer	Game			text			both
 DM_USERS	developer	Game			text			both						
 DM_USER_IMAGES	developer	Game			text			both						
 DM_VK_ADPF	developer	Graphics			text			both						
+DM_VK_ADPF_GAME	advanced	Performance	Processor speed for the game	single long frames while the GPU has time left	choice	Off=0;Steady=75;Higher=60	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_VK_ADPF_GPU	developer	Graphics			text			both						
 DM_VK_ADPF_PIPELINE	developer	Graphics			text			both						
 DM_VK_ADPF_SPAN	developer	Diagnostics			text			both						
@@ -593,7 +595,7 @@ DM_VK_TBUF_LOG	developer	Diagnostics			text			both
 DM_VK_TBUF_STATIC	developer	Graphics			text		1: on for every game; 0 copies every submission	both						
 DM_VK_TEST_HANG	developer	Diagnostics			text			both						
 DM_VK_TEXU_ELEM	developer	Diagnostics			text			both						
-DM_VK_TEX_BULK	advanced	Performance	Fast texture loading	a game stops for a moment on a Mali GPU when new places or characters appear	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
+DM_VK_TEX_BULK	advanced	Performance	Fast texture loading	a game stops for a moment on a Mali GPU when new places or characters appear	toggle	Off=0;On=1	Off	both	No clear gain on the POCO X6 Pro: the same 38 MB took 251 ms with and without it.					
 DM_VK_TEX_DYN	developer	Diagnostics			text		the proof, for every game	both						
 DM_VK_TEX_FOLLOW	developer	Graphics			text		1: on for every game; 0 the profile keys alone	both						
 DM_VK_TEX_LINGER	developer	Graphics			text			both						

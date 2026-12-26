@@ -2440,6 +2440,21 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Symptom:** Pokémon Sword at 30 fps on a Mali-G615 with single frames of 55 to 330 ms (528 ms at a change of place). The `[longframe]` lines of these frames have 12 to 259 new images: 17 textures of 2.3 MB took 78.9 ms, 15.9 ms of it their upload.
 - **Cause:** measured: the uploads run at 130 to 200 MB/s, which is what 16-byte loads from an uncached pool give, and textures under 256 KiB were read by the replay thread alone. Suspected, not proven: the time outside the uploads (up to 63 ms, nearly all of it processor time) is the driver clearing a new 64 MiB image memory block in the frame that needs it.
 - **Fix:** the storage is read a whole GOB at a time with 32-byte loads, and the helper threads take textures from 32 KiB on (`DM_VK_TEX_BULK`). The next image memory block is made by a helper thread before it is needed (`DM_VK_IMG_AHEAD`). Both are off by default: the launcher turns them on for Sword and Shield on the POCO X6 Pro. The `image memory: a 64 MiB block in ... ms` log lines prove or refute the second cause.
+- **Measured since:** the memory blocks are made ahead (56 to 143 ms each, outside the frame), so `DM_VK_IMG_AHEAD` stays on. `DM_VK_TEX_BULK` showed no clear gain (the same 38 MB took 251 ms with and without it), so the launcher no longer turns it on.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro.
+
+### Long frames with the GPU done early in Sword and Shield (Android)
+
+- **Symptom:** Pokémon Sword at 28 to 30 fps on a Mali-G615, also on a cool phone, with 77 frames of 42 to 90 ms without a new texture in 1,900.
+- **Cause:** measured: in 55 of the 77 the GPU was done in under 33 ms and nothing waited for it; the process ran 60 to 140 ms of processor time in them, 48 ms in an average frame, and the strong cores read about 1,900 of 3,200 MHz. The performance hint session held the replay's threads alone and reported the recording and GPU time, about 30 of 33 ms, so nothing told Android that the game's threads were late. The replay had the fastest core to itself for 6 ms a frame while three busy game threads and the encoder shared three. The app's `RenderThread` used 6.3 s of 65 s of play: a moved on-screen stick redrew the whole controls view for each touch event.
+- **Fix:** a second session for the game's threads, against 75 % of the frame as X6 Native had it (`DM_VK_ADPF_GAME`, `vka_gamehint.h`), and every strong core for the game (`DM_CPU_GAME_STRONG`, `cpu_place.h`). Both are off by default: the launcher turns them on for Sword and Shield on the POCO X6 Pro. For every game, a stick that only moves is drawn again 30 times a second at most (`TouchControls.stickMoved`); the game gets its place at once as before.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. The fix is not yet measured on the phone: the `pace game` log line has the threads' times.
+
+### Sword and Shield at a 60 fps cap stay at 40 to 50 fps with the scene at full size (Android)
+
+- **Symptom:** with the frame rate cap at 60, Pokémon Sword on a Mali-G615 runs at 40 to 50 fps in the field and 59 in light scenes.
+- **Cause:** measured: 18 to 23 ms of GPU time a frame, 12 to 15 ms of it in 1920x1080 passes, while the game's main thread needs about 7 ms. The automatic 3D scale (`DM_CASHEW_SCENE_SCALE`) had its limits for 30 fps, down over 31 ms and up under 19 ms, so it stood at 100 %.
+- **Fix:** with a cap over 30 its limits follow the cap (`hle_scenescale.c` `ss_check`), and it may go down to 50 %. At 30 it is as before.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not yet measured on the phone.
 
 ### A render pass and two waits for every transform feedback capture (Android)
