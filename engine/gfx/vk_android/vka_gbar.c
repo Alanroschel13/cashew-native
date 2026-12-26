@@ -26,6 +26,8 @@ static struct { GB_FNS(GB_DECL) } N;   // the next layer (the encoder's entries,
 enum { FRESH_MAX = 64 };
 static vkpb PB; static struct { const vka_img *im; VkDeviceMemory fam; } g_fresh[FRESH_MAX]; static int g_nfresh, g_fresh_over;   // fam: the memory an image family shares (none: null)
 static uint64_t g_pb_narrow, g_pb_whole, g_pb_vread;
+static uint64_t g_all_n;   // barriers in the replay's command buffer that hold every later stage back (the overlay's Barriers row)
+uint64_t vka_gbar_whole_count(void) { return g_all_n + g_pb_whole; }
 static const vka_img *canon(const vka_img *im) { while (im && im->par) im = im->par; return im; }
 static void pb_rec(VkCommandBuffer cb, int b, uint32_t src, uint32_t acc) {
     if (b == VKPB_NOTHING) return;
@@ -135,6 +137,7 @@ static void VKAPI_CALL g_vkCmdPipelineBarrier(VkCommandBuffer cb, VkPipelineStag
     if (cb && cb == atomic_load_explicit(&g_tcb, memory_order_relaxed) && s == VK_PIPELINE_STAGE_ALL_COMMANDS_BIT && d == VK_PIPELINE_STAGE_ALL_COMMANDS_BIT)
         for (uint32_t k = 0; k < nm; k++) if ((m[k].srcAccessMask & VK_ACCESS_MEMORY_WRITE_BIT) && (m[k].dstAccessMask & (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT)) == (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT)) { pb_work(cb, 1); break; }
     pre(cb, full ? VKGB_C_FULL : VKGB_C_WORK);
+    if (d == VK_PIPELINE_STAGE_ALL_COMMANDS_BIT && cb && cb == atomic_load_explicit(&g_tcb, memory_order_relaxed)) g_all_n++;
     N.vkCmdPipelineBarrier(cb, s, d, f, nm, m, nb, b, ni, i);
     if (dst_all && cb && cb == atomic_load_explicit(&g_tcb, memory_order_relaxed)) G.since = VKGB_NONE;
 

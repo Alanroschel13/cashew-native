@@ -10,6 +10,17 @@ static _Atomic uint32_t g_pub_base, g_pub_out, g_pub_ft;   // published: fps x 1
 static _Atomic uint64_t g_pub_t;                          // when they were published (now_ns)
 static _Atomic int g_fg_state, g_fg_mult;                 // frame generation: 0 off, 1 generating, 2 on but not generating (warming up, paced out), -1 unavailable; frames per game frame
 
+// What costs a tile GPU time between its passes, a game frame over the last window, for the overlay's rows on Arm's driver (a screenshot then tells whether the
+// tile work of X6 Native is active): the scene's size, render passes, barriers that hold every stage back, the game's small buffer copies and those kept in the pass.
+// The counters are the replay thread's, read here without a lock: a figure may be one frame off
+extern uint64_t vka_n_rp; extern uint32_t vka_scene_wh; uint64_t vka_gbar_whole_count(void); void vka_rp_copy_counts(uint64_t *in, uint64_t *taken);
+static _Atomic uint32_t g_pub_tile[5];   // scene width << 16 | height; the others x 10
+static void tile_window(uint64_t frames) {
+    static uint64_t p[4]; uint64_t c[4] = {vka_n_rp, vka_gbar_whole_count(), 0, 0}; vka_rp_copy_counts(&c[2], &c[3]);
+    atomic_store(&g_pub_tile[0], V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? vka_scene_wh : 0); vka_scene_wh = 0;
+    for (int i = 0; i < 4; i++) { atomic_store(&g_pub_tile[i + 1], frames ? (uint32_t)((c[i] - p[i]) * 10 / frames) : 0); p[i] = c[i]; }
+}
+
 void vka_fps_fg(int state, int mult) { atomic_store(&g_fg_state, state); atomic_store(&g_fg_mult, mult); }
 
 void vka_fps_note(int shown, int generated) {
@@ -27,6 +38,7 @@ void vka_fps_note(int shown, int generated) {
     atomic_store(&g_pub_base, (uint32_t)(g_base_n / s * 100 + 0.5));
     atomic_store(&g_pub_out, (uint32_t)(g_out_n / s * 100 + 0.5));
     atomic_store(&g_pub_ft, g_base_n ? (uint32_t)(g_base_ns_sum / g_base_n / 1000) : 0);
+    tile_window(g_base_n);
     atomic_store(&g_pub_t, t);
     if (t - g_log_t >= 15000000000ull) {
         g_log_t = t;
@@ -47,7 +59,7 @@ static float gpu_ms(void) {
 }
 
 int nxhost_fps(float *out, int n) {
-    float v[6];
+    float v[12];
     uint64_t t = atomic_load(&g_pub_t);
     int fresh = t && now_ns() - t < 2500000000ull;   // no present for 2.5 s (a load, the app in the background): nothing to show
     v[0] = fresh ? atomic_load(&g_pub_base) / 100.0f : 0;
@@ -56,6 +68,9 @@ int nxhost_fps(float *out, int n) {
     v[3] = (float)atomic_load(&g_fg_state);
     v[4] = (float)atomic_load(&g_fg_mult);
     v[5] = fresh && n > 5 ? gpu_ms() : -1;
-    for (int i = 0; i < n && i < 6; i++) out[i] = v[i];
+    uint32_t wh = fresh ? atomic_load(&g_pub_tile[0]) : 0;
+    v[6] = (float)(wh >> 16); v[7] = (float)(wh & 0xffff);   // 0: not Arm's driver, or no scene drawn: no rows
+    for (int i = 0; i < 4; i++) v[8 + i] = fresh ? atomic_load(&g_pub_tile[i + 1]) / 10.0f : 0;
+    for (int i = 0; i < n && i < 12; i++) out[i] = v[i];
     return fresh;
 }

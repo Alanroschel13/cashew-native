@@ -164,6 +164,13 @@ public final class Hud {
         if (has.test("gpu")) {
             String gpuVal = gpuText(rate[5], fresh);
             if (!gpuVal.isEmpty()) rows.add(row(0, "GPU", gpuVal, -1, 0));
+            // on Arm's driver, what costs the GPU between passes (vka_fps.c tile_window), a frame: a screenshot tells what is active
+            if (fresh && rate.length >= 12 && rate[6] > 0) {
+                rows.add(row(0, "Scene", fmt("%.0fx%.0f", rate[6], rate[7]), -1, 0));
+                rows.add(row(0, "Passes", fmt("%.0f", rate[8]), -1, 0));
+                rows.add(row(0, "Barriers", fmt("%.0f", rate[9]), -1, 0));
+                rows.add(row(0, "Copies", fmt("%.0f/%.0f", rate[11], rate[10]), -1, 0));
+            }
         }
         // the main cluster's clock cap (Overlay.mainCap), not its load: never coloured, as a cap is not a fault (the fps, frame and graph show when it slows the game)
         if (has.test("cpu") && !Float.isNaN(cap)) rows.add(row(0, "CPU clock", fmt("%.0f%%", cap * 100f), -1, 0));

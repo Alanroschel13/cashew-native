@@ -70,7 +70,7 @@ At the top: the frame rate now, the last frames' times as a line, the power and 
 - **This game**: the game's own switches, if its profile has any. Those that need a restart say **From the next start**.
 
 ### Display
-- **Performance overlay**: a slider from Off over Minimal, Normal and Full to Custom, where **Lines** has a switch for every line the chosen style can show: in the table also the 1% low, the frame time, the frame generation and the two memory lines each by itself. **Style and position** has the look, the place on the screen and the size.
+- **Performance overlay**: a slider from Off over Minimal, Normal and Full to Custom, where **Lines** has a switch for every line the chosen style can show: in the table also the 1% low, the frame time, the frame generation and the two memory lines each by itself. **Style and position** has the look, the place on the screen and the size. On a Mali GPU with Arm's driver the table's GPU line also brings what the GPU does a frame: **Scene** (the size the 3D picture is drawn at), **Passes**, **Barriers** (waits for the whole GPU) and **Copies** (small copies kept inside a pass / all of them).
 - **Shape** (**Fit**, **Stretch** and, for some games, **Fill**), **Size** 50 to 100% in 5% steps (the picture shrinks with its shape kept and black around it), and **Position**: Top, Centre, Bottom, or **Arrange screens** to drag it anywhere in the black bars.
 - **Screen filter**: scanlines, CRT, dot matrix and more, each shown on the game's own picture of that moment. The filter you pick shows on the game at once.
 

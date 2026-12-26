@@ -41,6 +41,7 @@ static int g_prof_all, g_prof_every;   // DM_VK_PROF: every draw timed; the pace
 static int g_vin_skip = 1;             // DM_VK_VIN_SKIP (vin_build_kept)
 static int g_inst_on;   // DM_VK_INSTANCE (the instanced runs below)
 uint64_t vka_n_rp;   // render passes the draws opened (vka_exec.c replay statistics)
+uint32_t vka_scene_wh;   // the largest wide colour + depth pass since the overlay last read it, width << 16 | height (vka_fps.c tile_window)
 static uint64_t g_draws, g_skipped, g_dispatches;
 static uint64_t g_skip_warm;   // the skips while a pipeline is made in the background (DM_VK_PSO_ASYNC), not a device cause; also counted in g_skipped (vka_warmnote.h)
 static uint64_t g_skip_dev[VKS_N];   // the skips whose cause is the device or its driver (vka_skipwarn.h), also counted in g_skipped; read by vka_draw_skips
@@ -244,6 +245,7 @@ int vka_rp_copy_defer(uint64_t src, uint64_t dst, uint64_t n) {
     if (!vka_tex_gw_read(src, n, b) || !vka_rp_ub_defer(dst, n, b)) return 0;
     g_cd_taken++; return 1;
 }
+void vka_rp_copy_counts(uint64_t *in, uint64_t *taken) { *in = g_cd_in; *taken = g_cd_taken; }
 void vka_rp_copy_stats(char *b, size_t n, double frames) {
     static uint64_t i0, t0;
     if (n) b[0] = 0;
@@ -884,6 +886,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
     }
     if (!R.classic) { R.narrow = vka_gbar_pass_begin(g_cb); vk.vkCmdBeginRendering(g_cb, &ri); }
     memcpy(R.fim, fb_im, sizeof fb_im); R.nfim = nfb;
+    if (dp && n && w > h && w < 65536 && (uint64_t)w * h > (uint64_t)(vka_scene_wh >> 16) * (vka_scene_wh & 0xffff)) vka_scene_wh = w << 16 | h;
     R.on = 1; vka_n_rp++; if (g_dyn_filter == 2) vka_dyn_invalidate();   // DM_VK_DYN_FILTER=2: the dynamic state set again at each pass (bisect)
     else if (VKA_ENV("DM_VK_DS_PASS", 1)) ds_forget();   // the depth / stencil state set again in each pass (ds_forget)
     g_zdir = 0;

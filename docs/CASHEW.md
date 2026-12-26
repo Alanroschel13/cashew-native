@@ -53,6 +53,9 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 | Auto = 30 fps na Mali | Novo: Sword, Shield e Legends: Arceus começam em 30 no MT6897 e no MT6896 (`Prefs.phoneCap`) | Frame rate cap do jogo |
 | (faltava no Peanuts) memória do jogo no driver da Arm | Novo: memória dividida por dma-buf quando o driver não tem mapas posicionados (`vka_fd_alias.h`) | `DM_VK_DMAHEAP=0` |
 
+**No painel de fps (Table, Full), só com o driver da Arm:** `Scene` é o tamanho da cena 3D; `Passes` e `Barriers` são por quadro; `Copies` é `dentro do passe/total`. Um print da
+Wild Area mostra o que está agindo. Referência do X6 antes do build-21: 268 passes, cerca de 540 barreiras completas e 220 cópias por quadro, com 46 ms de GPU.
+
 ### Já existia no Peanuts
 
 | Do registro | No Peanuts |
@@ -66,6 +69,7 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 
 ### Não veio, e por quê
 
+- Anexos que o passe não muda ou que ninguém lê depois não voltam à memória (`DM_GR_STORE_NONE`, stores left out): o Cashew grava todos. O registro não tem o ganho medido.
 - `DM_NR_VDROP_NOFS`, Steady picture, `mali_lit_standin`: são de partes do motor `dm` que não existem aqui.
 - LOD e grama de Sword, Scarlet e Arceus, e as sombras de Scarlet e Arceus: usam endereços fixos de cada versão do jogo.
 - O que o registro reprovou: `SYNC_LAG`, rodízio dos cubos, prioridade -10 na thread principal.
