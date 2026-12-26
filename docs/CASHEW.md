@@ -111,3 +111,11 @@ javac -d /tmp/cashew-test app/src/main/java/dev/peanuts/app/CashewProfile.java a
 java -ea -cp /tmp/cashew-test dev.peanuts.app.CashewTest
 make -C engine/host/tests GAME=0100187003A36000 CLANG=gcc peanuts-lockspin
 ```
+
+## Tela inicial e sombras de Sword e Shield
+
+Na grade do celular, Início destaca um jogo pronto, com ações para jogar, abrir gráficos, opções e saves. Toque em uma capa na faixa de recentes para mudar o destaque. Biblioteca abre a coleção sem o destaque. Preparos abre a fila. Busca, Carrossel, Linha e o painel dividido preservam seus layouts próprios.
+
+Para Sword e Shield 1.3.2, em Opções → Sombras leves · X6, o Cashew reproduz a opção lowest de [X6 Native](https://github.com/Alanroschel13/x6-native/blob/main/dm/host/loader.c) em memória. As sombras têm 512 × 512 e só a cascata próxima. A opção vem ligada nos MT6897 e MT6896. Uma escolha explícita prevalece. Reinicie o jogo depois de mudar. Cada perfil seleciona o identificador da versão e o carregador confere as seis instruções antes de escrever. Se uma modificação incompatível impedir o carregamento, desligue a opção. Não há alterações no arquivo original ou nos saves.
+
+Compare a mesma câmera e o mesmo save com o aparelho em temperatura semelhante e os shaders já preparados. A referência informada no Sword foi 20 a 22 fps. A diferença para os 30 do X6 ainda precisa ser medida no aparelho. O agrupamento das faces dos reflexos continua pendente.

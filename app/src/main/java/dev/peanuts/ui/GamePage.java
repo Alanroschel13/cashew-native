@@ -237,8 +237,13 @@ public final class GamePage {
         bar.setMinimumHeight(PUi.dp(a, 48));
         bar.addView(PUi.back(a, v -> backKey(a)));
         p.addView(bar);
+        TextView gameTitle = PUi.text(a, "Central do jogo", 18, R.color.pn_text, 800);
+        bar.addView(gameTitle, PUi.weight());
         LinearLayout head = PUi.row(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
+        int inset = PUi.dp(a, 14);
+        head.setPadding(inset, inset, inset, inset);
+        head.setBackground(PUi.round(PUi.col(a, R.color.pn_tint), PUi.dp(a, 22), 0, 0));
         ImageView cover = coverView(a);
         head.addView(cover, new LinearLayout.LayoutParams(PUi.dp(a, 112), PUi.dp(a, 112)));
         LinearLayout col = new LinearLayout(a);
@@ -775,8 +780,9 @@ public final class GamePage {
 
     private static void hub(Activity a, LinearLayout p, Got got, Facts f, boolean wide) {
         int right = Math.min(a.getResources().getConfiguration().screenWidthDp, 1040) - 40 - (wide ? PANEL_DP + GAP_DP : 0);   // the page's right side, in dp
-        int cols = right >= 700 ? 3 : 2;
-        boolean upright = !wide;   // a phone: icon over name over two lines
+        int cols = !wide ? 1 : right >= 700 ? 3 : 2;
+        boolean upright = false;   // icons beside text, even on phones
+        if (!wide) PUi.add(p, PUi.section(a, "Ajustes e arquivos"), 16);
         List<View> tiles = new ArrayList<>();
         for (String key : shown) if (!key.equals(GameAreas.ADVANCED) && !key.equals(GameAreas.ONLINE)) tiles.add(tile(a, GameAreas.area(key), got.line(key), false, upright));
         View local = localTile(a, f, upright);   // Peanuts Local: after the areas, for a game with local wireless
@@ -832,6 +838,11 @@ public final class GamePage {
         col.addView(l);
         tileLines.put(ar.key, l);
         t.addView(col, upright ? PUi.fill() : PUi.weight());
+        if (!upright) {
+            TextView arrow = PUi.text(a, "›", 24, R.color.pn_accent, 600);
+            arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            t.addView(arrow, PUi.wrap());
+        }
         t.setFocusable(true);
         t.setClickable(true);
         t.setContentDescription(ar.label + (line == null || line.length() == 0 ? "" : ". " + line));

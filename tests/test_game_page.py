@@ -119,7 +119,8 @@ class Wiring(unittest.TestCase):
         self.assertIn('public static boolean used(Context c) { return true; }', page)
         self.assertIn('if (!wide) phoneTop(a, p, f);', page, 'a phone: the game at the top of the tiles')
         self.assertIn('if (!wide) h.addView(PUi.back(a, v -> backKey(a)));', page, 'a phone: an area is a page of its own, with Back')
-        self.assertIn('boolean upright = !wide;', page, 'a phone: upright tiles in two columns')
+        self.assertIn('int cols = !wide ? 1 : right >= 700 ? 3 : 2;', page, 'phones have one full-width action per row')
+        self.assertIn('boolean upright = false;', page, 'icons sit beside the action name')
 
     def test_the_second_screen_explains_the_page(self):
         page = (UI / 'GamePage.java').read_text(encoding='utf-8')

@@ -319,24 +319,6 @@ public final class MainActivity extends Activity {
         LinearLayout mast = dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 44),
                 "Cashew Native", dev.peanuts.update.Shown.version(Prefs.buildId()), trailing));
         content.addView(mast);
-        LinearLayout status = Ui.row(this);
-        int inset = Ui.dp(this, 12);
-        status.setPadding(inset, inset / 2, inset, inset / 2);
-        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
-        surface.setColor(getColor(R.color.pn_card));
-        surface.setCornerRadius(inset);
-        surface.setStroke(Ui.dp(this, 1), getColor(R.color.pn_card_stroke));
-        status.setBackground(surface);
-        android.widget.TextView library = Ui.text(this, "Library", 16, R.color.pn_text, 700);
-        library.setAccessibilityHeading(true);
-        status.addView(library, new LinearLayout.LayoutParams(0, -2, 1));
-        String gpu = Prefs.facts(this, Recommend.SYSTEM).get("gpu.name");
-        android.widget.TextView hardware = Ui.text(this, gpu == null || gpu.isEmpty() ? "Vulkan" : gpu, 12, R.color.pn_leaf, 600);
-        hardware.setMaxWidth(Ui.dp(this, 170));
-        hardware.setSingleLine(true);
-        hardware.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        status.addView(hardware);
-        Ui.add(content, status, 8);
         dev.peanuts.ui.BottomScreen.home(this, () -> page(true));   // bottom screen (dev.peanuts.ui.BottomScreen)
         Ondevice.attach(this, content, content.getChildCount());   // a game being prepared and its progress (hidden when there is none)
         fixGap(content, Ui.GAP);
