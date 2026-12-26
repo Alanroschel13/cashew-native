@@ -253,8 +253,12 @@ OPTION_SETTINGS = {'pso_async': 'DM_VK_PSO_ASYNC'}   # `recommend` settings that
 OPTION_CLASSES, PATCH_CLASSES = ('choice', 'repair'), ('enhance', 'compat', 'repair')
 _PSO_ASYNC = "Background pipelines trade first-run stalls for draws skipped while their pipelines are made (vka_draw.c g_skip_warm); this game keeps what such draws would have made, so with them on its first run draws wrong until the pipeline cache is warm"
 OPTION_LEDGER = [   # (title ID, row, entry)
+    ('01008DB008C2C000', 'DM_CASHEW_NEAR_SPAWN', {'class': 'choice', 'what': "wild Pokémon's spawners act at 70 % of their distance (hle_fs.c near_spawn, from the player's own placement pack)",
+        'why': 'Trades distant wild Pokémon for less work a frame on mobile GPUs. The player can restore the original distances.'}),
     ('01008DB008C2C000', 'DM_CASHEW_LIGHT_SHADOWS', {'class': 'choice', 'what': '512 by 512 shadow maps with only the near cascade in version 1.3.2',
         'why': 'Trades distant shadows for less shadow rendering on mobile GPUs. The player can restore the original two cascades.'}),
+    ('0100ABF008968000', 'DM_CASHEW_NEAR_SPAWN', {'class': 'choice', 'what': "wild Pokémon's spawners act at 70 % of their distance (hle_fs.c near_spawn, from the player's own placement pack)",
+        'why': 'Trades distant wild Pokémon for less work a frame on mobile GPUs. The player can restore the original distances.'}),
     ('0100ABF008968000', 'DM_CASHEW_LIGHT_SHADOWS', {'class': 'choice', 'what': '512 by 512 shadow maps with only the near cascade in version 1.3.2',
         'why': 'Trades distant shadows for less shadow rendering on mobile GPUs. The player can restore the original two cascades.'}),
     ('0100ACD0163D0000', 'DM_VK_ONE_LANE', {'class': 'choice', 'what': "the profile's subgroup_one_lane shaders run with one-invocation subgroups on any driver (vka_shader.c one_lane_env; by default only on Qualcomm's driver)",

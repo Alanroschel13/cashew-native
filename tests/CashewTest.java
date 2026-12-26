@@ -20,6 +20,9 @@ public final class CashewTest {
             CashewProfile.defaults(env, id, true);
             assert env.values().stream().allMatch("custom"::equals);
         }
+        assert CashewProfile.scale("0100ABF008968000", true) == 3 && CashewProfile.scale("01008DB008C2C000", true) == 3;
+        assert CashewProfile.scale("0100ABF008968000", false) == 0 && CashewProfile.scale("0100A3D008C5C000", true) == 0;
+        assert CashewProfile.option("DM_CASHEW_NEAR_SPAWN") && CashewProfile.option("DM_CASHEW_LIGHT_SHADOWS") && !CashewProfile.option("DM_VK_NO_OCCLUSION");
         assert !CashewProfile.supported(null) && !CashewProfile.supported("other");
         assert Shown.version("0.2.3.4").equals("0.2.3.4");
         assert Shown.patch("0.2.3.5","0.2.3.4");

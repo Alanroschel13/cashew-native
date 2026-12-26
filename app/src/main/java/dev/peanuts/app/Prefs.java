@@ -217,7 +217,7 @@ public final class Prefs {
         if (name == null || name.isEmpty()) of(c).edit().remove(gameKey("scene_res", titleId)).commit(); else of(c).edit().putString(gameKey("scene_res", titleId), name).commit();
     }
     static boolean gameOption(Context c, String titleId, String env) {
-        boolean preset = "DM_CASHEW_LIGHT_SHADOWS".equals(env) && strongByDefault();
+        boolean preset = CashewProfile.option(env) && strongByDefault();
         return of(c).getBoolean(gameKey("opt_" + env, titleId), Recommend.bool(rec(c, titleId, Recommend.OPTION + env), preset));
     }
     static void gameOption(Context c, String titleId, String env, boolean on) { of(c).edit().putBoolean(gameKey("opt_" + env, titleId), on).commit(); }

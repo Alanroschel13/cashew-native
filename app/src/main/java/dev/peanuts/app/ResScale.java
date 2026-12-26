@@ -28,14 +28,19 @@ final class ResScale {
     static int global(Context c) { return QUARTERS[index(Prefs.of(c).getInt(KEY, ONE))]; }
 
     static void global(Context c, int quarters) {
-        if (quarters == ONE) Prefs.of(c).edit().remove(KEY).commit();
-        else Prefs.of(c).edit().putInt(KEY, quarters).commit();
+        Prefs.of(c).edit().putInt(KEY, quarters).commit();
     }
 
     static boolean own(Context c, String id) { return Prefs.of(c).contains(Prefs.gameKey(KEY, id)); }
 
+    /** A game's default: the one chosen for every game, else the phone's own for this game (CashewProfile.scale), else 1x */
+    static int gameDefault(Context c, String id) {
+        int own = CashewProfile.scale(id, Prefs.strongByDefault());
+        return own > 0 && !Prefs.of(c).contains(KEY) ? own : global(c);
+    }
+
     /** The factor a game starts with, in quarters */
-    static int quarters(Context c, String id) { return QUARTERS[index(Prefs.of(c).getInt(Prefs.gameKey(KEY, id), global(c)))]; }
+    static int quarters(Context c, String id) { return QUARTERS[index(Prefs.of(c).getInt(Prefs.gameKey(KEY, id), gameDefault(c, id)))]; }
 
     static void set(Context c, String id, Integer quarters) {
         if (quarters == null) Prefs.of(c).edit().remove(Prefs.gameKey(KEY, id)).commit();
@@ -53,7 +58,7 @@ final class ResScale {
         String id = g.titleId;
         Ui.Setting s = new Ui.Setting(a, "🔍", "Resolution scale", v -> {
             String[] labels = new String[NAMES.length + 1];
-            labels[0] = "Default (Settings: " + SHORT[index(global(a))] + ")";
+            labels[0] = Prefs.of(a).contains(KEY) || gameDefault(a, id) == ONE ? "Default (Settings: " + SHORT[index(global(a))] + ")" : "Default (this phone: " + SHORT[index(gameDefault(a, id))] + ")";
             System.arraycopy(NAMES, 0, labels, 1, NAMES.length);
             new dev.peanuts.ui.Sheet(a).setTitle("Resolution scale \u00b7 " + g.name).setSingleChoiceItems(labels, own(a, id) ? index(quarters(a, id)) + 1 : 0, (x, w) -> {
                 set(a, id, w == 0 ? null : QUARTERS[w - 1]);

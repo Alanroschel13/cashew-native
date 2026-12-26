@@ -48,6 +48,8 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 | Barreira estreita entre passes que só desenham (GPU 42 → 35 ms no Sword) | Novo: `DM_VK_BAR_PASS` (`vka_gbar.h`, vkpb). O fim do passe segura só os fragmentos do seguinte; antes segurava tudo | Avançado › Overlap render passes, `DM_VK_BAR_PASS=0` |
 | Cópias pequenas dentro do passe (`DM_GR_CBFWD`, cerca de 220 por quadro na Wild Area) | Novo: `DM_VK_COPY_DEFER`. A cópia entra na fila das atualizações de constantes e atravessa os passes sem barreira | Avançado › Keep small copies in the pass, `DM_VK_COPY_DEFER=0` |
 | Cubos de reflexo em camadas (`DM_GR_LAYERED`, 158 → 68 passes por quadro no Sword) | Novo: `DM_VK_LAYERED`. As faces do mesmo nível entram num passe só, e cada desenho escolhe a sua face | Avançado › Join reflection passes, `DM_VK_LAYERED=0` |
+| Cena em 70 % da resolução no Sword (1344x756 na Wild Area, build-21) | Novo: Sword e Shield começam em 0.75x (1440x810) no MT6897 e no MT6896; antes era 1x (1920x1080). Os outros jogos seguem em 1x | Resolution scale do jogo |
+| Spawn a 70 % no Sword (`DM_SPAWN_DIST`) | Novo: `DM_CASHEW_NEAR_SPAWN`, feito do `placement.gfpak` do jogador na hora de abrir o jogo; o original não muda | Opções › Pokémon mais perto · X6 |
 | Auto = 30 fps na Mali | Novo: Sword, Shield e Legends: Arceus começam em 30 no MT6897 e no MT6896 (`Prefs.phoneCap`) | Frame rate cap do jogo |
 | (faltava no Peanuts) memória do jogo no driver da Arm | Novo: memória dividida por dma-buf quando o driver não tem mapas posicionados (`vka_fd_alias.h`) | `DM_VK_DMAHEAP=0` |
 
@@ -65,7 +67,7 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 ### Não veio, e por quê
 
 - `DM_NR_VDROP_NOFS`, Steady picture, `mali_lit_standin`: são de partes do motor `dm` que não existem aqui.
-- LOD, sombras e grama de Sword, Scarlet e Arceus: usam endereços fixos de cada versão do jogo.
+- LOD e grama de Sword, Scarlet e Arceus, e as sombras de Scarlet e Arceus: usam endereços fixos de cada versão do jogo.
 - O que o registro reprovou: `SYNC_LAG`, rodízio dos cubos, prioridade -10 na thread principal.
 
 ## Interface e menu do X6

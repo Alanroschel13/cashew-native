@@ -40,6 +40,7 @@ DM_AVC_REORDER_AUTO	developer	Diagnostics			text			both
 DM_BOOTPROF	developer	Diagnostics			text			both						
 DM_BUILD_COMMIT	developer	Diagnostics			text			both						
 DM_CAMERA_SENS	advanced	Input	Camera stick speed		toggle			game		Game settings > Camera stick speed				
+DM_CASHEW_NEAR_SPAWN	developer	Performance			text			both						
 DM_CHEATS	developer	Diagnostics			text			both						
 DM_CHEATS_ANY_BUILD	developer	Packing			text			both						
 DM_CHEATS_DEBUG	developer	Diagnostics			text			both						

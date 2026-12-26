@@ -15,6 +15,7 @@
 #include <stdatomic.h>
 #include "romfs_image.h"
 #include "nup_image.h"
+#include "galar_spawn.h"   // DM_CASHEW_NEAR_SPAWN
 #include "../peanuts/peanuts_nsp.h"   // DM_ROMFS=nsp:<dump>[|<dump>]: the RomFS read straight from the player's dumps (an image whose file entries have IMG_ENT_NSP)
 #include "save_sync.h"
 
@@ -733,6 +734,7 @@ static Result err_res(const char *op, const char *path) {
 
 // ---------- Mount ----------
 HLE_FORCE("_ZN2nn2fs22QueryMountRomCacheSizeEPm", "fsp-srv; rom reads the host directory directly, the cache gets only the minimum size", Result, h_fs_QueryRomCache, size_t *out) { *out = 0x1000; return RES_OK; }
+static void near_spawn(const char *name);
 HLE_FORCE("_ZN2nn2fs8MountRomEPKcPvm", "fsp-srv; rom → host RomFS directory", Result, h_fs_MountRom, const char *name, void *cache, size_t sz) { dm_thread_service_request();
     (void)cache; (void)sz; char b[1024];
     // DM_NSP_ROMFS=<base dump>[|<update dump>], a diagnostic, mounts rom from the dumps (peanuts_nsp.h, "nsp:" before the value) in place of what DM_ROMFS
@@ -744,7 +746,8 @@ HLE_FORCE("_ZN2nn2fs8MountRomEPKcPvm", "fsp-srv; rom → host RomFS directory", 
         return RES_TARGET_NOT_FOUND;
     }
     // the RomFS overlay is attached inside the RomFS mount
-    return mount_rom_ex(name, nd && *nd ? nb : envdir("DM_ROMFS", "romfs", b, sizeof b), 1, 0, 0, 1, 0);   // the overlay attaches inside the mount, whatever the name
+    Result r = mount_rom_ex(name, nd && *nd ? nb : envdir("DM_ROMFS", "romfs", b, sizeof b), 1, 0, 0, 1, 0); if (!r) near_spawn(name);
+    return r;   // the overlay attaches inside the mount, whatever the name
 }
 // SDK 19+ overloads with a program index after the name (Metroid Prime 4: Beyond; a Switch 2 Edition's program 1, which reads program 0's RomFS too: Super Mario Bros. Wonder
 // mounts its own as "content" and the original's as "conorig"). Index n mounts DM_ROMFS_PROGRAM_<n> (a directory or a RomFS / .nup spec, as DM_ROMFS); without one, index 0
@@ -1982,6 +1985,37 @@ HLE_FORCE("_ZN2nn2fs14CloseDirectoryENS0_15DirectoryHandleE", "fsp-srv → close
 // ---------- Overloads from newer SDKs (SDK 16: MountRom without a cache, ReadFile without the bytes-read output / with read options, directory entry count) ----------
 HLE_FORCE("_ZN2nn2fs8MountRomEPKc", "fsp-srv; rom → host RomFS directory (overload without the cache arguments)", Result, h_fs_MountRom1, const char *name) { return h_fs_MountRom(name, NULL, 0); }
 // ReadFile without the bytes-read output: the read must be complete; a short read (past the end of file) is returned as a failure
+// DM_CASHEW_NEAR_SPAWN=1 (Sword / Shield's option, game.tsv): the game's wild Pokémon placement pack with its spawners' distances at 70 %, as X6 Native ran the Wild Area on a
+// Mali-G615. Made at each mount of rom from the pack the game would read (galar_spawn.h), written under $HOME and served as the last RomFS overlay folder, so a mod's own pack
+// still wins. Nothing of the player's files changes; anything that fails is one red line and the game's own pack
+#define NEAR_SPAWN_PACK "bin/archive/field/resident/placement.gfpak"
+static void near_spawn_make(const char *name, const char *home, char p[300], char root[900], char out[1000], char tmp[1010]) {
+    uint64_t h = 0; int64_t n = 0; size_t got = 0; uint8_t *d = NULL, *o = NULL; size_t on = 0; long c = -1;
+    if (snprintf(p, 300, "%s:/" NEAR_SPAWN_PACK, name) >= 300 || snprintf(root, 900, "%s/near-spawn", home) >= 900) return;
+    if (h_fs_OpenFile(&h, p, 1)) { LOG("[RED] near spawn: no " NEAR_SPAWN_PACK " in the game's files"); return; }
+    if (!h_fs_GetFileSize(&n, h) && n > 0 && n <= 256 << 20 && (d = malloc((size_t)n)) && !h_fs_ReadFile(&got, h, 0, d, (size_t)n) && got == (size_t)n) c = gs_scale_pack(d, got, 0.7f, &o, &on);
+    h_fs_CloseFile(h); free(d);
+    if (c <= 0) { LOG("[RED] near spawn: the placement pack could not be read or changed (%ld): the game's own is used", c); free(o); return; }
+    snprintf(out, 1000, "%s/" NEAR_SPAWN_PACK, root); snprintf(tmp, 1010, "%s.new", out);
+    for (char *q = out + strlen(home) + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(out, 0755); *q = '/'; }
+    FILE *f = fopen(tmp, "wb"); int ok = f && fwrite(o, 1, on, f) == on; if (f && fclose(f)) ok = 0;
+    free(o);
+    if (!ok || rename(tmp, out)) { LOG("[RED] near spawn: %s could not be written (errno=%d): the game's own is used", out, errno); unlink(tmp); return; }
+    PATH_LOCK();
+    for (int i = 0; i < g_nmnt; i++) {
+        if (strcmp(g_mnt[i].name, name)) continue;
+        size_t k = strlen(g_mnt[i].overlay);
+        if (k + strlen(root) + 2 > sizeof g_mnt[i].overlay) { LOG("[RED] near spawn: no room in the overlay list"); return; }
+        snprintf(g_mnt[i].overlay + k, sizeof g_mnt[i].overlay - k, "%s%s", k ? ":" : "", root);
+        LOG("near spawn: %ld spawner distances at 70 %% (DM_CASHEW_NEAR_SPAWN)", c); return;
+    }
+}
+static void near_spawn(const char *name) {
+    const char *e = getenv("DM_CASHEW_NEAR_SPAWN"), *home = getenv("HOME"); if (!e || strcmp(e, "1") || !home || !*home) return;
+    struct ns_paths { char p[300], root[900], out[1000], tmp[1010]; } *b = malloc(sizeof *b);   // (a game thread's stack can be small)
+    if (b) near_spawn_make(name, home, b->p, b->root, b->out, b->tmp);
+    free(b);
+}
 HLE_FORCE("_ZN2nn2fs8ReadFileENS0_10FileHandleElPvm", "fsp-srv → pread(2), must read in full", Result, h_fs_ReadFileExact, uint64_t h, int64_t off, void *buf, size_t sz) {
     size_t got = 0; Result r = h_fs_ReadFile(&got, h, off, buf, sz);
     if (r != RES_OK) return r;

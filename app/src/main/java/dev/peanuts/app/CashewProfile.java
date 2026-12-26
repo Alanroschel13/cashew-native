@@ -22,6 +22,16 @@ final class CashewProfile {
         }
     }
 
+    static boolean galar(String id) {   // Sword and Shield
+        return "0100ABF008968000".equalsIgnoreCase(id) || "01008DB008C2C000".equalsIgnoreCase(id);
+    }
+
+    /** The game options (game.tsv `option` rows) that start on */
+    static boolean option(String env) { return "DM_CASHEW_LIGHT_SHADOWS".equals(env) || "DM_CASHEW_NEAR_SPAWN".equals(env); }
+
+    /** The resolution scale in quarters (ResScale) a game starts with, 0 for none: X6 Native ran the Wild Area at 30 fps with the scene at 1344x756; 0.75x is 1440x810 */
+    static int scale(String id, boolean x6) { return x6 && galar(id) ? 3 : 0; }
+
     static void defaults(Map<String, String> env, String id, boolean x6) {
         if (!x6 || !supported(id)) return;
         env.putIfAbsent("DM_VK_PSO_SLOTS", "3");

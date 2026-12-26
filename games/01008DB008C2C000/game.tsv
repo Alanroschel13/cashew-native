@@ -57,6 +57,8 @@ aspect_plan	a16802625e7826bf83b6f9708e475b91	width_movz	m0x68f2c0	08f080d2
 aspect_plan	a16802625e7826bf83b6f9708e475b91	width_movz	m0xc69044	08f080d2
 # PEANUTS end
 
+# X6 Native, galar_spawn.h at 70 %: made by the host from the player's own placement pack (engine/host/hle_fs.c near_spawn), served over it, nothing written to the game's files
+option	DM_CASHEW_NEAR_SPAWN	Pokémon mais perto · X6	Pokémon selvagens aparecem a 70 % da distância original. Menos deles ao mesmo tempo, mais leve na Wild Area. Reinicie o jogo.	restart
 # X6 Native, dm/host/loader.c galar_shadow_patch (lowest). Checked together at load, in memory only.
 option	DM_CASHEW_LIGHT_SHADOWS	Sombras leves · X6	Versão 1.3.2. Usa sombras de 512 × 512 apenas perto do jogador. Desative para restaurar o alcance original. Reinicie o jogo.	restart
 option_patch	DM_CASHEW_LIGHT_SHADOWS	a16802625e7826bf83b6f9708e475b91	0xf67d38	e8031632	08408052

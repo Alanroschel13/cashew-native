@@ -192,6 +192,13 @@ size, and an image the scale cannot handle is drawn at 1x. Some effects (a blur,
 can look a little different. If a game looks wrong with it, set it back to 1x for that game and tell us which game and which scale. Games with
 their own **Resolution** and **Upscaling quality** rows do not show this one.
 
+On the Dimensity 8300 family Pokémon Sword and Shield start at 0.75x, which the Wild Area needs for a steady frame rate. Choose 1x in the game's
+own row for the sharper picture.
+
+**Picture preset** sets the resolution scale, the upscaler and background pipelines together: **Performance**, **Balanced** or **Quality**.
+**Steady clocks** asks Android for a speed the phone can hold for a long time. **Camera stick speed** sets how far the right stick turns the camera.
+**offline reports**, in Settings › App, links this user to a report account in builds that have one.
+
 ### What do Fit, Stretch and Fill the screen do?
 
 They are the game's page › **Graphics** › **Display**:
