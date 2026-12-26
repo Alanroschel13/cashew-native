@@ -10,6 +10,9 @@ public final class Bridge {
 
     /** The newest snapshot as "key=value" lines (peanuts.h); empty before the host runs or without Peanuts in it. */
     public static native String snapshot();
+    /** What the GPU's frame is spent on, a line each, for the session report (vka_fps.c nxhost_gpu_report): Arm's driver only, else "" */
+    public static native String gpuReport();
+    public static String gpuReportSafe() { try { return gpuReport(); } catch (UnsatisfiedLinkError e) { return ""; } }
     /** The companion page's size as w << 16 | h, 0 while there is no page. */
     public static native int frameSize();
     /** The newest page frame (RGBA8) into a direct buffer of at least w*h*4 bytes: true when a new one was written. */

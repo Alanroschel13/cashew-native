@@ -11,7 +11,11 @@
 // inside on a tiler (its draws run bin by bin), so this is the per-draw split. Each split adds the pass's load and store (and on a tiler a binning pass) to its step: the
 // report takes the cheapest step of each pass shape as that overhead (the floor) and gives each draw key its time above it ("gpu prof split:" lines, by vertex / pixel
 // key pair and by pixel key). The profiled frame then costs far more than the others (thousands of passes); its relative split is what counts
+//
+// On Arm's driver one frame in GP_ARM_EVERY is timed without the switch, for the session report's GPU lines (nxhost_gpu_report): the last timed frame's time by the shape of its
+// passes and by the site of the other steps, so a pasted report names what costs a tiler its frame. DM_VK_GPUPROF=0 set by hand turns it off
 #include "vka.h"
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -76,6 +80,27 @@ void vka_gp_pass(const char *desc) { if (vka_gp_active) { snprintf(g_pass, DESC,
 void vka_gp_part(VkCommandBuffer cb) { if (!vka_gp_active) return; g_cb = cb; mark(cb, 2, "part", 0); }
 
 typedef struct step_ { int i; double ms; } step;
+enum { GP_ARM_EVERY = 600, GP_REP = 1800 };
+static char g_rep[GP_REP]; static pthread_mutex_t g_rep_mu = PTHREAD_MUTEX_INITIALIZER;   // the report's lines: written by the replay thread, read by the launcher's
+int vka_gp_text(char *b, size_t n) { pthread_mutex_lock(&g_rep_mu); int r = snprintf(b, n, "%s", g_rep); pthread_mutex_unlock(&g_rep_mu); return r; }
+// The timed frame in a few lines: totals, then its steps grouped by pass shape (or, without a pass, by barrier site), the costliest first
+static void rep_build(const step *s, int ns, double tot, double pass, int npass, double other) {
+    static struct { char name[DESC]; int n; uint64_t draws; double ms; } g[128]; int ng = 0;
+    for (int k = 0; k < ns; k++) {
+        const gp_mark *a = &g_m[s[k].i - 1], *b = &g_m[s[k].i]; char nm[DESC];
+        if (b->desc[0]) snprintf(nm, sizeof nm, "%s", b->desc); else snprintf(nm, sizeof nm, "%s:%d", b->file, b->line);
+        int j = 0; while (j < ng && strcmp(g[j].name, nm)) j++;
+        if (j == ng) { if (ng == 128) continue; memcpy(g[j].name, nm, DESC); g[j].n = 0; g[j].draws = 0; g[j].ms = 0; ng++; }
+        g[j].n++; g[j].draws += b->draws - a->draws; g[j].ms += s[k].ms;
+    }
+    char o[GP_REP]; size_t l = (size_t)snprintf(o, sizeof o, "Timed frame: %.1f ms, in %d passes %.1f ms, between them %.1f ms\n", tot, npass, pass, other);
+    for (int r = 0; r < 14 && l < sizeof o; r++) {
+        int m = -1; for (int j = 0; j < ng; j++) if (g[j].n && (m < 0 || g[j].ms > g[m].ms)) m = j;
+        if (m < 0) break;
+        l += (size_t)snprintf(o + l, sizeof o - l, "  %.2f ms %s x%d, %llu draws\n", g[m].ms, g[m].name, g[m].n, (unsigned long long)g[m].draws); g[m].n = 0;
+    }
+    pthread_mutex_lock(&g_rep_mu); memcpy(g_rep, o, sizeof o); g_rep[sizeof g_rep - 1] = 0; pthread_mutex_unlock(&g_rep_mu);
+}
 // DM_VK_GPUPROF_SPLIT: the draw steps' time by draw key, above each pass shape's floor (its cheapest step with draws: the split's own load / store)
 typedef struct { char k; uint64_t key, pkey; uint32_t n; uint64_t work; double ms, over; } sp_key;
 static int sp_by_over(const void *a, const void *b) { double d = ((const sp_key *)b)->over - ((const sp_key *)a)->over; return d > 0 ? 1 : d < 0 ? -1 : 0; }
@@ -83,7 +108,13 @@ static void split_report(const struct step_ *s, int ns);
 static int by_ms(const void *a, const void *b) { double d = ((const step *)b)->ms - ((const step *)a)->ms; return d > 0 ? 1 : d < 0 ? -1 : 0; }
 static void report(void) {
     static uint64_t t[NQ];
-    if (g_get(V.dev, g_qp, 0, (uint32_t)g_n, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT)) { VLOG("gpu prof: frame %llu: results not ready", (unsigned long long)g_frame); return; }
+    // pair by pair with its availability: Arm's r44p1 answers "not ready" for the whole range when one query has no value; such a mark takes the time of the one before it
+    int lost = 0;
+    for (int i = 0; i < g_n; i++) {
+        uint64_t v[2] = {0, 0}; g_get(V.dev, g_qp, (uint32_t)i, 1, sizeof v, v, sizeof v, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+        if (v[1]) t[i] = v[0]; else { t[i] = i ? t[i - 1] : 0; lost++; }
+    }
+    if (g_n < 2 || lost > g_n / 4) { VLOG("gpu prof: frame %llu: results not ready (%d of %d)", (unsigned long long)g_frame, lost, g_n); return; }
     static step s[NQ]; int ns = 0; double tot = 0, pass = 0, xfer = 0, disp = 0, bare = 0, first = 0; int npass = 0, ndisp = 0;
     for (int i = 1; i < g_n; i++) {
         if (g_m[i].kind == 1 || g_m[i].kind == 2) continue;   // the gap before a submission or part: the GPU waited for recording
@@ -96,6 +127,7 @@ static void report(void) {
     }
     VLOG("gpu prof: frame %llu: %d timestamps, %.2f ms GPU: passes %.2f ms (%d), dispatches %.2f ms (%d), clears / copies %.2f ms, steps with nothing recorded (barriers, uploads, writebacks) %.2f ms",
          (unsigned long long)g_frame, g_n, tot, pass, npass, disp, ndisp, xfer, bare);
+    rep_build(s, ns, tot, pass, npass, tot - pass);
     if (VKA_ENV("DM_VK_GPUPROF_LIST", 0))   // every step in order
         for (int k = 0; k < ns; k++) { const gp_mark *a = &g_m[s[k].i - 1], *b = &g_m[s[k].i];
             char ws[200]; what_str(&b->w, ws, sizeof ws);
@@ -138,7 +170,7 @@ void vka_gp_sub_begin(VkCommandBuffer cb, uint64_t frame) {
     if (g_state == 1 && frame != g_frame) { g_state = 2; vka_gp_active = 0; g_cb = VK_NULL_HANDLE; }
     if (g_state == 2 && vka_done() >= g_fence) { report(); g_state = 0; }
     if (g_state == 0) {
-        int every = VKA_ENV("DM_VK_GPUPROF", 0);
+        int every = VKA_ENV("DM_VK_GPUPROF", V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? GP_ARM_EVERY : 0);
         if (every <= 0 || frame == g_frame || (g_last_frame && frame < g_last_frame + (uint64_t)every) || !init()) return;
         g_state = 1; g_frame = g_last_frame = frame; g_n = 0; vka_gp_active = 1; g_pass_new = 0; memset(&g_w, 0, sizeof g_w);
         g_split = VKA_ENV("DM_VK_GPUPROF_SPLIT", 0); if (g_split < 0) g_split = 0;

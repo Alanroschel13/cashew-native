@@ -214,6 +214,7 @@ public final class Session {
         float f = fpsAverage(), l = low1Session(), w = wattsAverage();
         if (!Float.isNaN(f)) s.append(String.format(Locale.ROOT, "Frame rate: %.1f fps on average, 1%% low %.0f fps%n", f, l));
         s.append("Stutters: ").append(sw.stutters).append('\n');
+        s.append(dev.peanuts.Bridge.gpuReportSafe());   // the GPU's frame by step, on Arm's driver
         if (!Float.isNaN(w)) s.append(String.format(Locale.ROOT, "Power: %.1f W on average, %.1f Wh used%n", w, whUsed()));
         if (socPeak != Integer.MIN_VALUE) s.append("SoC: peak ").append(socPeak).append(" C\n");
         if (settings != null && !settings.isEmpty()) s.append("Settings: ").append(settings).append('\n');

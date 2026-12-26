@@ -23,6 +23,15 @@ int nxhost_peanuts_rt_state(void);
 #pragma weak nxhost_peanuts_haptic
 int nxhost_peanuts_haptic(float *amplitude, int *ms, int *respect_system, int *kind);
 
+// The session report's GPU lines on Arm's driver (engine/gfx/vk_android/vka_fps.c); "" elsewhere
+#pragma weak nxhost_gpu_report
+void nxhost_gpu_report(char *b, size_t n);
+JNIEXPORT jstring JNICALL Java_dev_peanuts_Bridge_gpuReport(JNIEnv *env, jclass cls) {
+    (void)cls; char buf[2200] = "";
+    if (nxhost_gpu_report) nxhost_gpu_report(buf, sizeof buf);
+    return (*env)->NewStringUTF(env, buf);
+}
+
 JNIEXPORT jstring JNICALL Java_dev_peanuts_Bridge_snapshot(JNIEnv *env, jclass cls) {
     (void)cls;
     char buf[8192] = "";

@@ -15,12 +15,14 @@ static _Atomic int g_fg_state, g_fg_mult;                 // frame generation: 0
 // The counters are the replay thread's, read here without a lock: a figure may be one frame off
 extern uint64_t vka_n_rp; extern uint32_t vka_scene_wh; extern int vka_scene_rsc; uint64_t vka_gbar_whole_count(void); void vka_rp_copy_counts(uint64_t *in, uint64_t *taken);
 static _Atomic uint32_t g_pub_tile[5];   // scene width << 16 | height; the others x 10
-static _Atomic int g_scene_rsc;
+static _Atomic int g_scene_rsc; static _Atomic uint32_t g_scene_last;   // g_scene_last: the last scene seen, kept over a menu
+static void avg_window(uint64_t frames);
+void vka_exec_counts(uint64_t *ops, uint64_t *subs, uint64_t *rec_ns);
 int vka_scene_is_scaled(void) { return atomic_load(&g_scene_rsc); }   // (hle_scenescale.c: not made smaller twice)
 float dm_scene_scale(void) __attribute__((weak));   // hle_scenescale.c: the part of its target the game draws the scene into
 static void tile_window(uint64_t frames) {
     static uint64_t p[4]; uint64_t c[4] = {vka_n_rp, vka_gbar_whole_count(), 0, 0}; vka_rp_copy_counts(&c[2], &c[3]);
-    atomic_store(&g_pub_tile[0], V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? vka_scene_wh : 0); if (vka_scene_wh) atomic_store(&g_scene_rsc, vka_scene_rsc); vka_scene_wh = 0;
+    atomic_store(&g_pub_tile[0], V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? vka_scene_wh : 0); if (vka_scene_wh) { atomic_store(&g_scene_rsc, vka_scene_rsc); atomic_store(&g_scene_last, vka_scene_wh); } vka_scene_wh = 0;
     for (int i = 0; i < 4; i++) { atomic_store(&g_pub_tile[i + 1], frames ? (uint32_t)((c[i] - p[i]) * 10 / frames) : 0); p[i] = c[i]; }
 }
 
@@ -41,7 +43,7 @@ void vka_fps_note(int shown, int generated) {
     atomic_store(&g_pub_base, (uint32_t)(g_base_n / s * 100 + 0.5));
     atomic_store(&g_pub_out, (uint32_t)(g_out_n / s * 100 + 0.5));
     atomic_store(&g_pub_ft, g_base_n ? (uint32_t)(g_base_ns_sum / g_base_n / 1000) : 0);
-    tile_window(g_base_n);
+    tile_window(g_base_n); if (V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY) avg_window(g_base_n);
     atomic_store(&g_pub_t, t);
     if (t - g_log_t >= 15000000000ull) {
         g_log_t = t;
@@ -61,6 +63,28 @@ static float gpu_ms(void) {
     return n ? (float)(sum / n) : -1;
 }
 float vka_gpu_frame_ms(void) { return gpu_ms(); }   // (hle_scenescale.c)
+
+// The session report's GPU lines (dev.peanuts.ingame.Session): what the overlay's rows say, averaged over the last seconds of play (kept while the game is paused for the
+// menu the report is asked from), the recording's CPU time, then the last timed frame (vka_gprof.c). "" on other drivers
+int vka_gp_text(char *b, size_t n);
+static _Atomic uint32_t g_avg[6];   // GPU ms, passes, barriers, copies, kept, recording ms: x 100, a running mean of about 10 seconds
+static void avg_window(uint64_t frames) {
+    static uint64_t rec0; static double m[6]; static int n; uint64_t ops, subs, rec; vka_exec_counts(&ops, &subs, &rec);
+    double g = gpu_ms(), rms = frames ? (rec - rec0) / 1e6 / (double)frames : 0; rec0 = rec;
+    if (!frames || g < 0) return;
+    double c[6] = {g, atomic_load(&g_pub_tile[1]) / 10.0, atomic_load(&g_pub_tile[2]) / 10.0, atomic_load(&g_pub_tile[3]) / 10.0, atomic_load(&g_pub_tile[4]) / 10.0, rms};
+    if (n < 10) n++;
+    for (int i = 0; i < 6; i++) { m[i] += (c[i] - m[i]) / n; atomic_store(&g_avg[i], (uint32_t)(m[i] * 100 + 0.5)); }
+}
+__attribute__((visibility("default"))) void nxhost_gpu_report(char *b, size_t n) {
+    if (n) b[0] = 0;
+    if (V.driver_id != VK_DRIVER_ID_ARM_PROPRIETARY || !atomic_load(&g_avg[0])) return;
+    uint32_t wh = atomic_load(&g_scene_last); double v[6]; for (int i = 0; i < 6; i++) v[i] = atomic_load(&g_avg[i]) / 100.0;
+    float ss = dm_scene_scale && !vka_scene_is_scaled() ? dm_scene_scale() : 1;
+    int l = snprintf(b, n, "GPU: %.1f ms a frame, recording %.1f ms\nScene: %dx%d, %.0f passes, %.0f barriers, copies %.0f of %.0f kept\n", v[0], v[5],
+                     (int)((wh >> 16) * ss + 0.5f), (int)((wh & 0xffff) * ss + 0.5f), v[1], v[2], v[4], v[3]);
+    if (l > 0 && (size_t)l < n) vka_gp_text(b + l, n - (size_t)l);
+}
 
 int nxhost_fps(float *out, int n) {
     float v[12];

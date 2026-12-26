@@ -49,6 +49,9 @@ Settings: 30 fps cap, Balanced, play for 2h 00m
 Written: 2026-12-03 21:15
 ```
 
+With Arm's own driver the text also has the GPU's lines: its time a frame, the scene's size, passes, barriers and copies averaged over the last seconds of
+play, then one frame in 600 timed step by step (`DM_VK_GPUPROF`), its costliest steps grouped by the shape of the pass or the place in the source.
+
 The JSON report is meant for tools. Its fields:
 
 | Field | Meaning |
