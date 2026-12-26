@@ -38,6 +38,12 @@ final class MaliRows {
                 "Fixes black scenes in Pokémon Scarlet and Violet on a Mali GPU. From the next start."));
         if (CashewProfile.captures(g.titleId)) add.accept(row(a, g, done, "🧍", "Join character skinning", "DM_VK_TF_JOIN", new String[] {"Off", "On"}, new String[] {"0", "1"},
                 "Less waiting on the GPU in Legends: Arceus, Scarlet and Violet. Turn off if characters or grass look broken. From the next start."));
+        if (CashewProfile.galar(g.titleId)) {
+            add.accept(row(a, g, done, "🏙️", "Draw commands in fast memory", "DM_NVN_CMD_SHADOW", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Less processor work in the cities of Pokémon Sword and Shield. Uses up to 96 MB. From the next start."));
+            add.accept(row(a, g, done, "🗂️", "Join texture copies", "DM_VK_COPY_RUN", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Less waiting on the GPU in the cities of Pokémon Sword and Shield. Turn off if textures look wrong. From the next start."));
+        }
     }
 
     private static Ui.Setting row(MainActivity a, Game g, Runnable done, String emoji, String title, String env, String[] names, String[] values, String note) {

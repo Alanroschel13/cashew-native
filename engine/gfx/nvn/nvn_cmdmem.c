@@ -155,6 +155,22 @@ static void hostseg_release(uintptr_t lo, uintptr_t hi) {
     for (int i = 0; i < g_nhostseg; i++) if (g_hostseg[i].busy && g_hostseg[i].org_hi > lo && g_hostseg[i].org_lo < hi) g_hostseg[i].busy = 0;
     pthread_mutex_unlock(&g_hostseg_mu);
 }
+// DM_NVN_CMD_SHADOW=1: the records of a grant go to the host's own memory at the same place (nvn_cmdshadow.h). Read once
+static nvn_cmdshadow g_cmdshadow; static pthread_mutex_t g_cmdshadow_mu = PTHREAD_MUTEX_INITIALIZER;
+static int cmdshadow_on(void) { static atomic_int on = -1; int v = atomic_load_explicit(&on, memory_order_relaxed);
+    if (v < 0) { const char *e = getenv("DM_NVN_CMD_SHADOW"); v = e && atoi(e) > 0; atomic_store_explicit(&on, v, memory_order_relaxed); } return v; }
+static uint8_t *cmdshadow_grant(const pool_t *pl, uint8_t *at, size_t n) {
+    pthread_mutex_lock(&g_cmdshadow_mu);
+    int before = g_cmdshadow.n; uint8_t *m = nvn_cmdshadow_at(&g_cmdshadow, (uintptr_t)pl->mem, (size_t)pl->size, (uintptr_t)at, n);
+    int k = g_cmdshadow.n; size_t kb = g_cmdshadow.touched >> 10; static int full; int say_full = !m && !full; if (say_full) full = 1;
+    uintptr_t lo[CMDSHADOW_N], hi[CMDSHADOW_N]; int nr = 0;
+    for (int i = 0; i < k; i++) nr += nvn_cmdshadow_range(&g_cmdshadow, i, (uintptr_t)at, (uintptr_t)at + n, &lo[nr], &hi[nr]);
+    pthread_mutex_unlock(&g_cmdshadow_mu);
+    for (int i = 0; i < nr; i++) hostseg_release(lo[i], hi[i]);   // (their origin is where the records are)
+    if (k != before) LOG("[nvn] command memory: the records of pool %p+%#llx (flags %#x) are kept in the host's own memory (DM_NVN_CMD_SHADOW; %d pools)", (void *)pl->mem, (unsigned long long)pl->size, pl->flags, k);
+    if (say_full) LOG("[nvn] command memory: a grant of %zu bytes in pool %p stays in the pool (%d shadows, %zu KB in use; logged once)", n, (void *)pl->mem, k, kb);
+    return m ? m : at;
+}
 NVN(nvnCommandBufferAddCommandMemory, void, NVNcommandBuffer *c, const NVNmemoryPool *p, ptrdiff_t off, size_t n) {
     const pool_t *pl = (const pool_t *)p;
     if (!pl && n && n <= HOSTSEG_SMALL && !CB(c)->recording) { if (cs_on()) { pthread_mutex_lock(&g_cs_mu); g_cs.hostseg++; pthread_mutex_unlock(&g_cs_mu); } cmdarena_grant(CB(c)); return; }   // #807
@@ -164,7 +180,7 @@ NVN(nvnCommandBufferAddCommandMemory, void, NVNcommandBuffer *c, const NVNmemory
     dm_guest_write_prepare(pl->mem + off, n);
     if (cs_on()) { pthread_mutex_lock(&g_cs_mu); g_cs.grants++; g_cs.grant_bytes += n; if (!g_cs.grant_min || n < g_cs.grant_min) g_cs.grant_min = n; if (n > g_cs.grant_max) g_cs.grant_max = n; pthread_mutex_unlock(&g_cs_mu); }
     { static int cblog = -1; if (cblog < 0) cblog = getenv("DM_NVN_CBLOG") != NULL; static uint64_t ng; if (cblog && (++ng <= 60 || ng % 500 == 0)) LOG("[nvn] AddCommandMemory #%llu cmd=%p pool %p +%#lx length %#zx (recording %d)", (unsigned long long)ng, (void *)c, (const void *)pl, (long)off, n, CB(c)->recording); }
-    cmd_new_segment(CB(c), pl->mem + off, n);
+    cmd_new_segment(CB(c), cmdshadow_on() ? cmdshadow_grant(pl, pl->mem + off, n) : pl->mem + off, n);
     CB(c)->used = 0;   // GetCommandMemoryUsed counts from the start of the memory the game last added, across recordings (see there)
     __atomic_store_n(&CB(c)->mem_size, (uint64_t)(CB(c)->end - CB(c)->cur), __ATOMIC_RELAXED);   // GetCommandMemorySize, a stored value (see there)
 }

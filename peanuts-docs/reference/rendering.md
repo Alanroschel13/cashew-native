@@ -2428,6 +2428,13 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Fix:** it refuses only once the game has recorded a mesh draw (`vka_ub_carry_ok` in `engine/gfx/vk_android/vka_memu_ahead.h`). The replay statistics count how often the kept updates are written to memory, and for what kind of read.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not yet measured on the phone.
 
+### Record reading and texture copies in a city of Sword and Shield (Android)
+
+- **Symptom:** Pokémon Sword at 17 to 25 fps in Motostoke on a Mali-G615, with the Wild Area at 30. The replay thread records 41 ms a frame for 1,420 draws, 30 ms of it outside the draws themselves (about 20 us a draw, in every scene of the game; about 1 us in Scarlet and Arceus). The GPU takes 32 to 38 ms, 5.9 ms of it in 62 buffer / texture copies.
+- **Cause:** suspected, not proven: the game's command memory lies in a pool the GPU was given, which Arm's driver has from the uncached dma-buf heap (`vka_fd_alias.h`), so the replay reads each command record with uncached loads. Each buffer / texture copy was followed by a full barrier.
+- **Fix:** the records of a grant are kept in ordinary memory at the same offset (`DM_NVN_CMD_SHADOW`, `engine/gfx/nvn/nvn_cmdshadow.h`). Copies that follow each other and touch nothing of each other share one barrier (`DM_VK_COPY_RUN`, `vka_copyrun.h`). Both are off by default: the launcher turns them on for Sword and Shield on the POCO X6 Pro. The `pace records` log line gives the time of a header read and of each kind of record, which proves or refutes the cause.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not yet measured on the phone.
+
 ### A render pass and two waits for every transform feedback capture (Android)
 
 - **Symptom:** Pokémon Legends: Arceus at 10 to 15 fps in Jubilife Village on a Mali-G615, the GPU busy for 65 to 82 ms of a frame of 1,370 draws in 208 passes.

@@ -51,6 +51,10 @@ final class CashewProfile {
         // guard on what a shader writes
         if (!paldea(id)) env.putIfAbsent("DM_VK_NAN_FIX", "1");
         if (captures(id)) env.putIfAbsent("DM_VK_TF_JOIN", "1");   // vka_tf.c; seen in no other game, so no other gets it
+        if (galar(id)) {   // Motostoke: 20 us of every draw outside the draw itself, and 62 texture copies a frame with a full wait each; in no other game's log
+            env.putIfAbsent("DM_NVN_CMD_SHADOW", "1");   // nvn_cmdshadow.h
+            env.putIfAbsent("DM_VK_COPY_RUN", "1");   // vka_copyrun.h
+        }
         if (letsGo(id)) {
             env.putIfAbsent("DM_VK_CHUNK_PASS", "0");
             env.putIfAbsent("PN_LOCK_SPIN", "40");

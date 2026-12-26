@@ -18,6 +18,7 @@
 #include "nvn_dpool.h"
 #include "nvn_shpcache.h"
 #include "nvn_cmdarena.h"   // rooms for empty-pool command memory grants (#807)
+#include "nvn_cmdshadow.h"   // command records in the host's own memory (DM_NVN_CMD_SHADOW)
 #include "../tex/nvn_deswizzle.h"
 #include "nvn_gpu.h"
 #include "nvn_pace.h"

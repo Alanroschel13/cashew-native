@@ -17,7 +17,9 @@ public final class CashewTest {
                 assert "0".equals(env.get("DM_VK_CHUNK_PASS"));
                 assert "40".equals(env.get("PN_LOCK_SPIN"));
                 assert "1".equals(env.get("DM_CORE_PREEMPT"));
-            } else assert env.size() == (id.equals("01001F5010DFA000") ? 3 : 2);
+            } else assert env.size() == (id.equals("01001F5010DFA000") ? 3 : id.equals("0100ABF008968000") || id.equals("01008DB008C2C000") ? 4 : 2);
+            boolean galar = id.equals("0100ABF008968000") || id.equals("01008DB008C2C000");
+            assert Objects.equals(env.get("DM_NVN_CMD_SHADOW"), galar ? "1" : null) && Objects.equals(env.get("DM_VK_COPY_RUN"), galar ? "1" : null);
             assert Objects.equals(env.get("DM_VK_TF_JOIN"), paldea || id.equals("01001F5010DFA000") ? "1" : null);   // a fix stays in the games whose logs showed the problem
             env.replaceAll((k,v) -> "custom");
             CashewProfile.defaults(env, id, true);

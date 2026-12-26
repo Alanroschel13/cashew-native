@@ -87,6 +87,10 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_nvn_shpcache
 # #807, empty-pool command memory grants
 	$(B)/t_nvn_cmdarena
+# command records in the host's own memory
+	$(B)/t_nvn_cmdshadow
+# runs of buffer / texture copies
+	$(B)/t_android_copyrun
 # program keys by serial
 	$(B)/t_nvn_progkeys
 # A BindProgram record's own copy of the program and its keys (nvn_progsnap.h)
@@ -638,6 +642,14 @@ run: $(B)/t_nvn_shpcache
 $(B)/t_nvn_cmdarena: t_nvn_cmdarena.c ../../gfx/nvn/nvn_cmdarena.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_cmdarena.c
 run: $(B)/t_nvn_cmdarena
+# command records in the host's own memory (nvn_cmdshadow.h; nvn_cmdmem.c cmdshadow_grant, DM_NVN_CMD_SHADOW)
+$(B)/t_nvn_cmdshadow: t_nvn_cmdshadow.c ../../gfx/nvn/nvn_cmdshadow.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_cmdshadow.c
+run: $(B)/t_nvn_cmdshadow
+# runs of buffer / texture copies (vka_copyrun.h; vka_exec.c copy_bt, DM_VK_COPY_RUN)
+$(B)/t_android_copyrun: t_android_copyrun.c $(VKA)/vka_copyrun.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_android_copyrun.c
+run: $(B)/t_android_copyrun
 # a program's stage keys found by its serial, so a copy of the program object finds them (nvn_progkeys.h; nvn_program.c "Programs")
 $(B)/t_nvn_progkeys: t_nvn_progkeys.c ../../gfx/nvn/nvn_progkeys.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_progkeys.c
