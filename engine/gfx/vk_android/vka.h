@@ -126,6 +126,7 @@ typedef struct {
     void *perf_hint;                                // vkQueueSetPerfHintQCOM (VK_QCOM_queue_perf_hint), NULL without it: vka_gpu_floor
     // The draw path's device facts: push descriptors (and how many a set may hold), vertex input dynamic state, robustness2's null descriptors, 8-bit indices,
     // instance-rate divisors, logic operations, dual-source blending, geometry and tessellation stages, depth clamp, fill mode lines, wide lines
+    int out_layer;   // shaderOutputLayer and shaderOutputViewportIndex (Vulkan 1.2): a vertex shader may write gl_Layer (DM_VK_LAYERED)
     int imageless;   // imagelessFramebuffer (Vulkan 1.2): classic render passes need it (DM_VK_CLASSIC_RP)
     int minmax;      // samplerFilterMinmax (Vulkan 1.2): NVN's min / max sampler reduction (vka_tex_desc.c sampler_of)
     int draw_count;                                 // drawIndirectCount (Vulkan 1.2): an indirect-count multi-draw's count read by the GPU (vka_draw.c vka_mdi_gpu)
@@ -621,6 +622,10 @@ typedef struct vka_shader {
 // An instanced variant's key (vka_draw.c's instanced runs): its base shader's key XOR this. It is no key of the shader library, and the variant depends on the uniform
 // binding it was made for, which a pipeline key does not record: the prewarm list records the base key and the binding instead (pwrec.inst)
 #define VKA_INST_KEY_XOR 0x494e5354494e5354ull
+// A vertex shader's gl_Layer variant (DM_VK_LAYERED, vka_draw.c lay_variant): its base's key XOR this XOR the layer; never in the prewarm list (pw_note)
+#define VKA_LAYER_KEY_XOR 0x4c41594552454400ull
+VkShaderModule vka_shader_layer_module(vka_shader *s, uint32_t layer);
+void vka_rp_lay_stats(char *b, size_t n, double frames);
 static inline int vka_shader_is_variant(const vka_shader *s) { return s && s->e && s->key != s->e->key; }
 vka_shader *vka_inst_variant(vka_shader *s, uint32_t binding);   // the instanced variant of s for that binding (vka_draw.c), for the prewarm threads; NULL with DM_VK_INSTANCE off
 int vka_shader_variant_key(uint64_t key);   // 1 when a key is no library key but an instanced variant's (an older prewarm list's record), without a red line

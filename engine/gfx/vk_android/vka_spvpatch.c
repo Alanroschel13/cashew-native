@@ -2599,3 +2599,56 @@ done:
     return o.w;   // NULL when the module declares no Int64
 }
 
+
+// A vertex shader that also writes gl_Layer, a constant (DM_VK_LAYERED: the faces of a cube map drawn in one pass, each draw on its own; X6 Native's spv_layer_out). Capability
+// ShaderViewportIndexLayerEXT with its extension (the device's shaderOutputLayer and shaderOutputViewportIndex); the output joins the entry point's interface and is stored
+// first in the entry function's first block. NULL (err says why): not a vertex shader, or it writes a layer or viewport index already
+uint32_t *vka_spv_layer_out(const uint32_t *w, size_t nw, uint32_t layer, size_t *out_nw, char *err, size_t errn) {
+#undef FAIL
+#define FAIL(...) do { snprintf(err, errn, __VA_ARGS__); goto fail; } while (0)
+    vec_t o = {0};
+    static const char ext[] = "SPV_EXT_shader_viewport_index_layer"; enum { EW = (sizeof ext + 3) / 4, OpExt = 10, OpCap = 17, OpLbl = 248, OpPar = 55, OpLn = 8, OpNoLn = 317, BILayer = 9, BIViewport = 10, ClassOut = 3, OpSt = 62 };
+    if (nw < 5 || w[0] != 0x07230203) { snprintf(err, errn, "not SPIR-V"); return NULL; }
+    uint32_t entry = 0, tint = 0; int has_ext = 0; size_t first_dec = 0, first_fn = 0;
+    for (size_t i = 5; i < nw;) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if (!len || i + len > nw) FAIL("bad instruction at word %zu", i);
+        if (op == OpEntryPoint && len >= 3) { if (entry || w[i + 1] != 0) FAIL("not a vertex shader alone"); entry = w[i + 2]; }
+        else if (op == OpTypeInt && len == 4 && w[i + 2] == 32 && w[i + 3] == 1) tint = w[i + 1];
+        else if (op == OpDecorate && len >= 4 && w[i + 2] == DecBuiltIn && (w[i + 3] == BILayer || w[i + 3] == BIViewport)) FAIL("it writes a layer already");
+        else if (op == OpMemberDecorate && len >= 5 && w[i + 3] == DecBuiltIn && (w[i + 4] == BILayer || w[i + 4] == BIViewport)) FAIL("it writes a layer already");
+        else if (op == OpExt && len == 1 + EW && !memcmp(w + i + 1, ext, sizeof ext)) has_ext = 1;
+        if (op == OpDecorate && !first_dec) first_dec = i;
+        if (op == OpFunction && !first_fn) first_fn = i;
+        i += len;
+    }
+    if (!entry || !first_dec || !first_fn) FAIL("no entry point, decorations or functions");
+    uint32_t nid = w[3], ti = tint ? tint : nid++, ptr = nid++, var = nid++, val = nid++;
+    if (!put_n(&o, w, 5)) FAIL("out of memory");
+    int caps = 0, in_entry = 0, stored = 0;
+    for (size_t i = 5; i < nw;) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16;
+        if (!caps && op != OpCap) {
+            uint32_t c[2 + 1 + EW] = {2u << 16 | OpCap, 5254, (1u + EW) << 16 | OpExt}; memcpy(c + 3, ext, sizeof ext);
+            if (!put_n(&o, c, has_ext ? 2 : 3 + EW)) FAIL("out of memory");
+            caps = 1;
+        }
+        if (op == OpEntryPoint) { uint32_t h = (len + 1) << 16 | OpEntryPoint; if (!put_n(&o, &h, 1) || !put_n(&o, w + i + 1, len - 1) || !put_n(&o, &var, 1)) FAIL("out of memory"); i += len; continue; }
+        if (i == first_dec) { uint32_t d[] = {4u << 16 | OpDecorate, var, DecBuiltIn, BILayer}; if (!put_n(&o, d, 4)) FAIL("out of memory"); }
+        if (i == first_fn) {
+            uint32_t ty[] = {4u << 16 | OpTypeInt, ti, 32, 1}, g[] = {4u << 16 | OpTypePointer, ptr, ClassOut, ti, 4u << 16 | OpVariable, ptr, var, ClassOut, 4u << 16 | OpConstant, ti, val, layer};
+            if ((!tint && !put_n(&o, ty, 4)) || !put_n(&o, g, 12)) FAIL("out of memory");
+        }
+        if (op == OpFunction) in_entry = w[i + 2] == entry;
+        if (in_entry && !stored && op != OpFunction && op != OpPar && op != OpLbl && op != OpVariable && op != OpLn && op != OpNoLn) {
+            uint32_t st[] = {3u << 16 | OpSt, var, val}; if (!put_n(&o, st, 3)) FAIL("out of memory");
+            stored = 1;
+        }
+        if (!put_n(&o, w + i, len)) FAIL("out of memory");
+        i += len;
+    }
+    if (!stored) FAIL("no block in the entry function");
+    o.w[3] = nid; *out_nw = o.n; return o.w;
+fail:
+    free(o.w); return NULL;
+}

@@ -155,6 +155,7 @@ static struct {
     int oqsys;                                           // a draw of the pass announced the feedback loop for an occlusion query (DM_VK_OQ_SYSMEM, vka_oqsys.h)
     struct { vka_img *im, *sh; uint32_t lv, l0, nl, bw, bh; VkBuffer zb; VkDeviceSize zo; } bc[8]; int nbc;   // block-compressed targets drawn through their shadows (bcrt_attach), copied back at the pass end   // zb is the staging buffer of a depth texture drawn through a colour view (zrt_attach)
     vka_img *fim[9]; int nfim; int narrow;               // its attachments' images; begun behind a narrow barrier only (DM_VK_BAR_PASS)
+    int lay, lay_lo, lay_hi, lay_n;                      // a layered pass (DM_VK_LAYERED): the current target's layer + 1 (0: an ordinary pass), the layers set in it, times the layer changed
     int rsc; float rsf;                                  // its targets are scaled images (DM_RES_SCALE, vka_rp_rs), and the factor (1.0 when not): viewports and scissors are scaled by it
 } R;
 // Inline uniform updates (OP_UPDATE_UB) that came with a render pass open (DM_VK_UB_DEFER, default 1): Vulkan forbids vkCmdCopyBuffer inside a rendering pass, and ending the
@@ -271,6 +272,73 @@ static int rt_same(const p_set_rt *a, int ha, const p_set_rt *b, int hb) {
         if (a->color[i] && a->has_cview[i] && !view_same(&a->cview[i], &b->cview[i])) return 0;
     }
     return 1;
+}
+// ---------- Layered passes (DM_VK_LAYERED) ----------
+// A pass into one layer of a cube map or a small array, one colour target and nothing else, is begun on all the image's layers at that level; the game setting another layer of
+// the same image, level and format keeps it open (lay_next), and each draw writes its layer through its vertex shader's gl_Layer variant (lay_variant). Pokémon Sword and
+// Shield draw their reflection cubes as 108 passes of one draw each a frame (6 faces x 8 levels x 2 cubes, and more), and what a tiler pays for a pass is mostly fixed: X6
+// Native's DM_GR_LAYERED, 158 passes a frame to 68 there on a Mali-G615. With DM_VK_COPY_DEFER, as the game copies each face's constants between the faces. Such a pass
+// loads and stores every layer, so: at most 8 layers (Arm's driver drops those past 8 too), a level of at most 512x512, and an image whose layered passes keep drawing one
+// layer alone goes back to ordinary ones (lay_miss). A draw that cannot take the variant ends the pass and the next begins on its one layer. A draw that samples the image
+// ends it as well (draw_pass_prepare). Needs shaderOutputLayer (V.out_layer: Mali-G615, G720, most Adreno). Live
+static uint64_t g_lay_pass, g_lay_join, g_lay_broken; static int g_lay_block;   // g_lay_block: the next pass is an ordinary one
+static struct { uint64_t serial; uint32_t miss; } g_lay_miss[64];
+static uint32_t *lay_miss(const vka_img *im) {
+    unsigned h = (unsigned)(im->serial * 0x9e3779b97f4a7c15ull >> 58);
+    if (g_lay_miss[h].serial != im->serial) { g_lay_miss[h].serial = im->serial; g_lay_miss[h].miss = 0; }
+    return &g_lay_miss[h].miss;
+}
+static int lay_on(void) { return V.out_layer && VKA_ENV("DM_VK_LAYERED", V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY); }
+// s with gl_Layer = layer, made once; NULL: it takes none. The replay thread's only
+enum { LAY_MAX = 8, LAY_CACHE = 512 };
+static struct { uint64_t key; uint32_t layer; vka_shader *v; } g_layv[LAY_CACHE]; static int g_nlayv;
+static vka_shader *lay_variant(vka_shader *s, uint32_t layer) {
+    for (int i = 0; i < g_nlayv; i++) if (g_layv[i].key == s->key && (g_layv[i].layer == layer || !g_layv[i].v)) return g_layv[i].v;   // (none for one layer: none for any)
+    if (g_nlayv == LAY_CACHE) return NULL;
+    VkShaderModule m = vka_shader_layer_module(s, layer); vka_shader *v = m ? calloc(1, sizeof *v) : NULL;
+    if (v) { *v = *s; memset(v->mods, 0, sizeof v->mods); v->mods[DMSH_VK_MOD_BASE] = m; v->vin = v->fout = NULL; v->tex = NULL; v->inst_bind = 0; v->key = s->key ^ VKA_LAYER_KEY_XOR ^ layer; }
+    else if (m) vk.vkDestroyShaderModule(V.dev, m, NULL);
+    g_layv[g_nlayv].key = s->key; g_layv[g_nlayv].layer = layer; g_layv[g_nlayv++].v = v;
+    return v;
+}
+static void lay_ban(const vka_shader *s) {   // its inputs or textures are retyped (another module): no layered pass takes it again
+    for (int i = 0; i < g_nlayv; i++) if (g_layv[i].key == s->key) g_layv[i].v = NULL;   // (the variants stay: pipelines are keyed on them)
+}
+static int lay_draw_ok(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
+    if (d->rast_discard || !sh[0] || sh[2] || sh[3] || sh[4] || sh[6] || sh[7] || vka_shader_is_variant(sh[0]) || sh[0]->memu || (sh[0]->e->flags & DMSH_VK_F_SUBGROUP)) return 0;
+    return lay_variant(sh[0], 0) != NULL;
+}
+static int lay_rt_ok(const p_set_rt *rt, int has_rt) {   // colour target 0 alone, through a view of one layer
+    if (!has_rt || rt->depth || rt->n < 1 || !rt->color[0] || !rt->has_cview[0] || !rt->cview[0].set_layers || rt->cview[0].nlayers != 1) return 0;
+    for (int i = 1; i < rt->n && i < 8; i++) if (rt->color[i]) return 0;
+    return 1;
+}
+static int lay_img_ok(vka_img *im, uint32_t lv, uint32_t l0) {
+    uint32_t nl = vka_img_slices(im, lv);
+    return im->d.target != NVN_TEXTURE_TARGET_3D && im->depth <= 1 && im->samples <= 1 && nl >= 2 && nl <= LAY_MAX && l0 < nl && (im->w >> lv) <= 512 && (im->h >> lv) <= 512
+           && !im->par && !im->rs && !im->vbind && !im->rsc && !im->is_video && *lay_miss(im) < 8;
+}
+// The open layered pass's targets with another of its layers
+static int lay_next(const p_set_rt *rt, int has_rt) {
+    if (!R.on || !R.lay || !lay_rt_ok(rt, has_rt) || rt->n != R.rt.n || rt->color[0] != R.rt.color[0]) return 0;
+    view_t v = rt->cview[0]; v.min_layer = R.rt.cview[0].min_layer; v.nlayers = R.rt.cview[0].nlayers;
+    return rt->cview[0].min_layer < (int64_t)R.layers && rt->cview[0].min_layer != R.rt.cview[0].min_layer && view_same(&v, &R.rt.cview[0]);
+}
+static void lay_take(const p_set_rt *rt) {
+    int l = (int)rt->cview[0].min_layer;
+    R.rt = *rt; R.lay = l + 1; if (l < R.lay_lo) R.lay_lo = l; if (l > R.lay_hi) R.lay_hi = l;
+    R.lay_n++; R.bar_pending = 1; g_lay_join++;   // (from now on a draw sampling the image ends the pass: bar_hazard)
+}
+static void lay_end(void) {   // the pass ends: the layers it drew, and whether it was worth it
+    if (!R.lay || !R.nci) return;
+    uint32_t *m = lay_miss(R.cim[0]); if (R.lay_n) *m = 0; else ++*m;
+    R.cl0[0] = (uint32_t)R.lay_lo; R.cnl_ci[0] = (uint32_t)(R.lay_hi - R.lay_lo + 1);
+}
+void vka_rp_lay_stats(char *b, size_t n, double frames) {
+    static uint64_t p0, j0, b0;
+    if (n) b[0] = 0;
+    if (frames > 0 && g_lay_pass != p0) snprintf(b, n, "layered passes per frame: %.1f, %.1f more layers drawn in them, %.1f ended for a draw that takes no layer (DM_VK_LAYERED)", (g_lay_pass - p0) / frames, (g_lay_join - j0) / frames, (g_lay_broken - b0) / frames);
+    p0 = g_lay_pass; j0 = g_lay_join; b0 = g_lay_broken;
 }
 // ---------- Classic render passes (DM_VK_CLASSIC_RP) ----------
 // The game's passes as VkRenderPass objects begun with an imageless VkFramebuffer instead of dynamic rendering. Qualcomm's driver (Adreno 740, 512.863) spends 13 us of
@@ -408,6 +476,7 @@ void vka_rp_end(void) {
     g_zlog_pass = 0;
     vka_oq_pass_end();   // an occlusion query active in the pass ends inside it
     if (R.classic) vk.vkCmdEndRenderPass(g_cb); else vk.vkCmdEndRendering(g_cb);
+    lay_end();
     // scope pass-end barrier to the stages that wrote in this pass
     VkPipelineStageFlags src = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     VkAccessFlags acc = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
@@ -625,9 +694,12 @@ static int rp_keeps_color_store(uint8_t rmask, uint8_t img_mask) {
 static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], int same_targets) {   // share the draw's target comparison
     uint8_t rmask = 0; int rw_img = walk_has_rw_img();
     int vr = 0;   // the pass goes on behind a narrow barrier, and this draw samples an image drawn before it ahead of the fragment stage: it ends, whole barrier next (DM_VK_BAR_PASS)
+    int lay_no = g_lay_block; g_lay_block = 0;
+    if (R.on && R.lay && (rw_img || !lay_draw_ok(sh, d))) { g_lay_broken++; lay_no = 1; rp_end_draw(); }   // (DM_VK_LAYERED)
     if (R.on) {
         if (!g_pass_keep) return 1;
         vr = R.narrow && vread_fresh(sh);
+        if (!vr && lay_next(rt, has_rt)) { lay_take(rt); return 1; }   // another layer of the open layered pass
         if (!vr && same_targets && rp_area_fits(sc, has_sc, d, rt, has_rt)) {
             if (!R.c_dc && !rw_img) return 1;
             rmask = draw_rast_colors(sh, d);
@@ -645,6 +717,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
     VkRenderingAttachmentInfo ca[8], da = {0}, sa; uint32_t w = UINT32_MAX, h = UINT32_MAX, layers = UINT32_MAX, samples = 0;
     vka_img *fb_im[9]; uint32_t fb_lv[9]; int nfb = 0;   // the attachments' images and levels (vka_tex_feedback)
     vka_img *s_im[9] = {0}; uint32_t s_lv[9] = {0}, s_nl[9] = {0};   // per colour slot and the depth / stencil target (8): for a classic pass's framebuffer
+    int lay = !lay_no && !PC.n && !rw_img && g_pass_keep && lay_on() && lay_rt_ok(rt, has_rt) && lay_draw_ok(sh, d);   // DM_VK_LAYERED
     memset(&R, 0, sizeof R);
     if (has_rt) R.rt = *rt; R.has_rt = has_rt;
     R.rsc = rs; R.rsf = rs ? vka_rs_q / 4.0f : 1.0f;   // (DM_RES_SCALE)
@@ -680,6 +753,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
         if (lv >= im->levels || !nl) continue;
         if (samples && im->samples != samples) { VRED_ONCE("colour targets of different sample counts"); continue; }
         vka_tex_own(im, g_cb);   // (a zero-shared image gets memory of its own before it is drawn into: no pass is open here)
+        if (lay && nl == 1 && lay_img_ok(im, lv, l0)) { R.lay = (int)l0 + 1; R.lay_lo = R.lay_hi = (int)l0; l0 = 0; nl = vka_img_slices(im, lv); g_lay_pass++; }   // on all its layers
         VkImageView v = vka_view(im, f.view, nl > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, lv, 1, l0, nl, NULL);
         if (!v) continue;
         ca[i].imageView = v; R.cf[i] = f.view; R.ckind[i] = f.kind; R.catt[i] = im; samples = im->samples; fb_im[nfb] = im; fb_lv[nfb++] = lv; s_im[i] = im; s_lv[i] = lv; s_nl[i] = nl;
@@ -2248,7 +2322,7 @@ static int bc_sync_sampled_ids(vka_shader *const sh[VKA_NSTAGE], int *ids) {
 // The open pass goes on for this draw: rp_begin's test for keeping it (same targets, area fits). rp_area_fits without targets counts no miss (g_miss_n):
 // rp_begin counts the draw's miss once, as before
 static int rp_keeps(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, const vka_dstate *d) {
-    return R.on && (!g_pass_keep || (rt_same(rt, has_rt, &R.rt, R.has_rt) && rp_area_fits(sc, has_sc, d, NULL, 0)));
+    return R.on && (!g_pass_keep || ((rt_same(rt, has_rt, &R.rt, R.has_rt) || lay_next(rt, has_rt)) && rp_area_fits(sc, has_sc, d, NULL, 0)));
 }
 // Pending BC alias copies this draw or dispatch reads, made before it. While the pass stays open for the draw, its own colour targets stay queued until it ends
 // (bc_sync_kept_locked): sampling one of them through its compressed view does not end the pass. Any other match ends it and is copied (with the targets, as the pass is then over).
@@ -3213,6 +3287,7 @@ DRAW_STEP int draw_pass_prepare(draw_st *c) {
 
     if (vka_rs_on()) rs_fetch_fix(sh, d);   // DM_RES_SCALE: a shader that fetches by pixel sees its 2D textures at one scale
     if (R.on && R.bar_pending && bar_hazard(sh, d)) { g_bar_late++; vka_rp_end(); }   // the game barrier taken inside the pass is needed here: the pass ends (its full barrier) first
+    if (lay_next(rt, has_rt) && bar_hazard(sh, d)) vka_rp_end();   // DM_VK_LAYERED: a draw into another layer that samples the image: what was drawn comes first
     ubs_tick();   // DM_VK_UB_STATS
     if (UB.q.n && ub_hazard(d, sh, mesh, dw, di, mdi_n, mdi_st)) { if (R.on) vka_rp_end(); else vka_ub_flush(); }   // bounded draw ranges (no pass open: updates carried from the last one, vka_ub_carry)
     // reuse the attachment comparison and depth scan if the pass stays open
@@ -3343,6 +3418,17 @@ DRAW_STEP int draw_bind(draw_st *c) {
     PT(3);
     if (!mesh) vin_build_kept(d, sh[0], k);
     PT(4);
+    vka_shader *lsh[VKA_NSTAGE];
+    if (R.lay) {   // DM_VK_LAYERED: the vertex shader's variant for this draw's layer
+        int rg = vka_shader_tex_range(sh[0]);
+        vka_shader *lv = (k->vin_u | k->vin_s) || (rg >= 0 && rg < 5 && (k->tex_u[rg] | k->tex_s[rg])) ? NULL : lay_variant(sh[0], (uint32_t)R.lay - 1);
+        if (lv) { memcpy(lsh, sh, sizeof lsh); lsh[0] = lv; sh = lsh; }
+        else {   // it takes another module here (retyped inputs or textures): the pass again, on its one layer
+            lay_ban(sh[0]); g_lay_broken++; g_lay_block = 1; vka_rp_end();
+            if (!rp_begin(c->rt, c->has_rt, c->sc, c->has_sc, d, sh, 0)) { g_skipped++; return 0; }
+            if (draw_writes(sh, d)) R.swrite = 1;
+        }
+    }
     VkPipeline p = vka_gfx_pipeline(sh, lay, k);
     int warm = !p && vka_pso_last_pending();   // being made in the background, not refused (g_skip_warm)
     // with DM_VK_PSO_ASYNC a pipeline the cache lacks is made in the background and its draws skipped until then. Not the draws whose result the game
@@ -3351,7 +3437,7 @@ DRAW_STEP int draw_bind(draw_st *c) {
     // pipeline is missing. A fixed rule, no switch
     if (!p && !mesh) {
         float rf = R.rsf > 0.f ? R.rsf : 1.f;   // (the target in the game's own pixels: DM_RES_SCALE)
-        vkps_draw q = {.writes = d->rast_discard || draw_writes(sh, d), .w = (uint32_t)(R.full_w / rf + 0.5f), .h = (uint32_t)(R.full_h / rf + 0.5f), .layers = R.layers};
+        vkps_draw q = {.writes = d->rast_discard || draw_writes(sh, d), .w = (uint32_t)(R.full_w / rf + 0.5f), .h = (uint32_t)(R.full_h / rf + 0.5f), .layers = R.lay ? 1 : R.layers};
         int why = vkps_why(&q);
         if (why) { p = vka_gfx_pipeline_now(sh, why, ind != 0 || mdi != 0 ? -1 : (long long)(dw ? dw->count : di->count), q.w, q.h); warm = 0; }   // (none now: refused)
     }
@@ -3360,7 +3446,7 @@ DRAW_STEP int draw_bind(draw_st *c) {
     // DM_VK_INSTANCE: a direct indexed draw of one instance with only vertex and pixel shaders, their base modules and no retyped inputs may join the open run (its
     // instanced pipeline stays bound) or start one (decided at the sets, below)
     VkBuffer i_ib = VK_NULL_HANDLE; VkDeviceSize i_io = 0; VkIndexType i_it = VK_INDEX_TYPE_UINT16;
-    int icand = g_inst_on && !mesh && di && !di->ind && !expand && di->instances <= 1 && d->b.base_instance == 0 && sh[1] && !sh[2] && !sh[3] && !sh[4] && !d->rast_discard && !tfc /* a capture is drawn alone */
+    int icand = g_inst_on && !R.lay && !mesh && di && !di->ind && !expand && di->instances <= 1 && d->b.base_instance == 0 && sh[1] && !sh[2] && !sh[3] && !sh[4] && !d->rast_discard && !tfc /* a capture is drawn alone */
                 && V.vin_dyn && !VI.instance_stream && V.max_vin_bindings > INST_BIND && V.props.limits.maxVertexInputAttributes > INST_LOC   // bounded draw ranges
                 && !(k->vin_u | k->vin_s) && k->fs_variant == DMSH_VK_MOD_BASE && lay->push && vka_enc_on() && inst_ib(di, &i_ib, &i_io, &i_it);
     int ijoin = icand && RUN.open && p == RUN.base.p && DY.valid && DY.pipe == RUN.ipipe && vka_enc_total() == RUN.mark && inst_same_draw(&RUN.base, i_ib, i_io, i_it, di, d);

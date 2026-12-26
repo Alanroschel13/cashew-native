@@ -36,7 +36,7 @@ class ExitNotice(unittest.TestCase):
 
     def test_site_words_and_note(self):
         text = 'Game: Android closed the game.\\n\\nClose other apps.\\n\\nShare log sends the log of that run, which says more.'
-        self.assertEqual(self.java('site', text), 'Game: Android closed the game.\\n\\nClose other apps.\\n\\nShare or send gives the log of that run, which says more, to peanuts-native.dev or another app.')
+        self.assertEqual(self.java('site', text), 'Game: Android closed the game.\\n\\nClose other apps.\\n\\nShare or send gives the log of that run, which says more, to offline reports or another app.')
         self.assertEqual(self.java('note', text), 'Game stopped: Game: Android closed the game.')
         self.assertEqual(self.java('note', ''), 'null')
 

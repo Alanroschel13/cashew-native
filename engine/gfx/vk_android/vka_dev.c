@@ -340,6 +340,7 @@ static int init_once(void) {
     V.fb_loop = x_fbl && ffbl.attachmentFeedbackLoopLayout && ffbd.attachmentFeedbackLoopDynamicState;   // feedback loops (vka_draw.c)
     V.comp_ctl = x_icc && ficc.imageCompressionControl;   // raw views without UBWC (vka_tex.c)
     fcr.inheritedConditionalRendering = VK_FALSE; V.cond_render = x_cr && fcr.conditionalRendering;   // DM_VK_RC_GPU (vka_exec.c; no secondary command buffers)
+    V.out_layer = f12.shaderOutputLayer && f12.shaderOutputViewportIndex;   // DM_VK_LAYERED (vka_draw.c; enabled with the rest of f12)
     V.imageless = f12.imagelessFramebuffer;   // (enabled with the rest of f12)
     V.draw_count = f12.drawIndirectCount;
     V.minmax = f12.samplerFilterMinmax;   // (enabled with the rest of f12)

@@ -444,6 +444,37 @@ int main(void) {
             free(patched);
         }
     }
+    {   // gl_Layer = a constant (vka_spv_layer_out, DM_VK_LAYERED): the selftest's vertex shader and the translated ones of tests/fixtures/spvn
+        size_t ln = 0; uint32_t *l = vka_spv_layer_out(SPV_TRI_VERT, n, 5, &ln, err, sizeof err);
+        CHECK(l, "layer variant: %s", err);
+        if (l) {
+            uint32_t var = 0, val_id = 0, k = 0; int stored = 0;
+            for (size_t i = 5; i < ln; i += l[i] >> 16) {
+                uint32_t op = l[i] & 0xffff;
+                if (op == 71 && l[i + 2] == 11 && l[i + 3] == 9) var = l[i + 1];
+                if (op == 62 && l[i + 1] == var) { stored++; val_id = l[i + 2]; }
+            }
+            for (size_t i = 5; i < ln; i += l[i] >> 16) if ((l[i] & 0xffff) == 43 && l[i + 2] == val_id) k = l[i + 3];
+            CHECK(var && stored == 1 && k == 5, "layer 5 stored once (variable %u, stores %d, value %u)", var, stored, k);
+            size_t n2 = 0; CHECK(!vka_spv_layer_out(l, ln, 1, &n2, err, sizeof err), "a shader that writes a layer is refused");
+            if (val) CHECK(validate(l, ln, "layer variant"), "valid SPIR-V");
+            free(l);
+        }
+        CHECK(!vka_spv_layer_out(GS_CULL, sizeof GS_CULL / 4, 1, &ln, err, sizeof err), "a geometry shader is refused");
+        const char *dir = "../../../tests/fixtures/spvn"; DIR *dd = opendir(dir); int nvs = 0;
+        CHECK(dd, "%s", dir);
+        for (struct dirent *e; dd && (e = readdir(dd));) {
+            size_t sl = strlen(e->d_name); if (sl < 7 || strcmp(e->d_name + sl - 7, ".vs.spv")) continue;
+            char p[600]; snprintf(p, sizeof p, "%s/%s", dir, e->d_name); FILE *f = fopen(p, "rb"); if (!f) continue;
+            fseek(f, 0, SEEK_END); long sz = ftell(f); rewind(f); uint32_t *w = malloc((size_t)sz); size_t got = fread(w, 1, (size_t)sz, f); fclose(f);
+            uint32_t *v = got == (size_t)sz ? vka_spv_layer_out(w, (size_t)sz / 4, 3, &ln, err, sizeof err) : NULL;
+            CHECK(v || strstr(err, "layer already"), "%s: %s", e->d_name, err);
+            if (v) { nvs++; if (val) CHECK(validate(v, ln, e->d_name), "valid SPIR-V: %s", e->d_name); }
+            free(v); free(w);
+        }
+        if (dd) closedir(dd);
+        CHECK(nvs > 0, "no translated vertex shader took a layer"); printf("layer variants: %d translated vertex shaders\n", nvs);
+    }
     uint32_t *o = vka_spv_vin_retype(SPV_TRI_VERT, n, 1, 2, &on, err, sizeof err);
     CHECK(o, "selftest vertex shader not rewritten: %s", err);
     if (o) {

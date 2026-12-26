@@ -787,6 +787,21 @@ VkShaderModule vka_shader_inst_module(vka_shader *s, uint32_t binding, uint32_t 
     if (r) { VRED("instanced runs: variant of %016llx (binding %u): vkCreateShaderModule %d", (unsigned long long)s->key, binding, r); return VK_NULL_HANDLE; }
     return mod;
 }
+// A vertex shader's base module that also writes gl_Layer = layer (vka_spv_layer_out: DM_VK_LAYERED, vka_draw.c lay_variant, which caches it); VK_NULL_HANDLE: it takes none
+VkShaderModule vka_shader_layer_module(vka_shader *s, uint32_t layer) {
+    char err[256] = ""; const dmsh_vk_module *m = vka_shlib_module(s->lib, s->e, DMSH_VK_MOD_BASE);
+    size_t nb = 0; uint32_t *w = m ? lib_words(s->lib, s->e, m, &nb, err, sizeof err) : NULL;
+    if (!w) return VK_NULL_HANDLE;
+    prep_words(s->e, s->key, &w, &nb);
+    size_t on = 0; uint32_t *o = vka_spv_layer_out(w, nb / 4, layer, &on, err, sizeof err);
+    free(w);
+    if (!o) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 16) VLOG("layered passes: vertex shader %016llx takes no layer: %s", (unsigned long long)s->key, err); return VK_NULL_HANDLE; }
+    VkShaderModuleCreateInfo ci = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = on * 4, .pCode = o};
+    VkShaderModule mod = VK_NULL_HANDLE; VkResult r = vk.vkCreateShaderModule(V.dev, &ci, NULL, &mod);
+    free(o);
+    if (r) { VRED("layered passes: vertex shader %016llx with a layer: vkCreateShaderModule %d", (unsigned long long)s->key, r); return VK_NULL_HANDLE; }
+    return mod;
+}
 // A pixel shader drawn behind another mesh module than its own (vka_draw.c mesh_cut's depth draw): its base module with the inputs moved or made constant by map
 // (vka_spv_input_remap), as a shader of its own (another key, so neither the pipeline table nor the prewarm list takes it for the library's shader). Made once per
 // (shader, map); NULL when the rewrite refuses it (logged)

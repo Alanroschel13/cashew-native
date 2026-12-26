@@ -32,6 +32,8 @@ final class MaliRows {
                 "Lets the GPU start a pass before the last one is done. Turn off if objects flicker. From the next start."));
         add.accept(row(a, g, done, "📋", "Keep small copies in the pass", "DM_VK_COPY_DEFER", new String[] {"Off", "Inside a pass", "Across passes"}, new String[] {"0", "1", "2"},
                 "Fewer passes in Pokémon Sword and Shield. Turn off if lighting or reflections look wrong. From the next start."));
+        add.accept(row(a, g, done, "🪞", "Join reflection passes", "DM_VK_LAYERED", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                "Draws the sides of a reflection together. Turn off if reflections look wrong. From the next start."));
     }
 
     private static Ui.Setting row(MainActivity a, Game g, Runnable done, String emoji, String title, String env, String[] names, String[] values, String note) {

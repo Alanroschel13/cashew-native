@@ -47,6 +47,7 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 | Threads fora dos núcleos fracos; clock ilegível no HyperOS | Novo: núcleo forte medido pela capacidade (`cpu_place.h`); ligado de fábrica no MT6897 e no MT6896 | Use fast cores; `DM_CPU_NO_LITTLE=0` |
 | Barreira estreita entre passes que só desenham (GPU 42 → 35 ms no Sword) | Novo: `DM_VK_BAR_PASS` (`vka_gbar.h`, vkpb). O fim do passe segura só os fragmentos do seguinte; antes segurava tudo | Avançado › Overlap render passes, `DM_VK_BAR_PASS=0` |
 | Cópias pequenas dentro do passe (`DM_GR_CBFWD`, cerca de 220 por quadro na Wild Area) | Novo: `DM_VK_COPY_DEFER`. A cópia entra na fila das atualizações de constantes e atravessa os passes sem barreira | Avançado › Keep small copies in the pass, `DM_VK_COPY_DEFER=0` |
+| Cubos de reflexo em camadas (`DM_GR_LAYERED`, 158 → 68 passes por quadro no Sword) | Novo: `DM_VK_LAYERED`. As faces do mesmo nível entram num passe só, e cada desenho escolhe a sua face | Avançado › Join reflection passes, `DM_VK_LAYERED=0` |
 | Auto = 30 fps na Mali | Novo: Sword, Shield e Legends: Arceus começam em 30 no MT6897 e no MT6896 (`Prefs.phoneCap`) | Frame rate cap do jogo |
 | (faltava no Peanuts) memória do jogo no driver da Arm | Novo: memória dividida por dma-buf quando o driver não tem mapas posicionados (`vka_fd_alias.h`) | `DM_VK_DMAHEAP=0` |
 
@@ -63,7 +64,6 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 
 ### Não veio, e por quê
 
-- Cubos de reflexo em camadas (`DM_GR_LAYERED`, 158 → 68 passes no Sword): **ainda falta**. Exige juntar as seis faces num passe só e reescrever os shaders delas. As duas linhas novas acima tiram as barreiras desses passes, não os passes.
 - `DM_NR_VDROP_NOFS`, Steady picture, `mali_lit_standin`: são de partes do motor `dm` que não existem aqui.
 - LOD, sombras e grama de Sword, Scarlet e Arceus: usam endereços fixos de cada versão do jogo.
 - O que o registro reprovou: `SYNC_LAG`, rodízio dos cubos, prioridade -10 na thread principal.
@@ -78,7 +78,7 @@ O tema **Cashew** (verde escuro, dourado e menta) é o padrão da biblioteca. Os
 | Cor Vibrante e Cinema | Novo: últimos dois modos do CRT filter, com troca ao vivo. Eles ocupam o lugar do upscaler |
 | Sensibilidade da câmera | Novo: Camera stick speed, 50 a 200 %, ao vivo no menu do jogo |
 | Desempenho sustentado | Novo: Steady clocks; só aparece se o celular oferecer |
-| Correções da Mali | Novo: três linhas em Advanced, só com GPU da Arm |
+| Correções da Mali | Novo: seis linhas em Advanced, só com GPU da Arm |
 | Formato de tela, upscaler, nitidez, limite de fps, geração de quadros, overlay, vibração, idioma, giroscópio, botões, controles na tela, mods, cheats, saves, driver, economia de RAM | Já existiam |
 | Steady picture, medição por passe, testes `DM_GR_*` / `DM_NR_*` | Não têm função neste motor, então não aparecem |
 
@@ -118,4 +118,4 @@ Na grade do celular, Início destaca um jogo pronto, com ações para jogar, abr
 
 Para Sword e Shield 1.3.2, em Opções → Sombras leves · X6, o Cashew reproduz a opção lowest de [X6 Native](https://github.com/Alanroschel13/x6-native/blob/main/dm/host/loader.c) em memória. As sombras têm 512 × 512 e só a cascata próxima. A opção vem ligada nos MT6897 e MT6896. Uma escolha explícita prevalece. Reinicie o jogo depois de mudar. Cada perfil seleciona o identificador da versão e o carregador confere as seis instruções antes de escrever. Se uma modificação incompatível impedir o carregamento, desligue a opção. Não há alterações no arquivo original ou nos saves.
 
-Compare a mesma câmera e o mesmo save com o aparelho em temperatura semelhante e os shaders já preparados. A referência informada no Sword foi 20 a 22 fps. A diferença para os 30 do X6 ainda precisa ser medida no aparelho. O agrupamento das faces dos reflexos continua pendente.
+Compare a mesma câmera e o mesmo save com o aparelho em temperatura semelhante e os shaders já preparados. A referência informada no Sword foi 20 a 22 fps. A diferença para os 30 do X6 ainda precisa ser medida no aparelho. O agrupamento das faces dos reflexos (`DM_VK_LAYERED`) já existe, mas ainda não foi medido no aparelho.

@@ -105,3 +105,5 @@ uint32_t *vka_spv_lower_addr64(vka_addr64_res *lo, const uint32_t *spv, size_t n
 // Whether every module made goes through vka_spv_lower_addr64: sw the DM_VK_I64_ADDR_LOWER value (-1 unset, 0 off, else on), has_int64 the device's shaderInt64
 static inline int vka_spv_addr64_wanted(int sw, int has_int64) { return sw < 0 ? !has_int64 : sw != 0; }
 
+// A vertex shader that also writes gl_Layer = layer (DM_VK_LAYERED, vka_draw.c); a malloc'd copy, NULL (err) when it is not a vertex shader or writes a layer already
+uint32_t *vka_spv_layer_out(const uint32_t *w, size_t nw, uint32_t layer, size_t *out_nw, char *err, size_t errn);
