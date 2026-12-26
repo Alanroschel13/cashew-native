@@ -451,6 +451,17 @@ public final class Hud {
                 put(s, String.format(Locale.ROOT, "%.0f", low), secondary(FrameStats.lowLevel(low, target)), SECONDARY_SIZE, false);
             }
         }
+        // on Arm's driver what decides the frame rate (table(): the same values): the GPU's time, the 3D scene's size, whole barriers a frame
+        if (fresh && !"minimal".equals(preset(p)) && rate.length >= 12 && rate[6] > 0) {
+            s.append('\u2002');
+            put(s, "GPU", GREY, SECONDARY_SIZE, false);
+            put(s, fmt("%.0f ms", rate[5]), SECONDARY, SECONDARY_SIZE, false);
+            s.append('\u2002');
+            put(s, fmt("%.0fx%.0f", rate[6], rate[7]), SECONDARY, SECONDARY_SIZE, false);
+            s.append('\u2002');
+            put(s, dev.peanuts.app.Say.t("barriers", "barreiras"), GREY, SECONDARY_SIZE, false);
+            put(s, fmt("%.0f", rate[9]), SECONDARY, SECONDARY_SIZE, false);
+        }
         // the phone's group: the temperature, the battery, RAM (the throttle is the bottom screen stats page's: its level reads red on a capped clock, not heat)
         SpannableStringBuilder d = new SpannableStringBuilder();
         int t = SocTemp.celsius();

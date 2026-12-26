@@ -39,7 +39,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import dev.peanuts.app.CashewAuto;
 import dev.peanuts.app.R;
+import dev.peanuts.app.Say;
 import dev.peanuts.PeanutsPrefs;
 import dev.peanuts.build.BuildListener;
 import dev.peanuts.build.BuildPipeline;
@@ -446,6 +448,14 @@ public final class Library {
         plainText(header);
         oneLine(header);
         Themes.markIn(header);   // the app's mark in the chosen theme
+        Context c = header.getContext();
+        if (c.getResources().getConfiguration().screenWidthDp >= 700 && header.getChildCount() > 1) {   // a wide screen: Home, Library and Builds beside the name (showNavigation)
+            FrameLayout slot = new FrameLayout(c);
+            slot.setTag(NAV_SLOT);
+            LinearLayout.LayoutParams lp = PUi.wrap();
+            lp.setMarginEnd(PUi.dp(c, 18));
+            header.addView(slot, header.getChildCount() - 1, lp);
+        }
         return header;
     }
 
@@ -601,6 +611,7 @@ public final class Library {
                     icons.put(id, b);
                     BottomScreen.icon(id, b);
                     Library l = current; TextView tile = l == null ? null : l.tiles.get(id);
+                    if (l != null) l.artHere(id, b);
                     if (tile != null) Motion.cover(tile, b);   // a tile on screen crossfades to its art; a tile built from now on has it at once
                 });
             }
@@ -649,7 +660,7 @@ public final class Library {
                 File f = LibraryScanner.icon(a, x);
                 Bitmap b = f == null ? null : BitmapFactory.decodeFile(f.getPath());
                 if (b == null) continue;
-                UI.post(() -> { icons.put(x.titleId, b); BottomScreen.icon(x.titleId, b); TextView tile = tiles.get(x.titleId); if (tile != null) Motion.cover(tile, b); });
+                UI.post(() -> { icons.put(x.titleId, b); BottomScreen.icon(x.titleId, b); TextView tile = tiles.get(x.titleId); if (tile != null) Motion.cover(tile, b); artHere(x.titleId, b); });
             }
             GamePictures.sync(a, t, list);   // the frontend's covers and banners (Settings › Library › Frontend pictures), after the game's own are kept
             if (!catalogFetched) {
@@ -1505,7 +1516,7 @@ public final class Library {
 
         Motion.clear();
         box.removeAllViews();
-        tiles.clear(); keyed.clear(); coverOf.clear(); paneBox = null; chosenCell = null; gridInto = null;
+        tiles.clear(); keyed.clear(); coverOf.clear(); artWaits.clear(); paneBox = null; chosenCell = null; gridInto = null;
         if (lazy != null) { lazy.stop(); lazy = null; }
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
         buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
@@ -1520,9 +1531,9 @@ public final class Library {
         boolean any = !rows.isEmpty();
         tools(rows, any);
         boolean dashboard = !HomeViews.shelf(view) && !split && !accessNeeded && find.isEmpty();
+        showNavigation(dashboard, !libraryOnly && filter == ALL, all);
         if (dashboard) {
             boolean home = !libraryOnly && filter == ALL;
-            PUi.add(box, navigation(home, all), 4);
             if (home) {
                 List<Row> playable = new ArrayList<>();
                 for (Row row : rd) if (row.game != null && !isBuilding(row)) playable.add(row);
@@ -1530,10 +1541,10 @@ public final class Library {
                 Row feature = playable.isEmpty() ? null : playable.get(0);
                 for (Row row : playable) if (row.id().equals(featuredId)) feature = row;
                 if (feature != null) {
-                    PUi.add(box, continueCard(feature), 14);
-                    if (playable.size() > 1) PUi.add(box, recents(playable, feature), 10);
+                    PUi.add(box, continueCard(feature), 6);
+                    if (playable.size() > 1) PUi.add(box, recents(playable, feature), 14);
                 }
-                PUi.add(box, librarySummary(ready, toBuild), 14);
+                PUi.add(box, librarySummary(ready, toBuild), 22);
             }
         }
         LinearLayout chipRow = PUi.row(a);
@@ -1888,25 +1899,30 @@ public final class Library {
         return f;
     }
 
-    /** Continue on a phone held upright: a card over the games with the cover, the name, the play time, and Play */
+    /** Home, Library and Builds as words with a coral line under the one that shows: in the header beside the app's name, or on a line of their own on a phone held upright */
     private View navigation(boolean home, int total) {
         LinearLayout nav = PUi.row(a);
         nav.setGravity(Gravity.CENTER_VERTICAL);
-        nav.setBackground(PUi.round(PUi.col(a, R.color.pn_card), PUi.dp(a, 18), 0, 0));
-        int margin = PUi.dp(a, 4);
-        nav.setPadding(margin, margin, margin, margin);
+        String[] labels = {Say.t("Home", "Início"), Say.t("Library", "Biblioteca"), Say.t("Builds", "Preparos")};
         for (int index = 0; index < 3; index++) {
             final int page = index;
             boolean active = page == (home ? 0 : 1);
-            String label = page == 0 ? "Início" : page == 1 ? "Biblioteca" : "Preparos";
-            TextView t = PUi.text(a, label, 13, active ? R.color.pn_on_primary : R.color.pn_text_2, 700);
-            t.setGravity(Gravity.CENTER);
-            t.setMinHeight(PUi.dp(a, 48));
-            t.setSelected(active);
-            t.setFocusable(true);
-            t.setContentDescription(page == 1 ? label + ", " + total + " jogos" : label);
-            t.setBackground(PUi.ripple(a, PUi.round(active ? PUi.col(a, R.color.pn_primary) : Color.TRANSPARENT, PUi.dp(a, 15), 0, 0)));
-            t.setOnClickListener(v -> {
+            LinearLayout tab = new LinearLayout(a);
+            tab.setOrientation(LinearLayout.VERTICAL);
+            tab.setGravity(Gravity.CENTER_HORIZONTAL);
+            tab.setMinimumHeight(PUi.dp(a, 48));
+            tab.setPadding(PUi.dp(a, 14), PUi.dp(a, 11), PUi.dp(a, 14), 0);
+            tab.addView(PUi.text(a, labels[index], 16, active ? R.color.pn_text : R.color.pn_text_2, active ? 700 : 500), PUi.wrap());
+            View line = new View(a);
+            line.setBackground(PUi.round(active ? PUi.col(a, R.color.pn_primary) : Color.TRANSPARENT, PUi.dp(a, 2), 0, 0));
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 4));
+            ll.topMargin = PUi.dp(a, 5);
+            tab.addView(line, ll);
+            tab.setSelected(active);
+            tab.setFocusable(true);
+            tab.setContentDescription(page == 1 ? labels[page] + ", " + total + Say.t(" games", " jogos") : labels[page]);
+            tab.setBackground(PUi.ripple(a, PUi.round(Color.TRANSPARENT, PUi.dp(a, 14), 0, 0)));
+            tab.setOnClickListener(v -> {
                 if (page == 2) { BuildsPage.open(a, null); return; }
                 libraryOnly = page == 1;
                 filter = ALL;
@@ -1914,24 +1930,41 @@ public final class Library {
                 render();
                 if (page() != null) page().scrollTo(0, 0);
             });
-            track(t, "cashew:" + page, null);
-            nav.addView(t, PUi.weight());
+            track(tab, "cashew:" + page, null);
+            nav.addView(tab, PUi.wrap());
         }
         return nav;
+    }
+
+    /** The header's place for {@link #navigation} on a wide screen (homeHeader makes it) */
+    private static final String NAV_SLOT = "cashew.nav";
+
+    private void showNavigation(boolean dashboard, boolean home, int total) {
+        FrameLayout f = frame();
+        View slot = f == null ? null : f.findViewWithTag(NAV_SLOT);
+        if (slot instanceof FrameLayout) {
+            ((FrameLayout) slot).removeAllViews();
+            if (dashboard) ((FrameLayout) slot).addView(navigation(home, total));
+        } else if (dashboard) {
+            LinearLayout.LayoutParams lp = PUi.fill();
+            lp.leftMargin = -PUi.dp(a, 14);   // the first word lines up with the page
+            PUi.add(box, navigation(home, total), 0, lp);
+        }
     }
 
     private View librarySummary(int ready, int pending) {
         LinearLayout row = PUi.row(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = PUi.text(a, "Meus jogos", 20, R.color.pn_text, 800);
+        TextView title = PUi.text(a, Say.t("My games", "Meus jogos"), 20, R.color.pn_text, 700);
         title.setAccessibilityHeading(true);
         row.addView(title, PUi.weight());
-        CharSequence state = ready + (ready == 1 ? " pronto" : " prontos");
-        if (pending > 0) state = PUi.joined(state, pending + " para preparar");
-        row.addView(PUi.text(a, state, 12, R.color.pn_leaf, 600), PUi.wrap());
+        CharSequence state = ready + (ready == 1 ? Say.t(" ready", " pronto") : Say.t(" ready", " prontos"));
+        if (pending > 0) state = PUi.joined(state, pending + Say.t(" to prepare", " para preparar"));
+        row.addView(PUi.text(a, state, 13, R.color.pn_text_2, 500), PUi.wrap());
         return row;
     }
 
+    /** The other games ready to play: a tap puts one on the stage */
     private View recents(List<Row> playable, Row selected) {
         HorizontalScrollView strip = new HorizontalScrollView(a);
         strip.setHorizontalScrollBarEnabled(false);
@@ -1941,84 +1974,139 @@ public final class Library {
             FrameLayout ring = new FrameLayout(a);
             int gap = PUi.dp(a, 4);
             ring.setPadding(gap, gap, gap, gap);
-            ring.setBackground(PUi.ripple(a, PUi.round(Color.TRANSPARENT, PUi.dp(a, 19),
-                    PUi.col(a, on ? R.color.pn_primary : R.color.pn_card_stroke), PUi.dp(a, on ? 2 : 1))));
-            TextView tile = PUi.tile(a, game.name(), 52);
-            PUi.tileIcon(tile, icons.get(game.id()));
-            ring.addView(tile, new FrameLayout.LayoutParams(PUi.dp(a,52), PUi.dp(a,52)));
+            ring.setBackground(PUi.ripple(a, PUi.round(Color.TRANSPARENT, PUi.dp(a, 20), on ? PUi.col(a, R.color.pn_primary) : 0, on ? PUi.dp(a, 3) : 0)));
+            TextView tile = PUi.tile(a, game.name(), 56);
+            Bitmap b = icons.get(game.id());
+            if (b != null) PUi.tileIcon(tile, b); else artWaits.computeIfAbsent(game.id(), k -> new ArrayList<>()).add(x -> PUi.tileIcon(tile, x));
+            ring.addView(tile, new FrameLayout.LayoutParams(PUi.dp(a, 56), PUi.dp(a, 56)));
             ring.setSelected(on);
-            ring.setContentDescription("Destacar " + game.name());
+            ring.setContentDescription(Say.t("Show ", "Destacar ") + game.name());
             ring.setFocusable(true);
             ring.setOnClickListener(v -> { featuredId = game.id(); render(); });
             track(ring, "recent:" + game.id(), null);
             LinearLayout.LayoutParams lp = PUi.wrap();
-            lp.setMarginEnd(PUi.dp(a, 8));
+            lp.setMarginEnd(PUi.dp(a, 6));
             list.addView(ring, lp);
         }
         strip.addView(list);
         return strip;
     }
 
+    /** What still waits for a game's picture (Home's stage and its row of games are often made before the pictures are read) */
+    private final Map<String, List<Consumer<Bitmap>>> artWaits = new HashMap<>();
+
+    private void artHere(String id, Bitmap b) {
+        List<Consumer<Bitmap>> l = artWaits.remove(id);
+        if (l != null) for (Consumer<Bitmap> x : l) x.accept(b);
+    }
+
+    /**
+     * Home's stage: the game played last (or the one picked under it), its cover through the cashew's outline, Play, and what Auto holds for it on this phone.
+     * On a wide screen the words are at the left and the cover at the right, on a phone held upright the cover is over the words.
+     */
     private View continueCard(Row r) {
-        LinearLayout card = new LinearLayout(a);
-        card.setOrientation(LinearLayout.VERTICAL);
-        int pad = PUi.dp(a, 16);
-        card.setPadding(pad, pad, pad, pad);
-        GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{PUi.col(a, R.color.pn_tint), PUi.col(a, R.color.pn_card)});
-        surface.setCornerRadius(PUi.dp(a, 24));
-        surface.setStroke(PUi.dp(a, 1), PUi.col(a, R.color.pn_card_stroke));
-        card.setBackground(surface);
-        LinearLayout feature = PUi.row(a);
-        feature.setGravity(Gravity.CENTER_VERTICAL);
-        int size = widthDp() < 360 ? 76 : 100;
-        TextView tile = PUi.tile(a, r.name(), size);
-        PUi.tileIcon(tile, icons.get(r.id()));
-        tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        tile.setContentDescription("Abrir detalhes de " + r.name());
-        tile.setOnClickListener(v -> toPage(r, null));
-        feature.addView(tile);
-        LinearLayout info = new LinearLayout(a);
-        info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(pad, 0, 0, 0);
-        TextView eyebrow = PUi.text(a, r.used() > 0 ? "VOLTAR AO JOGO" : "PRONTO PARA JOGAR", 11, R.color.pn_leaf, 700);
-        eyebrow.setLetterSpacing(0.09f);
-        info.addView(eyebrow);
-        TextView name = PUi.text(a, r.name(), 21, R.color.pn_text, 800);
-        name.setMaxLines(3);
+        boolean wide = widthDp() >= 600;
+        CashewFrame art = new CashewFrame(a);
+        Bitmap b = icons.get(r.id());
+        if (b != null) art.art(b); else artWaits.computeIfAbsent(r.id(), k -> new ArrayList<>()).add(art::art);
+        art.setOnClickListener(v -> toPage(r, null));
+        art.setFocusable(false);
+
+        LinearLayout words = new LinearLayout(a);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = PUi.text(a, r.name(), wide ? 36 : 30, R.color.pn_text, 800);
+        name.setLetterSpacing(-0.02f);
+        name.setLineSpacing(0, 1f);
+        name.setMaxLines(2);
         name.setEllipsize(TextUtils.TruncateAt.END);
-        PUi.add(info, name, 4);
+        name.setAccessibilityHeading(true);
+        words.addView(name);
         dev.peanuts.launch.PlayLedger.Entry entry = play(r.id());
-        String gpu = dev.peanuts.app.GpuHere.name();
-        CharSequence detail = gpu == null || gpu.isEmpty() ? "Vulkan" : gpu;
-        if (entry != null) detail = PUi.joined(detail, HomeViews.playLine(entry.ms, entry.lastRun)[0]);
-        TextView meta = PUi.text(a, detail, 12, R.color.pn_text_2, 500);
-        meta.setMaxLines(2);
-        meta.setEllipsize(TextUtils.TruncateAt.END);
-        PUi.add(info, meta, 5);
-        feature.addView(info, PUi.weight());
-        card.addView(feature, PUi.fill());
-        Button go = PUi.button(a, "Jogar", PUi.Kind.PRIMARY, v -> { Haptics.play(v, Haptics.Word.HEAVY); Motion.press(tile); play(r); });
+        CharSequence played = entry != null ? HomeViews.playLine(entry.ms, entry.lastRun)[0] : r.used() > 0 ? null : Say.t("Ready to play", "Pronto para jogar");
+        if (played != null) PUi.add(words, PUi.text(a, played, 14, R.color.pn_text_2, 500), 4);
+
+        LinearLayout buttons = PUi.row(a);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+        Button go = PUi.button(a, Say.t("Play", "Jogar"), PUi.Kind.PRIMARY, v -> { Haptics.play(v, Haptics.Word.HEAVY); Motion.press(art); play(r); });
         go.setCompoundDrawablesRelativeWithIntrinsicBounds(PUi.icon(a, R.drawable.ic_play, R.color.pn_on_primary), null, null, null);
-        go.setContentDescription("Jogar " + r.name());
-        PUi.add(card, go, 14);
+        go.setContentDescription(Say.t("Play ", "Jogar ") + r.name());
+        go.setMinWidth(PUi.dp(a, 148));
+        go.setMinHeight(PUi.dp(a, 52));
         track(go, "continue", null);
-        LinearLayout shortcuts = PUi.row(a);
-        String[] areas = {GameAreas.GRAPHICS, GameAreas.OPTIONS, GameAreas.SAVES};
-        String[] labels = {"Gráficos", "Opções", "Saves"};
+        buttons.addView(go, wide ? PUi.wrap() : PUi.weight());
+        String[] areas = {GameAreas.GRAPHICS, GameAreas.SAVES};
+        String[] labels = {Say.t("Adjust", "Ajustar"), "Saves"};
         for (int i = 0; i < areas.length; i++) {
             String area = areas[i];
-            TextView link = PUi.text(a, labels[i], 13, R.color.pn_text, 600);
-            link.setGravity(Gravity.CENTER);
-            link.setMinHeight(PUi.dp(a, 48));
-            link.setFocusable(true);
-            link.setBackground(PUi.ripple(a, PUi.round(Color.TRANSPARENT, PUi.dp(a, 12), 0, 0)));
-            link.setOnClickListener(v -> toPage(r, area));
+            Button link = PUi.button(a, labels[i], PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.CLICK); toPage(r, area); });
+            link.setTextColor(PUi.col(a, R.color.pn_text));
             track(link, "shortcut:" + area, null);
-            shortcuts.addView(link, PUi.weight());
+            LinearLayout.LayoutParams lp = PUi.wrap();
+            lp.leftMargin = PUi.dp(a, 4);
+            buttons.addView(link, lp);
         }
-        PUi.add(card, shortcuts, 4);
-        return card;
+        View auto = CashewAuto.here(r.id()) ? autoPanel(r) : null;
+        PUi.add(words, buttons, 16);
+        if (auto != null && wide) PUi.add(words, auto, 18);
+
+        if (!wide) {
+            LinearLayout col = new LinearLayout(a);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.addView(art, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 250)));
+            PUi.add(col, words, 14);
+            if (auto != null) PUi.add(col, auto, 18);
+            return col;
+        }
+        LinearLayout stage = PUi.row(a);
+        stage.setGravity(Gravity.CENTER_VERTICAL);
+        stage.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.25f));
+        int high = Math.max(210, Math.min(340, heightDp() - 170));
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, PUi.dp(a, high), 1f);
+        ap.leftMargin = PUi.dp(a, 20);
+        stage.addView(art, ap);
+        return stage;
+    }
+
+    /** What the game starts with on this phone, each value in the leaf's green while Auto holds it and in mango when the player chose it, and the way back to Auto */
+    private View autoPanel(Row r) {
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int held = CashewAuto.held(a, r.id());
+        LinearLayout head = PUi.row(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView state = PUi.text(a, held == 0 ? Say.t("Auto is on for this phone", "Auto ligado para este celular")
+                : held == 1 ? Say.t("1 setting is yours, the rest is on Auto", "1 ajuste é seu, o resto está em Auto") : held + Say.t(" settings are yours, the rest is on Auto", " ajustes são seus, o resto está em Auto"),
+                14, held == 0 ? R.color.pn_leaf : R.color.pn_accent, 700);
+        head.addView(state, PUi.weight());
+        if (held > 0) {
+            Button back = PUi.button(a, Say.t("All to Auto", "Tudo em Auto"), PUi.Kind.TONAL, v -> {
+                Haptics.play(v, Haptics.Word.CLICK);
+                CashewAuto.reset(a, r.id());
+                gen++;
+                render();
+            });
+            track(back, "auto", null);
+            head.addView(back, PUi.wrap());
+        }
+        panel.addView(head, PUi.fill());
+        List<CashewAuto.Line> lines = CashewAuto.lines(a, r.id());
+        int across = 3;
+        LinearLayout row = null;
+        for (int i = 0; i < lines.size(); i++) {
+            CashewAuto.Line l = lines.get(i);
+            if (i % across == 0) { row = PUi.row(a); PUi.add(panel, row, i == 0 ? 6 : 8); }
+            LinearLayout cell = new LinearLayout(a);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setPadding(0, 0, PUi.dp(a, 8), 0);
+            cell.addView(PUi.text(a, l.name, 12, R.color.pn_text_2, 500));
+            TextView v = PUi.text(a, l.value, 14, l.own ? R.color.pn_accent : R.color.pn_text, 600);
+            cell.addView(v);
+            cell.setContentDescription(l.name + ": " + l.value + (l.own ? Say.t(", your choice", ", escolha sua") : ", Auto"));
+            row.addView(cell, PUi.weight());
+        }
+        for (int i = lines.size(); row != null && i % across != 0; i++) row.addView(new View(a), PUi.weight());
+        return panel;
     }
 
     /** A cover's words for TalkBack with its place in the list, as the strip says it: "…, Grid, 3 of 12" */

@@ -6,6 +6,7 @@ import android.app.Application;
 public final class NxApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        CashewAuto.migrate(this);   // before any screen or game reads a setting: what Cashew's profile decides goes back to Auto once
         PathUtil.app = this;   // a picked folder on an SD card or USB drive: its mount from StorageManager (PathUtil.listedMount)
         PickedNup.install(this);
         dev.peanuts.ui.AppScreens.install(this);   // the app's pages in other processes keep the second display's page (dev.peanuts.ui.AppScreens)

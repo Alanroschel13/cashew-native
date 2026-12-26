@@ -98,7 +98,7 @@ public final class Themes {
     /** One line on what the theme is (the Theme page and the bottom screen's preview) */
     public static String line(String k) {
         switch (known(k)) {
-            case GRAPHITE: return "Deep forest, warm gold and mint. Static background.";
+            case GRAPHITE: return "Indigo night with coral, mango and leaf green. Nothing moves.";
             case BLACK: return "True black, and nothing moves.";
             case AURORA: return "Northern lights moving slowly over both screens.";
             case CONTOURS: return "The lines of a map, standing still.";
@@ -135,6 +135,7 @@ public final class Themes {
             case GAMEART: return "GameArt";
             case FROST: return "Frost";
             case GLASS: return "Glass";
+            case GRAPHITE: return "Graphite";   // (its name on screen is Cashew)
             default: return name(k);
         }
     }
@@ -201,6 +202,7 @@ public final class Themes {
             return true;
         }
         int colors = id(c, "PeanutsColors." + style(k), "style");
+        if (colors == 0) colors = id(c, "PeanutsColors.Graphite", "style");   // a style that is not there never leaves the screens without colours
         if (colors == 0) return false;
         t.applyStyle(colors, true);
         return true;

@@ -25,7 +25,7 @@ class AccessRow(unittest.TestCase):
         self.assertIn('PUi.add(box, accessNeeded ? underAccess(line, PUi.dp(a, 4)) : line, 0, clp);', self.lib, 'the tabs with Continue beside them')
         self.assertIn('PUi.add(box, accessNeeded ? underAccess(line, 0) : line, 0);', self.lib, 'Continue alone')
         self.assertIn('if (accessNeeded && goOn == null && chipRow.getChildCount() == 0) PUi.add(box, accessRow(), 0);', self.lib, 'no line: the row is the first')
-        under = self.lib[self.lib.index('private View underAccess('):self.lib.index('/** Continue on a phone held upright')]
+        under = self.lib[self.lib.index('private View underAccess('):self.lib.index('/** Home, Library and Builds as words')]
         self.assertIn('line.setVisibility(View.INVISIBLE);', under, 'the line keeps its height, without taps, focus or TalkBack')
         self.assertIn('new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);', under, 'the row fills the line')
 

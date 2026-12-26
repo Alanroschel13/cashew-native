@@ -91,9 +91,9 @@ Under Motion: Reduced (the app's setting, battery saver, heat, a screen reader) 
 spring is not used, the gliding ring and a picked mark jump and do not fade, a switch's pill is where the switch puts it and does not grow, notes,
 pages and dialogs only fade, and nothing dips or grows.
 
-## Graphite
+## Cashew
 
-The default of Cashew Native: the X6 Native apps' graphite pages and cyan accent, with nothing moving. The in-game menu has the same colours whatever the
+The default of Cashew Native (its key and style keep the name Graphite): an indigo night with coral, mango and leaf green, with nothing moving. The in-game menu has the same colours whatever the
 theme. Every other theme is still on the Theme page.
 
 ## Glass

@@ -27,7 +27,7 @@ public final class Bars {
     /** Whether the menus move: the system's animations are on and Reduced motion (Menu settings, Settings › App › Feel) is off. Fades stay */
     public static boolean moves(Context c) { return android.animation.ValueAnimator.areAnimatorsEnabled() && !dev.peanuts.PeanutsPrefs.motionReduced(c); }
 
-    static final int TRACK = 0xFF5F6368, DARK = 0xFF1B1C1F, OFF = 0xFF3F4145, DOT = 0xFF8E9196, HOT = 0xFFF58B43;
+    static final int TRACK = 0xFF5F6368, DARK = 0xFF1B1D49, OFF = 0xFF3F4145, DOT = 0xFF8E9196, HOT = 0xFFF9503F;
 
     /** A value that moves to its goal; the view draws at each step */
     static final class Glide {
@@ -121,7 +121,7 @@ public final class Bars {
             if (at >= 0) c.drawRoundRect(x, 3 * dp, x + part, 3 * dp + high, 9 * dp, 9 * dp, p);
             float base = getHeight() / 2f - (p.ascent() + p.descent()) / 2;
             for (int i = 0; i < names.length; i++) {
-                p.setColor(at < 0 ? Look.QUIET : mix(0xFFFFF9EB, Look.QUIET, Math.abs(block.at - i)));
+                p.setColor(at < 0 ? Look.QUIET : mix(0xFFF5F3FF, Look.QUIET, Math.abs(block.at - i)));
                 c.drawText(names[i], 3 * dp + (i + 0.5f) * part, base, p);
             }
         }
@@ -141,7 +141,7 @@ public final class Bars {
      * game's own, breathing, at the rate the game picks), and hot, the strongest setting: the track flows, the thumb glows and throws sparks when it gets there.
      */
     static final class Notch extends View {
-        private static final int[] FLOW = {Look.YELLOW, HOT, 0xFFFFF9EB, Look.YELLOW};
+        private static final int[] FLOW = {Look.YELLOW, HOT, 0xFFF5F3FF, Look.YELLOW};
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Glide thumb = new Glide(this);
         private final Matrix m = new Matrix();
@@ -188,7 +188,7 @@ public final class Bars {
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
             flow = new LinearGradient(0, 0, 120 * dp, 0, FLOW, null, Shader.TileMode.REPEAT);
-            sweep = new SweepGradient(0, 0, new int[] {0x00F58B43, HOT, 0xFFFFF9EB, 0x00F58B43}, new float[] {0, 0.45f, 0.62f, 1});
+            sweep = new SweepGradient(0, 0, new int[] {0x00F9503F, HOT, 0xFFF5F3FF, 0x00F9503F}, new float[] {0, 0.45f, 0.62f, 1});
             halo = new RadialGradient(0, 0, 20 * dp, new int[] {0xB0FFAA3C, 0x30FFAA3C, 0x00FFAA3C}, new float[] {0.35f, 0.7f, 1}, Shader.TileMode.CLAMP);
         }
 
@@ -228,7 +228,7 @@ public final class Bars {
                     float e = 1 - (1 - t) * (1 - t), r = (8 + 18 * e) * dp;
                     for (int i = 0; i < 10; i++) {
                         double w = Math.toRadians(i * 36 + 12);
-                        p.setColor(((int) (255 * (1 - t)) << 24) | (i % 2 == 0 ? HOT : 0xFFFFF9EB) & 0xFFFFFF);
+                        p.setColor(((int) (255 * (1 - t)) << 24) | (i % 2 == 0 ? HOT : 0xFFF5F3FF) & 0xFFFFFF);
                         c.drawCircle((float) Math.cos(w) * r, (float) Math.sin(w) * r, 2 * dp * (1 - 0.8f * t), p);
                     }
                 }
@@ -244,7 +244,7 @@ public final class Bars {
             float r = (own ? 12 : hot ? 11 : names == null ? 9 : 10) * dp * (dragging ? 1.12f : 1);
             p.setColor(0x50000000);
             c.drawCircle(0, 1.5f * dp, r + 0.5f * dp, p);
-            p.setColor(own ? 0xFF091916 : mix(TRACK, Look.YELLOW, a));
+            p.setColor(own ? 0xFF15173A : mix(TRACK, Look.YELLOW, a));
             c.drawCircle(0, 0, r, p);
             if (own) {
                 p.setStyle(Paint.Style.STROKE);

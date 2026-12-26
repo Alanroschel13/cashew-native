@@ -89,6 +89,16 @@ class ThemeColours(unittest.TestCase):
             mine = dict(item.findall(ours.group(2)))
             self.assertEqual({k: v for k, v in mine.items() if k.startswith('pn')}, {attr_of(n): '@color/pn_classic_' + n[3:] for n in upstream()}, q)
 
+    def test_every_theme_finds_its_style(self):
+        """Themes.style names the PeanutsColors style: the name on screen but for its own cases. One that is not there leaves every pn_* colour magenta (0.2.3.13)"""
+        java = THEMES_JAVA.read_text(encoding='utf-8')
+        cases = lambda head: dict(re.findall(r'case ([A-Z]+): return "([^"]+)";', java[java.index(head):].split('\n    }', 1)[0]))
+        name, own = cases('public static String name(String k)'), cases('static String style(String k)')
+        for k in name:
+            if k != 'CUSTOM':
+                self.assertIn(own.get(k, name[k]), styles(), k)
+        self.assertIn('if (colors == 0) colors = id(c, "PeanutsColors.Graphite", "style");', java)
+
     def test_java_knows_every_theme_and_its_mark(self):
         java = THEMES_JAVA.read_text(encoding='utf-8')
         keys = re.findall(r'(\w+) = "([a-z]+)"', java.split('ALL')[0])

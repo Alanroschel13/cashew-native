@@ -13,11 +13,14 @@ static _Atomic int g_fg_state, g_fg_mult;                 // frame generation: 0
 // What costs a tile GPU time between its passes, a game frame over the last window, for the overlay's rows on Arm's driver (a screenshot then tells whether the
 // tile work of X6 Native is active): the scene's size, render passes, barriers that hold every stage back, the game's small buffer copies and those kept in the pass.
 // The counters are the replay thread's, read here without a lock: a figure may be one frame off
-extern uint64_t vka_n_rp; extern uint32_t vka_scene_wh; uint64_t vka_gbar_whole_count(void); void vka_rp_copy_counts(uint64_t *in, uint64_t *taken);
+extern uint64_t vka_n_rp; extern uint32_t vka_scene_wh; extern int vka_scene_rsc; uint64_t vka_gbar_whole_count(void); void vka_rp_copy_counts(uint64_t *in, uint64_t *taken);
 static _Atomic uint32_t g_pub_tile[5];   // scene width << 16 | height; the others x 10
+static _Atomic int g_scene_rsc;
+int vka_scene_is_scaled(void) { return atomic_load(&g_scene_rsc); }   // (hle_scenescale.c: not made smaller twice)
+float dm_scene_scale(void) __attribute__((weak));   // hle_scenescale.c: the part of its target the game draws the scene into
 static void tile_window(uint64_t frames) {
     static uint64_t p[4]; uint64_t c[4] = {vka_n_rp, vka_gbar_whole_count(), 0, 0}; vka_rp_copy_counts(&c[2], &c[3]);
-    atomic_store(&g_pub_tile[0], V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? vka_scene_wh : 0); vka_scene_wh = 0;
+    atomic_store(&g_pub_tile[0], V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? vka_scene_wh : 0); if (vka_scene_wh) atomic_store(&g_scene_rsc, vka_scene_rsc); vka_scene_wh = 0;
     for (int i = 0; i < 4; i++) { atomic_store(&g_pub_tile[i + 1], frames ? (uint32_t)((c[i] - p[i]) * 10 / frames) : 0); p[i] = c[i]; }
 }
 
@@ -57,6 +60,7 @@ static float gpu_ms(void) {
     for (uint64_t i = f > 41 ? f - 41 : 0; i + 9 <= f; i++) { double g = gpb_gpu_ms(i); if (g >= 0) { sum += g; n++; } }
     return n ? (float)(sum / n) : -1;
 }
+float vka_gpu_frame_ms(void) { return gpu_ms(); }   // (hle_scenescale.c)
 
 int nxhost_fps(float *out, int n) {
     float v[12];
@@ -69,7 +73,8 @@ int nxhost_fps(float *out, int n) {
     v[4] = (float)atomic_load(&g_fg_mult);
     v[5] = fresh && n > 5 ? gpu_ms() : -1;
     uint32_t wh = fresh ? atomic_load(&g_pub_tile[0]) : 0;
-    v[6] = (float)(wh >> 16); v[7] = (float)(wh & 0xffff);   // 0: not Arm's driver, or no scene drawn: no rows
+    float ss = dm_scene_scale && !vka_scene_is_scaled() ? dm_scene_scale() : 1;
+    v[6] = (float)(int)((wh >> 16) * ss + 0.5f); v[7] = (float)(int)((wh & 0xffff) * ss + 0.5f);   // 0: not Arm's driver, or no scene drawn: no rows
     for (int i = 0; i < 4; i++) v[8 + i] = fresh ? atomic_load(&g_pub_tile[i + 1]) / 10.0f : 0;
     for (int i = 0; i < n && i < 12; i++) out[i] = v[i];
     return fresh;

@@ -172,7 +172,7 @@ public final class Pop {
         o.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView n = text(c, name, 15, on ? 0xFFFFF9EB : Look.TEXT);
+        TextView n = text(c, name, 15, on ? 0xFFF5F3FF : Look.TEXT);
         n.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         words.addView(n);
         if (note != null && note.length() > 0) { TextView t = text(c, note, 12, on ? 0xFFD9C8A6 : Look.QUIET); t.setPadding(0, Look.dp(c, 2), 0, 0); words.addView(t); }

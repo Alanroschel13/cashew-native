@@ -18,7 +18,7 @@ SDK_DATA = REPO / 'packer/sdk_patches.tsv'   # its rows (CUTS, BINDING), which i
 HOST = ['engine/host', 'engine/gfx', 'engine/mods']   # tracked files only (a mod library's code is a game's too): engine/host/gen and other build output are git-ignored
 HOST_EXT = ('.c', '.m', '.mm', '.h', '.swift')
 # What a build-keyed host table does (the table's name in the source; a row of another table is listed under its own name)
-TABLES = {'fps_lock': 'engine frame limit set to fps_target (profile fps_lock row)', 'drs_floor': 'dynamic-resolution floor kept by the host (profile drs_floor row)'}
+TABLES = {'k_scene': '3D scene scale', 'fps_lock': 'engine frame limit set to fps_target (profile fps_lock row)', 'drs_floor': 'dynamic-resolution floor kept by the host (profile drs_floor row)'}
 # Profile keys that are not behaviour switches: per-game data or controls, not something the host does differently
 NOT_SWITCHES = {'pad_layout', 'depth_mode', 'mem_used', 'sys_resource', 'address_space', 'fastboot_env', 'devtools', 'romfs_substitute', 'screen_mode_note'}   # fastboot_env: a test-run preset (DM_FASTBOOT), not a change to how the game runs
 
@@ -72,6 +72,10 @@ HOST_BINDING = [
     ('', '', '39adb54619956c8e93d3a37777f32ece', {'what': 'DRAGON BALL FighterZ window, camera and UI picture-shape callback in main 1.33', 'now': 'build', 'goal': 'engine', 'purpose': 'rendering',
      'why': "the callback writes the width r.SetRes's sink just parsed and the view info's aspect fields at fixed offsets, and its two gates sit at fixed addresses of this build; the UI part keys on Slate's vertex shaders, not on the build",
      'blocked': "one build on hand; the sink and CalculateProjectionMatrixGivenView are plain Unreal Engine 4 code a function fingerprint could find in other Unreal Engine 4 games"}),
+    ('k_scene', '', 'a3b75bcd3311385aeed67fbeeb79cbb7', {'what': 'Pokémon Sword 3D scene scale (DM_CASHEW_SCENE_SCALE)', 'now': 'build', 'goal': 'game', 'purpose': 'frame rate',
+     'why': "the graphics object and the dynamic resolution controller are reached through globals at fixed addresses of this build", 'blocked': 'a new build needs the addresses found again'}),
+    ('k_scene', '', 'a16802625e7826bf83b6f9708e475b91', {'what': 'Pokémon Shield 3D scene scale (DM_CASHEW_SCENE_SCALE)', 'now': 'build', 'goal': 'game', 'purpose': 'frame rate',
+     'why': "the graphics object and the dynamic resolution controller are reached through globals at fixed addresses of this build", 'blocked': 'a new build needs the addresses found again'}),
     # Document the two exact builds with reviewed clock hooks.
     ('', '', '4b159f0f7a360669738390ee8657b4f0', {'what': 'ASTRAL CHAIN elapsed-time step on Android', 'now': 'build', 'goal': 'game', 'purpose': 'frame rate',
      'why': 'the elapsed-time hook and its cinematic flag are verified for this build', 'blocked': 'a new build needs its clock and timer hooks checked'}),
@@ -255,10 +259,14 @@ _PSO_ASYNC = "Background pipelines trade first-run stalls for draws skipped whil
 OPTION_LEDGER = [   # (title ID, row, entry)
     ('01008DB008C2C000', 'DM_CASHEW_NEAR_SPAWN', {'class': 'choice', 'what': "wild Pokémon's spawners act at 70 % of their distance (hle_fs.c near_spawn, from the player's own placement pack)",
         'why': 'Trades distant wild Pokémon for less work a frame on mobile GPUs. The player can restore the original distances.'}),
+    ('01008DB008C2C000', 'DM_CASHEW_SCENE_SCALE', {'class': 'choice', 'what': "the engine's own 3D scene scale held between 60 and 100 % by the GPU's time a frame in version 1.3.2 (hle_scenescale.c)",
+        'why': 'Trades the 3D scene\'s sharpness for frame rate on mobile GPUs; text and menus keep the full size. The player can turn it off.'}),
     ('01008DB008C2C000', 'DM_CASHEW_LIGHT_SHADOWS', {'class': 'choice', 'what': '512 by 512 shadow maps with only the near cascade in version 1.3.2',
         'why': 'Trades distant shadows for less shadow rendering on mobile GPUs. The player can restore the original two cascades.'}),
     ('0100ABF008968000', 'DM_CASHEW_NEAR_SPAWN', {'class': 'choice', 'what': "wild Pokémon's spawners act at 70 % of their distance (hle_fs.c near_spawn, from the player's own placement pack)",
         'why': 'Trades distant wild Pokémon for less work a frame on mobile GPUs. The player can restore the original distances.'}),
+    ('0100ABF008968000', 'DM_CASHEW_SCENE_SCALE', {'class': 'choice', 'what': "the engine's own 3D scene scale held between 60 and 100 % by the GPU's time a frame in version 1.3.2 (hle_scenescale.c)",
+        'why': 'Trades the 3D scene\'s sharpness for frame rate on mobile GPUs; text and menus keep the full size. The player can turn it off.'}),
     ('0100ABF008968000', 'DM_CASHEW_LIGHT_SHADOWS', {'class': 'choice', 'what': '512 by 512 shadow maps with only the near cascade in version 1.3.2',
         'why': 'Trades distant shadows for less shadow rendering on mobile GPUs. The player can restore the original two cascades.'}),
     ('0100ACD0163D0000', 'DM_VK_ONE_LANE', {'class': 'choice', 'what': "the profile's subgroup_one_lane shaders run with one-invocation subgroups on any driver (vka_shader.c one_lane_env; by default only on Qualcomm's driver)",

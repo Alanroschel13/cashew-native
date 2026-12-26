@@ -215,7 +215,7 @@ public final class PeanutsTab extends LinearLayout {
             v.setImageBitmap(l.picture);
             f.addView(v, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 112)));
             View shade = new View(a);
-            shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0xE6141416, 0x00141416}));
+            shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0xE615173A, 0x0015173A}));
             f.addView(shade, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 80), Gravity.BOTTOM));
         }
         LinearLayout w = new LinearLayout(a);
@@ -248,7 +248,7 @@ public final class PeanutsTab extends LinearLayout {
             e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(120)});
             e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
             e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);   // held sideways, the game's screen stays in view
-            e.setBackground(Look.round(0xFF1B1C1F, Look.dp(a, 12)));
+            e.setBackground(Look.round(0xFF1B1D49, Look.dp(a, 12)));
             e.setPadding(Look.dp(a, 13), Look.dp(a, 11), Look.dp(a, 13), Look.dp(a, 11));
             e.setSelection(e.length());
             dev.peanuts.ui.Sheet.Body b = new dev.peanuts.ui.Sheet.Body(a);

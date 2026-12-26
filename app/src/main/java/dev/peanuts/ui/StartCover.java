@@ -409,7 +409,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         private final PeanutArt art = new PeanutArt();
         Shell(Context c) { super(c); setLayerType(LAYER_TYPE_SOFTWARE, null); }
         @Override protected void onDraw(Canvas c) {
-            float s = Math.min(getWidth(), getHeight()) / 108f * 1.16f;
+            float s = Math.min(getWidth(), getHeight()) / 108f;   // (its ring touches the disc's edge: any larger and it is cut)
             c.save();
             c.translate(getWidth() / 2f - 54 * s, getHeight() / 2f - 55 * s);
             c.scale(s, s);

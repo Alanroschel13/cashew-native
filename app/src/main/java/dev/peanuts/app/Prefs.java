@@ -534,11 +534,11 @@ public final class Prefs {
     static int phoneCap(String titleId) {
         return strongByDefault() && CashewProfile.supported(titleId) ? 30 : 0;
     }
-    /** The fps_target list's cap with no choice for the game and none recommended: the main screen's when set, else the phone's own, else FrameRateCaps.targetDefault */
+    /** The fps_target list's cap with no choice for the game and none recommended: the phone's own, else the main screen's when set, else FrameRateCaps.targetDefault */
     static int capDefault(Context c, String titleId) {
         int phone = phoneCap(titleId);
-        if (of(c).contains("fps_cap")) return FrameRateCaps.targetDefault(Profile.of(titleId), fpsCap(c));
-        return phone > 0 ? phone : FrameRateCaps.targetDefault(Profile.of(titleId), null);
+        if (phone > 0) return phone;
+        return FrameRateCaps.targetDefault(Profile.of(titleId), of(c).contains("fps_cap") ? fpsCap(c) : null);
     }
     /** The frame limit list's cap of a game in FrameRateCaps.ownedBefore until the player picks one */
     static int limitDefault(String titleId) { int phone = phoneCap(titleId); return phone > 0 ? phone : FrameRateCaps.defaultLimit(Profile.of(titleId)); }

@@ -71,6 +71,8 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | `build` → `game` | Grezzo's frame governor enable and last-frame-slow bytes at a fixed address (Echoes of Wisdom) | frame rate | blocked: one build on hand | checked: main 9f221e1afa65ba54 (1.1.0), where the row was found | 1 | [The Legend of Zelda: Echoes of Wisdom](../../games/01008CF01BAAC000/README.md) | the game's own frame governor, rewritten since Link's Awakening (no least and most bytes): the game manager is a static object the frame task's code names, which a function fingerprint could find |
 | `build` → `game` | party follow above 30 fps: arrive speed-cut cap | frame rate | blocked: frame-step stubs have no function-matched form yet | judgement | 1 | [Xenoblade Chronicles: Definitive Edition](../../games/0100FF500E34A000/README.md) | CharacterController::updateArriveImpl applies a per-frame 0.9 speed cut tuned for 30 fps |
 | `build` → `game` | party-follower 30 Hz history/Blueprint throttle fix (2 cuts + 4 stubs) | frame rate | blocked: helper stubs have no function-matched form yet | judgement | 1 | [OCTOPATH TRAVELER](../../games/010057D006492000/README.md) | AKSPartyManager::Tick, history lookup offsets, and KSPartyCharacter::UpdateFollow Blueprint throttle are hardcoded to 30 Hz |
+| `build` → `game` | Pokémon Shield 3D scene scale (DM_CASHEW_SCENE_SCALE) | frame rate | blocked: a new build needs the addresses found again | judgement | 1 | [Pokémon Shield](../../games/01008DB008C2C000/README.md) | the graphics object and the dynamic resolution controller are reached through globals at fixed addresses of this build |
+| `build` → `game` | Pokémon Sword 3D scene scale (DM_CASHEW_SCENE_SCALE) | frame rate | blocked: a new build needs the addresses found again | judgement | 1 | [Pokémon Sword](../../games/0100ABF008968000/README.md) | the graphics object and the dynamic resolution controller are reached through globals at fixed addresses of this build |
 | `build` → `game` | step four opening stadium crowd texture tracks | rendering | blocked: one build checked. Other stadium scenes use other tracks | checked: Sword 1.3.2 main on AYN Thor, Turnip 27.0.0-R2 at 60 fps and Game owned 30 | 1 | [Pokémon Sword](../../games/0100ABF008968000/README.md) | the opening uses discrete atlas rows, and its float sampler blends between them at 60 fps |
 | `build` → `game` | the base clock uses the host frame step | frame rate | blocked: frame-step stubs have no function-matched form yet | judgement | 1 | [Paper Mario: The Origami King](../../games/0100A3900C3E2000/README.md) | the native clock clamps the step to at least two vsyncs |
 | `build` → unreviewed | 60 fps: bypass UEngine::bUseFixedFrameRate (bit 6 of [GEngine+0x9c4]) in engine tick and battle step | frame rate | unreviewed | checked: v0 main (764daf48e0d3500e369c1baffa5159d6): all 11 bit-6 checks on [GEngine+0x9c4] verified on Android (60 fps at 1.00x battle clock speed) | 1 | [DRAGON BALL: Sparking! ZERO](../../games/010035F022078000/README.md) | DefaultEngine.ini enables bUseFixedFrameRate=True with FixedFrameRate=30.0; bypassing all 11 bit-6 checks routes both UpdateTimeAndHandleMaxTickRate and the 60 Hz battle step onto the native 60 fps path |
@@ -114,9 +116,9 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [Paper Mario: The Thousand-Year Door](#paper-mario-the-thousand-year-door) | 1 | 0 | 1 | 0 | 0 | `build` → `game` |
 | [Pokémon Brilliant Diamond](#pokémon-brilliant-diamond) | 0 | 0 | 0 | 0 | 1 | `build` → `engine` |
 | [Pokémon Mystery Dungeon: Rescue Team DX](#pokémon-mystery-dungeon-rescue-team-dx) | 0 | 0 | 0 | 0 | 0 | `game` |
-| [Pokémon Shield](#pokémon-shield) | 4 | 0 | 0 | 0 | 1 | `build` → `game` ×2 |
+| [Pokémon Shield](#pokémon-shield) | 4 | 0 | 0 | 0 | 2 | `build` → `game` ×3 |
 | [Pokémon Shining Pearl](#pokémon-shining-pearl) | 0 | 0 | 0 | 0 | 1 | `build` → `engine` |
-| [Pokémon Sword](#pokémon-sword) | 2 | 0 | 0 | 0 | 1 | `build` → `game` ×2 |
+| [Pokémon Sword](#pokémon-sword) | 2 | 0 | 0 | 0 | 2 | `build` → `game` ×3 |
 | [Stray](#stray) | 1 | 0 | 0 | 0 | 0 | `build` → unreviewed |
 | [Taiko Risshiden V DX](#taiko-risshiden-v-dx) | 1 | 0 | 0 | 2 | 0 | `game` |
 | [The Legend of Zelda: Breath of the Wild](#the-legend-of-zelda-breath-of-the-wild) | 7 | 0 | 5 | 0 | 0 | `build` → `game` ×2 |
@@ -1209,6 +1211,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 [Pokémon Shield](../../games/01008DB008C2C000/README.md), `01008DB008C2C000`, [patches.tsv](../../games/01008DB008C2C000/patches.tsv).
 
 - **`build` → `game`**, race, gap, judgement: dress-up slots: an empty slot skips the call that reads its handle. The game's own dress-up function: its four call sites can be found by the function's fingerprint in another build
+- **`build` → `game`**, frame rate, blocked: a new build needs the addresses found again, judgement: Pokémon Shield 3D scene scale (DM_CASHEW_SCENE_SCALE). The graphics object and the dynamic resolution controller are reached through globals at fixed addresses of this build
 - **`build` → `game`**, frame rate, blocked: one version of each game on hand, checked: Sword main a3b75bcd3311385a and Shield main a16802625e7826bf (1.3.2): the same offset in both: Game Freak's frame time of present interval 2 at a fixed address (Pokémon Sword and Shield). The game's own table of frame times by present interval (16666667, 33333334, 50000000 ... ns as 64-bit words), which a search for those values could find in any build
 
 - **1.3.2 `main`** `a1680262…` ([patches.tsv:10](../../games/01008DB008C2C000/patches.tsv#L10))
@@ -1216,6 +1219,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - cut `+0xcab198`: dress-up slot (part index) empty: skip main+0x64f970 (cbz x0 → main+0xcab1b8 instead of main+0xcab1a8)
   - cut `+0xcab224`: dress-up slot (part index) empty: skip main+0x64f970 (cbz x0 → main+0xcab244 instead of main+0xcab234)
   - cut `+0xcab274`: dress-up slot (part index + 7) empty: skip main+0x64f970 (cbz x0 → main+0xcab294 instead of main+0xcab284)
+  - host [hle_scenescale.c:15](../../engine/host/hle_scenescale.c#L15): 3D scene scale
   - profile [game.tsv:49](../../games/01008DB008C2C000/game.tsv#L49): engine frame limit set to fps_target (profile fps_lock row): Game Freak frame time of interval 2
 
 ### Pokémon Shining Pearl
@@ -1232,11 +1236,13 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 [Pokémon Sword](../../games/0100ABF008968000/README.md), `0100ABF008968000`, [patches.tsv](../../games/0100ABF008968000/patches.tsv).
 
 - **`build` → `game`**, rendering, blocked: one build checked. Other stadium scenes use other tracks, checked: Sword 1.3.2 main on AYN Thor, Turnip 27.0.0-R2 at 60 fps and Game owned 30: step four opening stadium crowd texture tracks. The opening uses discrete atlas rows, and its float sampler blends between them at 60 fps
+- **`build` → `game`**, frame rate, blocked: a new build needs the addresses found again, judgement: Pokémon Sword 3D scene scale (DM_CASHEW_SCENE_SCALE). The graphics object and the dynamic resolution controller are reached through globals at fixed addresses of this build
 - **`build` → `game`**, frame rate, blocked: one version of each game on hand, checked: Sword main a3b75bcd3311385a and Shield main a16802625e7826bf (1.3.2): the same offset in both: Game Freak's frame time of present interval 2 at a fixed address (Pokémon Sword and Shield). The game's own table of frame times by present interval (16666667, 33333334, 50000000 ... ns as 64-bit words), which a search for those values could find in any build
 
 - **1.3.2 `main`** `a3b75bcd…` ([patches.tsv:7](../../games/0100ABF008968000/patches.tsv#L7))
   - cut `+0x59968c`: sample the opening crowd without blending atlas rows
   - cut `+0x1900f30`: guard the opening tracks and keep the original float interpolation for other tracks
+  - host [hle_scenescale.c:16](../../engine/host/hle_scenescale.c#L16): 3D scene scale
   - profile [game.tsv:49](../../games/0100ABF008968000/game.tsv#L49): engine frame limit set to fps_target (profile fps_lock row): Game Freak frame time of interval 2
 
 ### Stray
@@ -1439,7 +1445,7 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from 
 
 Each profile row that sets a host switch for its game, and each patch of a profile's code, is the player's choice or an enhancement, or a **repair**: it works around a problem of the host, the graphics replay, the translator or the rewriter, and is debt until the core work in its last column lands (peanuts-docs/project/ARCHITECTURE.md, P2 and P3). A patch may also be **compat**: it works around the game's own defect, which no host work retires; its evidence does not depend on the host, and it is listed apart. From `OPTION_LEDGER` and `PATCH_LEDGER` in `docs_patches.py`; `scripts/game_levels.py` counts them.
 
-### Option rows: 18 choice, 5 repair
+### Option rows: 20 choice, 5 repair
 
 `option` rows of a `DM_` switch, and `recommend` rows of a setting that is one (`pso_async`).
 
@@ -1451,10 +1457,12 @@ Each profile row that sets a host switch for its game, and each patch of a profi
 | [Trails in the Sky 2nd Chapter](../../games/01007A2027548000/README.md) | `DM_VK_PRESENT_TL_NO_PREWAIT` | choice | the present thread hands each frame on without its CPU wait when the host signals the timelines (vka_present.c prewait) | a measured speed-up on one Turnip build for the Adreno 650 (PR #164, Retroid Pocket Flip 2), which the recommend row turns on for that driver; the submission still waits on the timeline, and the player may turn it off | — |
 | [No More Heroes 3](../../games/01007C600EB42000/README.md) | `pso_async=off` | choice | Background pipelines off by default for this game (DM_VK_PSO_ASYNC=0): a pipeline the cache lacks is made on the frame | Background pipelines trade first-run stalls for draws skipped while their pipelines are made (vka_draw.c g_skip_warm); this game keeps what such draws would have made, so with them on its first run draws wrong until the pipeline cache is warm: a scene lit green; the player may still turn them on | — |
 | [Pokémon Shield](../../games/01008DB008C2C000/README.md) | `DM_CASHEW_NEAR_SPAWN` | choice | wild Pokémon's spawners act at 70 % of their distance (hle_fs.c near_spawn, from the player's own placement pack) | Trades distant wild Pokémon for less work a frame on mobile GPUs. The player can restore the original distances. | — |
+| [Pokémon Shield](../../games/01008DB008C2C000/README.md) | `DM_CASHEW_SCENE_SCALE` | choice | the engine's own 3D scene scale held between 60 and 100 % by the GPU's time a frame in version 1.3.2 (hle_scenescale.c) | Trades the 3D scene's sharpness for frame rate on mobile GPUs; text and menus keep the full size. The player can turn it off. | — |
 | [Pokémon Shield](../../games/01008DB008C2C000/README.md) | `DM_CASHEW_LIGHT_SHADOWS` | choice | 512 by 512 shadow maps with only the near cascade in version 1.3.2 | Trades distant shadows for less shadow rendering on mobile GPUs. The player can restore the original two cascades. | — |
 | [Fire Emblem Engage](../../games/0100A6301214E000/README.md) | `DM_VK_TU_FLUSHALL` | choice | TU_DEBUG=flushall for Turnip: its caches flushed after every draw (GameActivity.settingsEnv; vka_dev.c logs it) | a player option since 2026-12-09, no longer recommended on Turnip: the water and effect draws that read the depth their own pass wrote are split from that pass for every game since #2082 (vka_dfeed_split), the cause the option's full flush stood in for; the runs that showed the bloom orbs predate it. Not rerun on a phone (owner decision 2026-12-09); the game note says to turn the option on if the orbs come back | — |
 | [Fire Emblem Engage](../../games/0100A6301214E000/README.md) | `DM_VK_BAR_SPLIT` | repair | DM_VK_BAR_KEEP=0: the replay ends the draw pass at every game barrier (GameActivity.settingsEnv) | on the Adreno 840 with Turnip the Somniel's fountain water loses its shore gradient for one frame in 4 to 8 % of frames while game barriers are taken inside the pass, and in none while they end it | replay: the draw that needs the pass ended at a kept game barrier, found by bar_hazard itself, for every game |
 | [Pokémon Sword](../../games/0100ABF008968000/README.md) | `DM_CASHEW_NEAR_SPAWN` | choice | wild Pokémon's spawners act at 70 % of their distance (hle_fs.c near_spawn, from the player's own placement pack) | Trades distant wild Pokémon for less work a frame on mobile GPUs. The player can restore the original distances. | — |
+| [Pokémon Sword](../../games/0100ABF008968000/README.md) | `DM_CASHEW_SCENE_SCALE` | choice | the engine's own 3D scene scale held between 60 and 100 % by the GPU's time a frame in version 1.3.2 (hle_scenescale.c) | Trades the 3D scene's sharpness for frame rate on mobile GPUs; text and menus keep the full size. The player can turn it off. | — |
 | [Pokémon Sword](../../games/0100ABF008968000/README.md) | `DM_CASHEW_LIGHT_SHADOWS` | choice | 512 by 512 shadow maps with only the near cascade in version 1.3.2 | Trades distant shadows for less shadow rendering on mobile GPUs. The player can restore the original two cascades. | — |
 | [Batman: Arkham Knight](../../games/0100ACD0163D0000/README.md) | `DM_VK_ONE_LANE` | choice | the profile's subgroup_one_lane shaders run with one-invocation subgroups on any driver (vka_shader.c one_lane_env; by default only on Qualcomm's driver) | a player option since 2026-12-08, no longer recommended on Turnip: on Turnip 27.0.0-R2 with the default shuffle module the tile pass (752e5bf8b7496d94) and its helper (da62b52f4641ad83) run and the picture matches the option's (AYN Thor runs crow/cC; the earlier grey road squares were measured on an older Turnip build) | — |
 | [Batman: Arkham Knight](../../games/0100ACD0163D0000/README.md) | `DM_VK_TU_FLUSHALL` | choice | TU_DEBUG=flushall for Turnip: its caches flushed after every draw (GameActivity.settingsEnv; vka_dev.c logs it) | a player option since 2026-12-09, no longer recommended on Turnip: the road decals that read the depth the G-buffer pass wrote are split from that pass for every game since #2082 (vka_dfeed_split). Not rerun on the roads (owner decision 2026-12-09); the game note says to turn the option on if the dark blocks come back | — |

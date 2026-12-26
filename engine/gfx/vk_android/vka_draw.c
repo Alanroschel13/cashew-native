@@ -41,6 +41,7 @@ static int g_prof_all, g_prof_every;   // DM_VK_PROF: every draw timed; the pace
 static int g_vin_skip = 1;             // DM_VK_VIN_SKIP (vin_build_kept)
 static int g_inst_on;   // DM_VK_INSTANCE (the instanced runs below)
 uint64_t vka_n_rp;   // render passes the draws opened (vka_exec.c replay statistics)
+int vka_scene_rsc;   // that pass's targets were made smaller or larger (DM_RES_SCALE)
 uint32_t vka_scene_wh;   // the largest wide colour + depth pass since the overlay last read it, width << 16 | height (vka_fps.c tile_window)
 static uint64_t g_draws, g_skipped, g_dispatches;
 static uint64_t g_skip_warm;   // the skips while a pipeline is made in the background (DM_VK_PSO_ASYNC), not a device cause; also counted in g_skipped (vka_warmnote.h)
@@ -886,7 +887,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
     }
     if (!R.classic) { R.narrow = vka_gbar_pass_begin(g_cb); vk.vkCmdBeginRendering(g_cb, &ri); }
     memcpy(R.fim, fb_im, sizeof fb_im); R.nfim = nfb;
-    if (dp && n && w > h && w < 65536 && (uint64_t)w * h > (uint64_t)(vka_scene_wh >> 16) * (vka_scene_wh & 0xffff)) vka_scene_wh = w << 16 | h;
+    if (dp && n && w > h && w < 65536 && (uint64_t)w * h > (uint64_t)(vka_scene_wh >> 16) * (vka_scene_wh & 0xffff)) { vka_scene_wh = w << 16 | h; vka_scene_rsc = R.rsc; }
     R.on = 1; vka_n_rp++; if (g_dyn_filter == 2) vka_dyn_invalidate();   // DM_VK_DYN_FILTER=2: the dynamic state set again at each pass (bisect)
     else if (VKA_ENV("DM_VK_DS_PASS", 1)) ds_forget();   // the depth / stencil state set again in each pass (ds_forget)
     g_zdir = 0;
@@ -3289,8 +3290,8 @@ DRAW_STEP int draw_pass_prepare(draw_st *c) {
     if (images_pending) { vka_rp_end(); vka_ub_flush(); make_images(d, sh, 0); }
 
     if (vka_rs_on()) rs_fetch_fix(sh, d);   // DM_RES_SCALE: a shader that fetches by pixel sees its 2D textures at one scale
-    if (R.on && R.bar_pending && bar_hazard(sh, d)) { g_bar_late++; vka_rp_end(); }   // the game barrier taken inside the pass is needed here: the pass ends (its full barrier) first
-    if (lay_next(rt, has_rt) && bar_hazard(sh, d)) vka_rp_end();   // DM_VK_LAYERED: a draw into another layer that samples the image: what was drawn comes first
+    if (R.on && R.bar_pending && bar_hazard(sh, d)) { g_bar_late++; rp_end_draw(); }   // the game barrier taken inside the pass is needed here: the pass ends (its barrier) first; deferred updates are carried (ub_hazard below checks this draw's reads)
+    if (lay_next(rt, has_rt) && bar_hazard(sh, d)) rp_end_draw();   // DM_VK_LAYERED: a draw into another layer that samples the image: what was drawn comes first
     ubs_tick();   // DM_VK_UB_STATS
     if (UB.q.n && ub_hazard(d, sh, mesh, dw, di, mdi_n, mdi_st)) { if (R.on) vka_rp_end(); else vka_ub_flush(); }   // bounded draw ranges (no pass open: updates carried from the last one, vka_ub_carry)
     // reuse the attachment comparison and depth scan if the pass stays open
@@ -3309,7 +3310,7 @@ DRAW_STEP int draw_pass_prepare(draw_st *c) {
         vka_dread_act act = vka_dloop_action(ds, dw_d, V.fb_loop, VKA_ENV("DM_VK_DLOOP_KEEP", 0));
         int dfs = !(ds && R.rt_cont) && !(dw_ && R.dread) && vka_dfeed_split(ds, R.dwrote, act, VKA_ENV("DM_VK_DEPTH_FEEDBACK_SPLIT", 1));   // the depth it samples was written in this pass
         if (dfs) dfeed_note(sh[1]);
-        if ((ds && R.rt_cont) || (dw_ && R.dread) || dfs) vka_rp_end();
+        if ((ds && R.rt_cont) || (dw_ && R.dread) || dfs) rp_end_draw();
         else {
             if (act == VKA_DREAD_MARK) R.dread = 1;
             else if (act == VKA_DREAD_KEEP) { if (V.fb_loop) R.dloop = 1; dloop_keep_note(sh[1]); }
@@ -3334,7 +3335,7 @@ DRAW_STEP int draw_pass_prepare(draw_st *c) {
         vka_dread_act act = vka_dloop_action(1, depth_writes_d(d), V.fb_loop, VKA_ENV("DM_VK_DLOOP_KEEP", 0));   // R.dloop / DM_VK_DLOOP_KEEP
         // a pass just begun with a depth / stencil clear (its load op or a late clear) whose first draw samples that depth: the clear is ended first (vka_dfeed_split)
         if (vka_dfeed_split(1, R.dwrote, act, VKA_ENV("DM_VK_DEPTH_FEEDBACK_SPLIT", 1))) {
-            dfeed_note(sh[1]); vka_rp_end();
+            dfeed_note(sh[1]); rp_end_draw();
             if (!rp_begin(rt, has_rt, sc, has_sc, d, sh, 0)) { g_skipped++; return 0; }
         }
 
@@ -3427,7 +3428,7 @@ DRAW_STEP int draw_bind(draw_st *c) {
         vka_shader *lv = (k->vin_u | k->vin_s) || (rg >= 0 && rg < 5 && (k->tex_u[rg] | k->tex_s[rg])) ? NULL : lay_variant(sh[0], (uint32_t)R.lay - 1);
         if (lv) { memcpy(lsh, sh, sizeof lsh); lsh[0] = lv; sh = lsh; }
         else {   // it takes another module here (retyped inputs or textures): the pass again, on its one layer
-            lay_ban(sh[0]); g_lay_broken++; g_lay_block = 1; vka_rp_end();
+            lay_ban(sh[0]); g_lay_broken++; g_lay_block = 1; rp_end_draw();
             if (!rp_begin(c->rt, c->has_rt, c->sc, c->has_sc, d, sh, 0)) { g_skipped++; return 0; }
             if (draw_writes(sh, d)) R.swrite = 1;
         }

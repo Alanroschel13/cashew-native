@@ -2,22 +2,16 @@ package dev.peanuts.ui;
 
 import dev.peanuts.app.PeanutBackgroundView;
 import dev.peanuts.app.R;
+import dev.peanuts.app.Say;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Outline;
 import android.view.Gravity;
-import android.view.View;
-import android.view.ViewOutlineProvider;
-import android.view.animation.LinearInterpolator;
+import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.io.File;
@@ -25,13 +19,12 @@ import java.util.Locale;
 
 /**
  * The screen over the game while its shaders are prepared before it starts (GameActivity.prewarmTick: the startup prewarm's pipelines, then the shader
- * parts of the game's programs, vka_pso.c pp_prepare; minutes for a large game, once per GPU driver). The home screen's drifting background, the game's
- * cover with a peanut that cracks open as the count goes up, the game's name, the app's progress strip with the count, and a line saying it happens once.
+ * parts of the game's programs, vka_pso.c pp_prepare; minutes for a large game, once per GPU driver). The game's cover seen through the cashew's outline
+ * (CashewFrame, on PeanutArt's shell), whose edge fills as the count goes up, beside the percentage, the count and the two ways out.
  */
 public final class PrepareCover extends FrameLayout {
-    private final Peanut peanut;
-    private final ProgressBar bar;
-    private final TextView count;
+    private final CashewFrame frame;
+    private final TextView percent, count;
     private final PeanutBackgroundView back;
 
     private boolean skipped, closed;
@@ -45,94 +38,75 @@ public final class PrepareCover extends FrameLayout {
         addView(back, new LayoutParams(-1, -1));
         back.setRunning(true);
 
+        boolean wide = a.getResources().getConfiguration().screenWidthDp >= 600;
+        LinearLayout page = new LinearLayout(a);
+        page.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER);
+        int pad = PUi.dp(a, wide ? 48 : 28);
+        page.setPadding(pad, PUi.dp(a, 24), pad, PUi.dp(a, 24));
+
+        // The cover through the cashew's outline; the line round it is the progress
+        frame = new CashewFrame(a);
+        frame.art(cover(a, titleId));
+        frame.progress(0f);
+
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        int pad = PUi.dp(a, 24);
-        col.setPadding(pad, pad, pad, pad);
+        percent = PUi.text(a, "0%", 64, R.color.pn_text, 800);
+        percent.setLetterSpacing(-0.04f);
+        percent.setIncludeFontPadding(false);
+        percent.setFontFeatureSettings("tnum");
+        col.addView(percent);
+        boolean named = name != null && !name.isEmpty() && !"null".equals(name);
+        TextView title = PUi.text(a, named ? Say.t("Preparing ", "Preparando ") + name : Say.t("Preparing the game", "Preparando o jogo"), 20, R.color.pn_text, 700);
+        title.setMaxLines(2);
+        PUi.add(col, title, 10);
+        count = PUi.text(a, Say.t("Counting the shaders", "Contando os shaders"), 15, R.color.pn_accent, 600);
+        PUi.add(col, count, 4);
+        String gpu = driver == null ? Say.t("the system's graphics driver", "o driver gráfico do sistema") : Say.t("the graphics driver ", "o driver gráfico ") + driver;
+        TextView once = PUi.text(a, Say.t("This happens once for ", "Isso acontece uma vez para ") + gpu + Say.t(". The next start is immediate.", ". Na próxima vez o jogo abre direto."), 14, R.color.pn_text_2, 400);
+        PUi.add(col, once, 12);
 
-        // The cover, the peanut over its lower right corner (alone and larger when the game has no cover yet)
-        Bitmap icon = cover(a, titleId);
-        int side = PUi.dp(a, 176), nut = PUi.dp(a, icon != null ? 104 : 140), out = PUi.dp(a, 44);
-        FrameLayout art = new FrameLayout(a);
-        if (icon != null) {
-            ImageView img = new ImageView(a);
-            img.setImageBitmap(icon);
-            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            final float r = PUi.dp(a, 18);
-            img.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r); } });
-            img.setClipToOutline(true);
-            img.setElevation(PUi.dp(a, 6));
-            LayoutParams ip = new LayoutParams(side, side);
-            ip.rightMargin = out; ip.bottomMargin = out * 2 / 3;
-            art.addView(img, ip);
-        }
-        peanut = new Peanut(a);
-        // on a round card of its own, so it reads on any cover
-        peanut.setBackground(PUi.round(PUi.col(a, R.color.pn_card), nut / 2f, PUi.col(a, R.color.pn_primary_deep), PUi.dp(a, 3)));
-        peanut.setElevation(PUi.dp(a, 10));
-        art.addView(peanut, new LayoutParams(nut, nut, icon != null ? Gravity.BOTTOM | Gravity.END : Gravity.CENTER));
-        col.addView(art, new LinearLayout.LayoutParams(-2, -2));
-
-        if (name != null && !name.isEmpty() && !"null".equals(name)) {
-            TextView title = PUi.text(a, name, 22, R.color.pn_text, 700);
-            title.setGravity(Gravity.CENTER);
-            title.setMaxLines(2);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(PUi.dp(a, 420), -2);
-            tp.topMargin = PUi.dp(a, 18);
-            col.addView(title, tp);
-        }
-        bar = Strip.of(a, PUi.col(a, R.color.pn_card_stroke), false);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(PUi.dp(a, 340), -2);
-        bp.topMargin = PUi.dp(a, 16);
-        col.addView(bar, bp);
-        count = PUi.text(a, "Preparing shaders", 15, R.color.pn_text, 500);
-        count.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-        cp.topMargin = PUi.dp(a, 10);
-        col.addView(count, cp);
-        TextView drv = PUi.text(a, driver == null ? "For the system's graphics driver" : "For the graphics driver " + driver, 14, R.color.pn_text_2, 500);
-        drv.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-2, -2);
-        dp.topMargin = PUi.dp(a, 6);
-        col.addView(drv, dp);
-        TextView once = PUi.small(a, "This happens once for each graphics driver. After that the game starts right away.");
-        once.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-2, -2);
-        op.topMargin = PUi.dp(a, 14);
-        col.addView(once, op);
-
-        addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
-
-        // Top right, as Home's header: Play anyway (what is prepared so far is kept, the rest at the next start) and Close
-        LinearLayout actions = new LinearLayout(a);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        final View[] play = new View[1];
-        play[0] = Library.headerAction(a, R.drawable.ic_play, "Play anyway", "Play anyway: start the game now and prepare the rest next time", null, v -> {
+        // Play now (what is prepared so far is kept, the rest at the next start) and Leave
+        LinearLayout actions = PUi.row(a);
+        final Button[] play = new Button[1];
+        play[0] = PUi.button(a, Say.t("Play now", "Jogar agora"), PUi.Kind.TONAL, v -> {
             if (skipped) return;
             skipped = true;
             play[0].setAlpha(0.4f);
-            count.setText("Finishing the shader in progress, then the game starts");   // (a large one can take most of a minute)
+            count.setText(Say.t("Finishing the shader in progress, then the game starts", "Terminando o shader atual, depois o jogo abre"));   // (a large one can take most of a minute)
             playAnyway.run();
         });
+        play[0].setContentDescription(Say.t("Play now: start the game and prepare the rest next time", "Jogar agora: abre o jogo e prepara o resto na próxima vez"));
         actions.addView(play[0], PUi.wrap());
-        View shut = Library.headerAction(a, R.drawable.ic_close, "Close", "Close: leave the game. Shaders prepared up to the last half minute are kept", null, v -> { if (closed) return; closed = true; close.run(); });
+        Button shut = PUi.button(a, Say.t("Leave", "Sair"), PUi.Kind.QUIET, v -> { if (closed) return; closed = true; close.run(); });
+        shut.setContentDescription(Say.t("Leave the game. Shaders prepared up to the last half minute are kept", "Sair do jogo. Os shaders prontos até o último meio minuto ficam guardados"));
         LinearLayout.LayoutParams sp = PUi.wrap();
-        sp.leftMargin = PUi.dp(a, 14);
+        sp.leftMargin = PUi.dp(a, 6);
         actions.addView(shut, sp);
-        LayoutParams ap = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        ap.topMargin = PUi.dp(a, 16); ap.rightMargin = PUi.dp(a, 20);
-        addView(actions, ap);
+        PUi.add(col, actions, 22);
+
+        if (wide) {
+            page.addView(col, new LinearLayout.LayoutParams(0, -2, 1.1f));
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(0, -1, 1f);
+            fp.leftMargin = PUi.dp(a, 32);
+            page.addView(frame, fp);
+        } else {
+            page.addView(frame, new LinearLayout.LayoutParams(-1, PUi.dp(a, 320)));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+            cp.topMargin = PUi.dp(a, 28);
+            page.addView(col, cp);
+        }
+        addView(page, new LayoutParams(-1, -1));
     }
 
     /** done of total, from the host (Native.prewarmProgress) */
     public void set(int done, int total) {
         if (total <= 0 || skipped) return;
         if (done > total) done = total;
-        bar.setMax(total);
-        bar.setProgress(done);
-        count.setText(PUi.joined("Preparing shaders", String.format(Locale.US, "%,d of %,d", done, total), (int) (100L * done / total) + "%"));
-        peanut.open(done / (float) total);
+        percent.setText((int) (100L * done / total) + "%");
+        count.setText(String.format(Locale.getDefault(), Say.t("%,d of %,d shaders", "%,d de %,d shaders"), done, total));
+        frame.progress(done / (float) total);
     }
 
     @Override protected void onDetachedFromWindow() { back.setRunning(false); super.onDetachedFromWindow(); }
@@ -148,48 +122,5 @@ public final class PrepareCover extends FrameLayout {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inSampleSize = 1;
         while (o.inSampleSize < 16 && b.outWidth / (o.inSampleSize * 2) >= target && b.outHeight / (o.inSampleSize * 2) >= target) o.inSampleSize *= 2;
         return BitmapFactory.decodeFile(f.getPath(), o);
-    }
-
-    /**
-     * The app's peanut (PeanutArt: the shell of res/drawable/ic_peanut.xml of the peanuts source set, 108 units across) split along its seam: a crack runs down it
-     * over the first two fifths of the progress, then the halves swing apart about the foot and show the two kernels. It rocks a little all the while, so the
-     * screen is seen to be alive between two counts (still when the system's animations are off).
-     */
-    private static final class Peanut extends View {
-        private final PeanutArt art = new PeanutArt();
-        private float open, shown;   // the progress asked for, and the one drawn (eased towards it)
-        private float rock;
-        private ValueAnimator anim;
-
-        Peanut(Context c) {
-            super(c);
-            setLayerType(LAYER_TYPE_SOFTWARE, null);   // clipPath of the halves, on every device
-        }
-
-        void open(float p) { open = Math.max(0f, Math.min(1f, p)); if (anim == null) { shown = open; invalidate(); } }
-
-        @Override protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            if (!ValueAnimator.areAnimatorsEnabled()) return;
-            anim = ValueAnimator.ofFloat(0f, (float) (2 * Math.PI));
-            anim.setDuration(1600); anim.setRepeatCount(ValueAnimator.INFINITE); anim.setInterpolator(new LinearInterpolator());
-            anim.addUpdateListener(v -> { rock = (float) v.getAnimatedValue(); shown += (open - shown) * 0.12f; invalidate(); });
-            anim.start();
-        }
-        @Override protected void onDetachedFromWindow() { if (anim != null) { anim.cancel(); anim = null; } super.onDetachedFromWindow(); }
-
-        @Override protected void onDraw(Canvas c) {
-            float s = Math.min(getWidth(), getHeight()) / 108f * 1.16f;   // (the shell is 70 of the 108 units high: most of its round card)
-            c.save();
-            c.translate(getWidth() / 2f - 54 * s, getHeight() / 2f - 55 * s);
-            c.scale(s, s);
-            // a knock every turn of the clock: two quick rocks, then still
-            float k = (float) (Math.sin(rock * 3) * Math.max(0, Math.sin(rock)) * 3.5);
-            c.rotate(k, 54, 90);
-            float crackT = Math.min(1f, shown / 0.4f), swing = Math.max(0f, (shown - 0.4f) / 0.6f);
-            float deg = 30f * swing * swing * (3 - 2 * swing);   // eased
-            art.draw(c, crackT, swing, deg, 255);
-            c.restore();
-        }
     }
 }

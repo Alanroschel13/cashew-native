@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Cashew: the app's mark in Graphite (Themes.badge): a cyan cashew on graphite, a fine rim -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M1,54 a53,53 0 1,0 106,0 a53,53 0 1,0 -106,0 Z" android:fillColor="#FF112923" />
+    <path android:pathData="M1,54 a53,53 0 1,0 106,0 a53,53 0 1,0 -106,0 Z" android:fillColor="#FF212453" />
     <path android:pathData="M1,54 a53,53 0 1,0 106,0 a53,53 0 1,0 -106,0 Z" android:fillColor="#00000000" android:strokeColor="#FF2A303B" android:strokeWidth="1.6" />
-    <path android:pathData="M70,20 C86,30 90,55 76,73 C64,89 42,93 30,83 C21,75 25,63 36,62 C49,61 56,54 55,43 C54,33 50,28 53,22 C56,16 64,16 70,20 Z" android:fillColor="#FFFFB85C" />
-    <path android:pathData="M70,31 C77,43 76,57 67,67 C59,76 47,79 39,76" android:fillColor="#00000000" android:strokeColor="#FF091916" android:strokeAlpha="0.45" android:strokeWidth="3" android:strokeLineCap="round" />
+    <path android:pathData="M70,20 C86,30 90,55 76,73 C64,89 42,93 30,83 C21,75 25,63 36,62 C49,61 56,54 55,43 C54,33 50,28 53,22 C56,16 64,16 70,20 Z" android:fillColor="#FFFFC65C" />
+    <path android:pathData="M70,31 C77,43 76,57 67,67 C59,76 47,79 39,76" android:fillColor="#00000000" android:strokeColor="#FF15173A" android:strokeAlpha="0.45" android:strokeWidth="3" android:strokeLineCap="round" />
 </vector>

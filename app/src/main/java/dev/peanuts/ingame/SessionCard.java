@@ -45,9 +45,9 @@ final class SessionCard {
         Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        c.drawColor(0xFF17130C);
+        c.drawColor(0xFF15173A);
         if (game != null) c.drawBitmap(game, crop(game, W, H), new RectF(0, 0, W, H), p);
-        p.setShader(new LinearGradient(0, H, 0, 0, new int[] {0xFF17130C, 0xFF17130C, 0xD117130C, 0x5217130C, 0x8C17130C}, new float[] {0, .3f, .54f, .78f, 1}, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, H, 0, 0, new int[] {0xFF15173A, 0xFF15173A, 0xD115173A, 0x5215173A, 0x8C15173A}, new float[] {0, .3f, .54f, .78f, 1}, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, W, H, p);
         p.setShader(null);
         int x = 52;
@@ -87,7 +87,7 @@ final class SessionCard {
         c.drawRect(52, 592, right, 594, p);
         Drawable nut = Look.icon(a, "peanut", Look.Ink.SELECTED);
         if (nut != null) { nut.setBounds(50, 616, 90, 656); nut.draw(c); }
-        c.drawText("Cashew Native", 100, 646, words(28, 0xFFFFF9EB, true));
+        c.drawText("Cashew Native", 100, 646, words(28, 0xFFF5F3FF, true));
         TextPaint d = words(26, 0xFFD8CBAE, false);
         String who = device ? f.device + (f.how.isEmpty() ? "" : ", " + f.how) : f.how;
         who = TextUtils.ellipsize(who, d, right - 340, TextUtils.TruncateAt.END).toString();

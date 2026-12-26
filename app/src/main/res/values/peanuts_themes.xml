@@ -39,23 +39,23 @@
         <item name="pnWarnTint">@color/pn_classic_warn_tint</item>
     </style>
 
-    <!-- The X6 Native apps' graphite and cyan -->
+    <!-- Cashew: a night of indigo, the fruit's coral and mango, and the leaf's green for what is on Auto (the key stays graphite) -->
     <style name="PeanutsColors.Graphite" parent="">
-        <item name="pnBg">#FF091916</item>
-        <item name="pnCard">#FF112923</item>
-        <item name="pnCardStroke">#FF285046</item>
-        <item name="pnTint">#FF193B33</item>
-        <item name="pnPrimary">#FFFFB85C</item>
-        <item name="pnPrimaryDeep">#FFF58B43</item>
-        <item name="pnOnPrimary">#FF091916</item>
-        <item name="pnText">#FFFFF9EB</item>
-        <item name="pnText2">#FFAAC9BE</item>
-        <item name="pnAccent">#FFFFB85C</item>
-        <item name="pnLeaf">#FF65E2B9</item>
-        <item name="pnOnLeaf">#FF06231A</item>
-        <item name="pnDanger">#FFFF7A6B</item>
-        <item name="pnDangerTint">#FF2E1718</item>
-        <item name="pnWarnTint">#FF2E2513</item>
+        <item name="pnBg">#FF15173A</item>
+        <item name="pnCard">#FF212453</item>
+        <item name="pnCardStroke">#FF363A78</item>
+        <item name="pnTint">#FF2C3068</item>
+        <item name="pnPrimary">#FFFF6F5B</item>
+        <item name="pnPrimaryDeep">#FFF9503F</item>
+        <item name="pnOnPrimary">#FF2B0710</item>
+        <item name="pnText">#FFF5F3FF</item>
+        <item name="pnText2">#FFB1B4DE</item>
+        <item name="pnAccent">#FFFFC65C</item>
+        <item name="pnLeaf">#FF4FDDB8</item>
+        <item name="pnOnLeaf">#FF04251D</item>
+        <item name="pnDanger">#FFFF9DB0</item>
+        <item name="pnDangerTint">#FF43204A</item>
+        <item name="pnWarnTint">#FF3D3358</item>
     </style>
 
     <!-- True black, the cards only just above it -->

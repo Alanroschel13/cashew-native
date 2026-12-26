@@ -458,6 +458,12 @@ $(B)/t_guest_layout: t_guest_layout.c ../guest_layout.h | $(B)
 .PHONY: guest-layout
 guest-layout: $(B)/t_guest_layout
 	$(B)/t_guest_layout
+# hle_scenescale.c: Sword and Shield's 3D scene scale (DM_CASHEW_SCENE_SCALE)
+$(B)/t_scenescale: t_scenescale.c ../hle_scenescale.c ../hle.h ../dm.h $(GAME_H) | $(B)
+	clang -O1 -Wall -Werror -fsanitize=undefined -I.. $(GINC) -o $@ t_scenescale.c
+.PHONY: scenescale
+scenescale: $(B)/t_scenescale
+	@for v in 1 0 0.5 0.75; do $(B)/t_scenescale $$v || exit 1; done; $(B)/t_scenescale 1 other
 $(B)/t_resolution: t_resolution.c ../hle_fpslock.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	clang -O1 -Wall -Werror -Wno-unused-function -fsanitize=undefined -I.. $(GINC) -o $@ t_resolution.c
 .PHONY: resolution

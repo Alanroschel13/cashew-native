@@ -48,12 +48,13 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 | Barreira estreita entre passes que só desenham (GPU 42 → 35 ms no Sword) | Novo: `DM_VK_BAR_PASS` (`vka_gbar.h`, vkpb). O fim do passe segura só os fragmentos do seguinte; antes segurava tudo | Avançado › Overlap render passes, `DM_VK_BAR_PASS=0` |
 | Cópias pequenas dentro do passe (`DM_GR_CBFWD`, cerca de 220 por quadro na Wild Area) | Novo: `DM_VK_COPY_DEFER`. A cópia entra na fila das atualizações de constantes e atravessa os passes sem barreira | Avançado › Keep small copies in the pass, `DM_VK_COPY_DEFER=0` |
 | Cubos de reflexo em camadas (`DM_GR_LAYERED`, 158 → 68 passes por quadro no Sword) | Novo: `DM_VK_LAYERED`. As faces do mesmo nível entram num passe só, e cada desenho escolhe a sua face | Avançado › Join reflection passes, `DM_VK_LAYERED=0` |
+| Escala 3D do próprio jogo pelo tempo da GPU (`DM_RES_CAP`, `hle_resscale.c`) | Novo: `DM_CASHEW_SCENE_SCALE` (`hle_scenescale.c`), na versão 1.3.2. Automático entre 60 % e 100 %, começa em 70 %: desce quando o quadro passa de 31 ms de GPU e sobe quando sobra tempo. Só age se a linha de baixo não reduziu a cena | Opções › Resolução 3D automática · X6 |
 | Cena em 70 % da resolução no Sword (1344x756 na Wild Area, build-21) | Novo: Sword e Shield começam em 0.75x (1440x810) no MT6897 e no MT6896; antes era 1x (1920x1080). Os outros jogos seguem em 1x | Resolution scale do jogo |
 | Spawn a 70 % no Sword (`DM_SPAWN_DIST`) | Novo: `DM_CASHEW_NEAR_SPAWN`, feito do `placement.gfpak` do jogador na hora de abrir o jogo; o original não muda | Opções › Pokémon mais perto · X6 |
 | Auto = 30 fps na Mali | Novo: Sword, Shield e Legends: Arceus começam em 30 no MT6897 e no MT6896 (`Prefs.phoneCap`) | Frame rate cap do jogo |
 | (faltava no Peanuts) memória do jogo no driver da Arm | Novo: memória dividida por dma-buf quando o driver não tem mapas posicionados (`vka_fd_alias.h`) | `DM_VK_DMAHEAP=0` |
 
-**No painel de fps (Table, Full), só com o driver da Arm:** `Scene` é o tamanho da cena 3D; `Passes` e `Barriers` são por quadro; `Copies` é `dentro do passe/total`. Um print da
+**No painel de fps (Pill, e Table no Full), só com o driver da Arm:** `Scene` é o tamanho da cena 3D; `Passes` e `Barriers` são por quadro; `Copies` é `dentro do passe/total`. Um print da
 Wild Area mostra o que está agindo. Referência do X6 antes do build-21: 268 passes, cerca de 540 barreiras completas e 220 cópias por quadro, com 46 ms de GPU.
 
 ### Já existia no Peanuts
@@ -76,7 +77,7 @@ Wild Area mostra o que está agindo. Referência do X6 antes do build-21: 268 pa
 
 ## Interface e menu do X6
 
-O tema **Cashew** (verde escuro, dourado e menta) é o padrão da biblioteca. Os outros temas continuam em Theme.
+O tema **Cashew** é o padrão: fundo índigo `#15173A`, cartões `#212453`, coral `#FF6F5B` para jogar, manga `#FFC65C` para o que o jogador escolheu e verde `#4FDDB8` para o que está em Auto. Os outros temas continuam em Theme.
 
 | Menu do X6 | Aqui |
 |---|---|
@@ -120,7 +121,13 @@ make -C engine/host/tests GAME=0100187003A36000 CLANG=gcc peanuts-lockspin
 
 ## Tela inicial e sombras de Sword e Shield
 
-Na grade do celular, Início destaca um jogo pronto, com ações para jogar, abrir gráficos, opções e saves. Toque em uma capa na faixa de recentes para mudar o destaque. Biblioteca abre a coleção sem o destaque. Preparos abre a fila. Busca, Carrossel, Linha e o painel dividido preservam seus layouts próprios.
+### Auto
+
+No MT6897 e no MT6896, o perfil de cada jogo suportado vale sem ligar nada: limite de quadros, resolução, escala 3D, sombras, spawn e shaders. Ele vem antes dos padrões gerais das configurações; só uma escolha feita no próprio jogo vem antes dele. Na primeira abertura desta versão, o app devolve essas opções para Auto uma única vez, porque valores salvos antes impediam o perfil de agir. O overlay também passa para uma linha no topo, fora dos botões. Início mostra cada valor em uso; quando há um ajuste do jogador, aparece **Tudo em Auto** (`CashewAuto`).
+
+### Início
+
+Início mostra um jogo pronto com a capa dentro da silhueta da castanha (`CashewFrame`), e ações para jogar, ajustar e abrir os saves. A tela que prepara os shaders usa a mesma silhueta, e o contorno é a barra de progresso. Toque em uma capa na faixa de recentes para mudar o destaque. Biblioteca abre a coleção sem o destaque. Preparos abre a fila. Busca, Carrossel, Linha e o painel dividido preservam seus layouts próprios.
 
 Para Sword e Shield 1.3.2, em Opções → Sombras leves · X6, o Cashew reproduz a opção lowest de [X6 Native](https://github.com/Alanroschel13/x6-native/blob/main/dm/host/loader.c) em memória. As sombras têm 512 × 512 e só a cascata próxima. A opção vem ligada nos MT6897 e MT6896. Uma escolha explícita prevalece. Reinicie o jogo depois de mudar. Cada perfil seleciona o identificador da versão e o carregador confere as seis instruções antes de escrever. Se uma modificação incompatível impedir o carregamento, desligue a opção. Não há alterações no arquivo original ou nos saves.
 

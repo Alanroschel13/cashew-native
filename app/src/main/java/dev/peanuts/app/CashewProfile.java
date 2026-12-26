@@ -3,7 +3,7 @@ package dev.peanuts.app;
 import java.util.Map;
 import java.util.Locale;
 
-/** Defaults only on the X6 family. Never change the user's saved settings. */
+/** Defaults only on the X6 family. A choice made for one game wins over them; the main screen's defaults for every game do not (CashewAuto). */
 final class CashewProfile {
     private CashewProfile() {}
 
@@ -31,7 +31,7 @@ final class CashewProfile {
     }
 
     /** The game options (game.tsv `option` rows) that start on */
-    static boolean option(String env) { return "DM_CASHEW_LIGHT_SHADOWS".equals(env) || "DM_CASHEW_NEAR_SPAWN".equals(env); }
+    static boolean option(String env) { return "DM_CASHEW_LIGHT_SHADOWS".equals(env) || "DM_CASHEW_NEAR_SPAWN".equals(env) || "DM_CASHEW_SCENE_SCALE".equals(env); }
 
     /** The resolution scale in quarters (ResScale) a game starts with, 0 for none: X6 Native ran the Wild Area at 30 fps with the scene at 1344x756; 0.75x is 1440x810 */
     static int scale(String id, boolean x6) { return x6 && galar(id) ? 3 : 0; }

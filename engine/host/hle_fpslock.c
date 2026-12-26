@@ -715,7 +715,9 @@ static void steps_tick(const lock_t *L, int r, int target, const char *src) {
     }
 }
 
+void dm_scene_scale_tick(void) __attribute__((weak));   // hle_scenescale.c; the unit tests link this file alone
 void dm_fps_lock_tick(void) {
+    if (dm_scene_scale_tick) dm_scene_scale_tick();
     fps_limit_wait();
     atomic_fetch_add_explicit(&g_presents, 1, memory_order_relaxed);   // sead_rate's frame count
     if (fpslocker_tick()) return;   // one engine-FPS method at a time

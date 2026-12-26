@@ -195,7 +195,7 @@ public final class Rail {
         });
     }
 
-    private static final int FOOT = 0xFF1A1B1E;
+    private static final int FOOT = 0xFF1B1D49;
 
     private void stack(boolean under) {
         foot.setOrientation(under ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
@@ -490,7 +490,7 @@ public final class Rail {
         if (ring == null) {
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
             g.setStroke(Look.dp(c, 2), Look.YELLOW);
-            g.setColor(0x14FFB85C);
+            g.setColor(0x14FFC65C);
             g.setCornerRadius(Look.dp(c, 12));
             ring = new android.graphics.drawable.InsetDrawable(g, Look.dp(c, 9), Look.dp(c, 5), Look.dp(c, 9), Look.dp(c, 5));
         }

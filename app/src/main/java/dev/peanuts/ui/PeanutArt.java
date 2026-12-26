@@ -24,6 +24,9 @@ final class PeanutArt {
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
 
+    /** The nut's outline in its 108 units (CashewFrame's window) */
+    Path shell() { return new Path(nut); }
+
     void draw(Canvas c, float progress, float swing, float deg, int alpha) {
         draw(c, progress, swing, deg, alpha, 0, 0, 0);
     }
@@ -32,7 +35,7 @@ final class PeanutArt {
         int opacity = Math.max(0, Math.min(255, Math.round(alpha * (1 - fade))));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(3);
-        paint.setColor(0xFF65E2B9);
+        paint.setColor(0xFF4FDDB8);
         paint.setAlpha(opacity / 5);
         c.drawCircle(54,54,49,paint);
         paint.setAlpha(opacity);
@@ -40,7 +43,7 @@ final class PeanutArt {
         c.save();
         c.rotate(deg * 0.35f,54,54);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFFFB85C);
+        paint.setColor(0xFFFFC65C);
         paint.setAlpha(opacity);
         c.drawPath(nut,paint);
         paint.setStyle(Paint.Style.STROKE);

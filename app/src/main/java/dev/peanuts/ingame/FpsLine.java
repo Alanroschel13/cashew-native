@@ -102,7 +102,7 @@ final class FpsLine extends View {
         area.lineTo(right, bottom);
         area.lineTo(left, bottom);
         area.close();
-        p.setShader(new LinearGradient(0, top, 0, bottom, strong > 1 ? 0x6BFFB85C : 0x57FFB85C, 0x00FFB85C, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, top, 0, bottom, strong > 1 ? 0x6BFFC65C : 0x57FFC65C, 0x00FFC65C, Shader.TileMode.CLAMP));
         p.setStyle(Paint.Style.FILL);
         c.drawPath(area, p);
         p.setShader(null);
@@ -116,10 +116,10 @@ final class FpsLine extends View {
         if (dip < 0) return;
         float x = left + (right - left) * dip / (v.length - 1), y = bottom - (bottom - top) * Math.min(1.05f, v[dip] / max);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF17130C);
+        p.setColor(0xFF15173A);
         c.drawCircle(x, y, 4 * d * strong, p);
         p.setStyle(Paint.Style.STROKE);
-        p.setColor(0xFFF58B43);
+        p.setColor(0xFFF9503F);
         c.drawCircle(x, y, 4 * d * strong, p);
     }
 }

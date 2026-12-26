@@ -91,12 +91,12 @@ public final class OverlayLook {
     }
 
     private static void chosen(View o, boolean on) {
-        o.setBackground(Look.round(on ? Look.PEANUT : 0xFF091916, Look.dp(o.getContext(), 12)));
+        o.setBackground(Look.round(on ? Look.PEANUT : 0xFF15173A, Look.dp(o.getContext(), 12)));
         o.setSelected(on);
         Art art = (Art) ((ViewGroup) o).getChildAt(0);
-        art.ink = on ? Look.YELLOW : 0xFFAAC9BE;
+        art.ink = on ? Look.YELLOW : 0xFFB1B4DE;
         art.invalidate();
-        ((TextView) ((ViewGroup) o).getChildAt(1)).setTextColor(on ? 0xFFFFF9EB : Look.QUIET);
+        ((TextView) ((ViewGroup) o).getChildAt(1)).setTextColor(on ? 0xFFF5F3FF : Look.QUIET);
     }
 
     /** A style small: the pill's one line, the table's rows, Classic's bare text (56 x 28) */
@@ -190,7 +190,7 @@ public final class OverlayLook {
                 p.setColor(0xFFFFFFFF);
                 c.drawBitmap(game, new Rect(0, top, gw, top + gh), new RectF(0, 0, w, h), p);
                 c.drawColor(0x73000000);
-            } else c.drawColor(0xFF17181A);
+            } else c.drawColor(0xFF1B1D49);
             c.restore();
             p.setColor(0x40FFFFFF);
             for (int i = 0; i < 6; i++) c.drawCircle(in + mw / 2 + (w - 2 * in - mw) * (i % 3) / 2, in + mh / 2 + (h - 2 * in - mh) * (i / 3), 2.5f * d, p);
