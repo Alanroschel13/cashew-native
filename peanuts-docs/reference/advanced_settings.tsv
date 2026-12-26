@@ -397,7 +397,7 @@ DM_VK_GPL	developer	Graphics			text			both
 DM_VK_GPL_GIVEUP	developer	Graphics			text			both						
 DM_VK_GPL_OPT	developer	Performance			text			both						
 DM_VK_GPL_PROBE	developer	Diagnostics			text			both						
-DM_VK_GPUPROF	developer	Diagnostics			text			both						
+DM_VK_GPUPROF	developer	Diagnostics			text		A frame in 600 with Arm's own driver, off elsewhere	both						
 DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both						
 DM_VK_GPUPROF_SPLIT	developer	Diagnostics			text			both						
 DM_VK_GPU_FLOOR	developer	Graphics			text			both						
@@ -440,8 +440,8 @@ DM_VK_IMG_SPV	internal	Diagnostics			text			both						test harness
 DM_VK_IMG_UPGRADE	developer	Memory			text			both						
 DM_VK_INSTANCE	advanced	Performance	Instanced draws		toggle			game		Game settings > Instanced draws				
 DM_VK_IR3_NOPREAMBLE	developer	Graphics			text			both						
-DM_VK_LAYER_CAP	advanced	Graphics	Layers drawn at a time	a game's scenes come out black or in few colours on a Mali GPU	choice	All at once=0;8 at a time=8	8 at a time with Arm's own driver, all at once elsewhere	both	Not tried on a phone yet.					
 DM_VK_LAYERED	advanced	Performance	Join reflection passes	a game is slow on a Mali GPU, or reflections look wrong there	toggle	Off=0;On=1	On with Arm's own driver, off elsewhere	both	Not measured on a phone yet.					
+DM_VK_LAYER_CAP	advanced	Graphics	Layers drawn at a time	a game's scenes come out black or in few colours on a Mali GPU	choice	All at once=0;8 at a time=8	8 at a time with Arm's own driver, all at once elsewhere	both	Not tried on a phone yet.					
 DM_VK_LC_GLOBAL	developer	Graphics			text			both						
 DM_VK_LOG_FROM	developer	Diagnostics			text			both						
 DM_VK_LOG_LINES	developer	Diagnostics			text			both						

@@ -68,6 +68,7 @@ static inline int vka_auto_rules(const vka_auto_in *in, vka_auto_rule *o, int ma
     VKA_AUTO_ADD(arm, "DM_VK_BAR_PASS", 1, NULL);                                                            // vka_gbar.c vka_gbar_pass_end
     VKA_AUTO_ADD(arm, "DM_VK_COPY_DEFER", 2, NULL);                                                          // vka_draw.c copy_defer
     VKA_AUTO_ADD(arm, "DM_VK_LAYERED", 1, NULL);                                                             // vka_draw.c lay_on
+    VKA_AUTO_ADD(arm, "DM_VK_GPUPROF", 600, NULL);                                                           // vka_gprof.c GP_ARM_EVERY
     VKA_AUTO_ADD(arm, "DM_VK_LAYER_CAP", 8, NULL);                                                           // vka_draw.c lgrp_cap
     VKA_AUTO_ADD(arm, "DM_VK_NAN_FIX", 2, NULL);                                                             // vka_shader.c prep_words, vka_nanfix.h
 #undef VKA_AUTO_ADD
