@@ -44,14 +44,14 @@ import java.util.Map;
  */
 public final class PnkFeedClient {
     public static final String DEFAULT_BASE_URL =
-            "https://github.com/davdxpx/peanuts-kits/releases/latest/download/";
+            "https://github.com/Alanroschel13/cashew-native/releases/latest/download/";
     public static final String FILE_FEED_JSON = "feed.json";
     public static final String FILE_FEED_SIG = "feed.json.sig";
     public static final String FILE_DELEGATIONS = "delegations.toml";
     public static final String FILE_REVOCATIONS = "revocations.toml";
 
     private static final String PREFS = "pnk_feed";
-    private static final String KEY_ALLOWED = "feed_allowed";
+    private static final String KEY_ALLOWED = "cashew_feed_enabled";
     private static final String KEY_PROMPT_SEEN = "feed_prompt_seen";
     private static final String KEY_BASE_URL = "feed_base_url";
     private static final String KEY_LAST_SERIAL = "last_feed_serial";
@@ -264,12 +264,12 @@ public final class PnkFeedClient {
     /** Whether remote `.pnk` feed downloads are on: the player's choice, and until there is one off in a release and on in every other build. An answer of "not now" counts as a no. */
     public static boolean feedAllowed(Context c) {
         SharedPreferences p = Prefs.open(c, PREFS);
-        return p.getBoolean(KEY_ALLOWED, !BuildConfig.NX_RELEASE && !p.getBoolean(KEY_PROMPT_SEEN, false));
+        return p.getBoolean(KEY_ALLOWED, false) && !baseUrl(c).equals(DEFAULT_BASE_URL);
     }
 
     /** Whether the first-start kit feed prompt should be shown (feed is off and the user has not dismissed it). */
     public static boolean feedPromptNeeded(Context c) {
-        return !feedAllowed(c) && !Prefs.open(c, PREFS).getBoolean(KEY_PROMPT_SEEN, false);
+        return false;
     }
 
     /** Whether the player said yes or no to it, in the setup or in Settings */
@@ -291,6 +291,7 @@ public final class PnkFeedClient {
     /** Returns the configured HTTPS base URL (defaults to {@link #DEFAULT_BASE_URL}). */
     public static String baseUrl(Context c) {
         String configured = Prefs.open(c, PREFS).getString(KEY_BASE_URL, DEFAULT_BASE_URL);
+        if (configured != null && configured.contains("peanuts-kits")) return DEFAULT_BASE_URL;
         if (configured == null || configured.trim().isEmpty()) {
             return DEFAULT_BASE_URL;
         }

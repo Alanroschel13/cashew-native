@@ -75,7 +75,7 @@ final class SiteApi {
                 try { sig = signer.sign(SiteRules.message(method, SiteRules.target(url.toString()), ts, body)); }
                 catch (Exception e) { throw new IOException("cannot sign: " + e.getClass().getSimpleName()); }
                 h.setRequestProperty("Authorization", "Bearer " + token);
-                h.setRequestProperty("X-Peanuts-Sig", SiteRules.sigHeader(ts, sig));
+                h.setRequestProperty("X-Cashew-Sig", SiteRules.sigHeader(ts, sig));
             }
             if (body != null) {
                 h.setDoOutput(true);
@@ -89,7 +89,7 @@ final class SiteApi {
             Map<String, Object> json = null;
             String text = read(in);
             if (text != null) try { Object v = Json.parse(text); if (v instanceof Map) json = cast(v); } catch (IllegalArgumentException ignored) { /* not JSON */ }
-            return new Sent(code, json, num(h.getHeaderField("Retry-After")), num(h.getHeaderField("X-Peanuts-Time")));
+            return new Sent(code, json, num(h.getHeaderField("Retry-After")), num(h.getHeaderField("X-Cashew-Time")));
         } catch (RuntimeException e) {
             throw new IOException(e.getClass().getSimpleName());   // never its message: it may hold a header's value
         } finally {

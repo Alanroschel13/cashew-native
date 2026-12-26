@@ -37,11 +37,11 @@ public final class UpdateJvmTest {
 
     /** Shown: a hotfix's fourth number never shows; an offer that differs only in it says Patch */
     static void shown() {
-        eq("0.2.2", Shown.version("0.2.2.1"), "a hotfix shows as its release");
-        eq("peanuts-native-0.2.2", Shown.version("peanuts-native-0.2.2.1"), "the build id");
-        eq("Peanuts Native 0.2.2 \u00b7 7ee9f0c \u00b7 official", Shown.version("Peanuts Native 0.2.2.1 \u00b7 7ee9f0c \u00b7 official"), "a build tag");
+        eq("0.2.2.1", Shown.version("0.2.2.1"), "full build number");
+        eq("peanuts-native-0.2.2.1", Shown.version("peanuts-native-0.2.2.1"), "the build id");
+        eq("Peanuts Native 0.2.2.1 \u00b7 7ee9f0c \u00b7 official", Shown.version("Peanuts Native 0.2.2.1 \u00b7 7ee9f0c \u00b7 official"), "a build tag");
         eq("0.2.2", Shown.version("0.2.2"), "a release stays");
-        eq("0.2.2-rc1", Shown.version("0.2.2.1-rc1"), "a suffix stays");
+        eq("0.2.2.1-rc1", Shown.version("0.2.2.1-rc1"), "a suffix stays");
         eq("0.1-bringup", Shown.version("0.1-bringup"), "no version");
         eq(null, Shown.version(null), "null");
         eq(true, Shown.patch("0.2.2.1", "0.2.2"), "0.2.2.1 offered to 0.2.2");

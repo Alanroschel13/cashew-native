@@ -72,7 +72,7 @@ public final class ModKitGet {
                     : !ModKits.fetches() ? mod.name + " was made for another version of the game. Its mod kit converts it, and this app does not download kits. Pick the kit's file."
                     : !may ? mod.name + " was made for another version of the game. Its mod kit converts it for yours and is downloaded once, " + size + "."
                     : "Version " + k.version + " of " + mod.name + "'s mod kit could not be downloaded" + (failed == null ? "." : " (" + failed + ")."));
-            box.note("Kits come from Peanuts Native's releases on GitHub, and Settings turns downloads off again. The mod itself is never downloaded.");
+            box.note("Kits come from Cashew Native's releases on GitHub, and Settings turns downloads off again. The mod itself is never downloaded.");
             AlertDialog.Builder d = PUi.sheet(a, here != null ? mod.name + "'s mod kit" : may ? "Mod kit not downloaded" : mod.name + " needs its mod kit", box);
             if (ModKits.fetches()) d.setPositiveButton(may ? "Try again" : "Allow downloads", Feel.confirm((x, w) -> answer.offer(may ? Answer.AGAIN : Answer.ALLOW)));
             if (here != null) d.setNegativeButton("Use " + here.version, (x, w) -> answer.offer(Answer.HERE));

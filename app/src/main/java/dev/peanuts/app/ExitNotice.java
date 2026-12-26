@@ -170,7 +170,7 @@ final class ExitNotice {
     static final String SHARE_TAIL = "Share log sends the log of that run, which says more.";
 
     /** The notice's words when its button is Share or send (peanuts-native.dev or another app) */
-    static String siteWords(String text) { return text.replace(SHARE_TAIL, "Share or send gives the log of that run, which says more, to peanuts-native.dev or another app."); }
+    static String siteWords(String text) { return text.replace(SHARE_TAIL, "Share or send gives the log of that run, which says more, to offline reports or another app."); }
 
     /** A report note from the notice: its first paragraph ("<game>: <what happened>"), at most 300 characters */
     static String noteOf(String text) {

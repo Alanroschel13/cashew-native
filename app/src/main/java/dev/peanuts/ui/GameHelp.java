@@ -53,7 +53,7 @@ public final class GameHelp {
         m.put("BC texture conversion", "Turns textures a Mali GPU cannot read into ones it can. Auto does it only for the formats the driver lacks.");
         m.put("Split long passes", "Sends long frames to the GPU in parts, so one part is never long enough for the driver to give up on it. Auto splits every 150 draws.");
         m.put("Motion sensitivity", "How far the phone's gyro turns the aim. From the next start.");
-        m.put("amiibo", "Lets this game find your amiibo on Peanuts' own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
+        m.put("amiibo", "Lets this game find your amiibo on Cashew's own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
         // Companion
         m.put("Companion", "The page made for this game that shows while it runs: install it, update it or go back to an earlier one.");
         m.put("Show the companion", "Whether the companion shows on the second screen, a TV or beside the game while it runs.");

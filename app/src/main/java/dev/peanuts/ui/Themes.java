@@ -78,7 +78,7 @@ public final class Themes {
     /** The theme's name on screen */
     public static String name(String k) {
         switch (known(k)) {
-            case GRAPHITE: return "Graphite";
+            case GRAPHITE: return "Cashew";
             case BLACK: return "Black";
             case AURORA: return "Aurora";
             case CONTOURS: return "Contours";
@@ -98,7 +98,7 @@ public final class Themes {
     /** One line on what the theme is (the Theme page and the bottom screen's preview) */
     public static String line(String k) {
         switch (known(k)) {
-            case GRAPHITE: return "Graphite and cyan, from the X6 Native apps. Nothing moves.";
+            case GRAPHITE: return "Deep forest, warm gold and mint. Static background.";
             case BLACK: return "True black, and nothing moves.";
             case AURORA: return "Northern lights moving slowly over both screens.";
             case CONTOURS: return "The lines of a map, standing still.";
@@ -111,7 +111,7 @@ public final class Themes {
             case GAMEART: return "The game you are on fills both screens, softly blurred.";
             case CUSTOM: return "Your own picture or colour, with your accent.";
             case WINTER: return "Limited edition, winter 2026. Snow falls softly over both screens.";
-            default: return "Peanuts drifting across both screens. Follows Android’s dark mode.";
+            default: return "Warm paper background. Follows Android’s dark mode.";
         }
     }
 
@@ -169,7 +169,7 @@ public final class Themes {
 
     private static int markOf(Context c) {
         String k = current(c);
-        return CLASSIC.equals(k) ? 0 : id(c, "pn_icon_" + k, "drawable");
+        return dev.peanuts.app.R.drawable.pn_icon_graphite;
     }
 
     // ---- Putting it on a theme ----

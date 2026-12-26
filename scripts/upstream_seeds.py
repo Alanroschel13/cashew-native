@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The release prewarm seeds of release/prewarm-sha256.tsv, taken from Peanuts Native's published releases (peanuts-docs/development/release-and-kits.md, Release
+"""The release prewarm seeds of release/prewarm-sha256.tsv, taken from Cashew Native's published releases (peanuts-docs/development/release-and-kits.md, Release
 prewarm inputs): they are not in the repository. A seed is kept only with the SHA-256 the table names, whatever file it came from. Build kits
 (kit-<title ID>-<hash>.zip) are read first, being small, then the APKs, newest release first.
 Usage: upstream_seeds.py <out dir>   writes <title ID>.seed files; exit 1 names the ones no release has. GH_TOKEN, if set, is used for GitHub's API only."""
@@ -13,7 +13,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-API = 'https://api.github.com/repos/igawa6/peanuts-native/releases'
+API = 'https://api.github.com/repos/Alanroschel13/cashew-native/releases'
 TABLE = Path(__file__).resolve().parents[1] / 'release/prewarm-sha256.tsv'
 
 

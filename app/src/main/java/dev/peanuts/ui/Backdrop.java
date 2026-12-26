@@ -39,7 +39,7 @@ public final class Backdrop {
     /** PeanutBackgroundView.onDraw's first line: true when the theme drew the background (then the peanuts are not drawn) */
     public static boolean draw(View v, Canvas c) {
         String k = Themes.current(v.getContext());
-        if (Themes.CLASSIC.equals(k)) return false;
+        if (Themes.CLASSIC.equals(k)) return true;
         SHOWN.add(v);
         int w = v.getWidth(), h = v.getHeight();
         if (w == 0 || h == 0) return true;
@@ -153,7 +153,7 @@ public final class Backdrop {
     public static boolean taps(View v, float x, float y) {
         String k = Themes.current(v.getContext());
         if (Themes.WINTER.equals(k) && moves(v) && android.animation.ValueAnimator.areAnimatorsEnabled()) Winter.puff(v, x, y);
-        return Themes.CLASSIC.equals(k);
+        return false;
     }
 
     private static long strainedAt;

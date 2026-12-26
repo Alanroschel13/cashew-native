@@ -21,7 +21,7 @@ public final class KitReport {
     private KitReport() {}
 
     /** peanuts-kits' form for it; the report's text goes into its field "report" */
-    private static final String FORM = "https://github.com/davdxpx/peanuts-kits/issues/new?template=8_test_report.yml";
+    private static final String FORM = "https://github.com/Alanroschel13/cashew-native/issues/new?template=8_test_report.yml";
 
     public static void open(Activity a, String titleId, String name) {
         String[] words = new String[KitTestReport.ANSWERS.length];

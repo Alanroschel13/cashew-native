@@ -51,7 +51,7 @@ jobs:
           (cd crates && rustup show)
       - name: The large tables
         run: python scripts/tables.py get
-      - name: The prewarm seeds, from Peanuts Native's releases
+      - name: The prewarm seeds, from Cashew Native's releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/upstream_seeds.py "$W/seeds"
@@ -94,4 +94,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v$V" "app/out/cashew-native-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Cashew Native $V" --latest \
-            --notes "Build of $GITHUB_SHA. Bring your own game dump, prod.keys and firmware; the APK has none. Changes against Peanuts Native: docs/CASHEW.md."
+            --notes "Build of $GITHUB_SHA. Bring your own game dump, prod.keys and firmware; the APK has none. See docs/CASHEW.md."

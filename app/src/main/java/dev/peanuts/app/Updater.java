@@ -51,7 +51,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 /**
  * The in-app updater (the Peanuts app, dev.nxnative.android.peanuts). Once per app start (a new process: not on a resume or a rotation), Home asks the release source
- * with short timeouts (GitHub's releases API for igawa6/peanuts-native, the list, not /releases/latest), the list through a URL with a fresh cache-busting query
+ * with short timeouts (GitHub's releases API for Alanroschel13/cashew-native, the list, not /releases/latest), the list through a URL with a fresh cache-busting query
  * parameter and Cache-Control: no-cache, so no shared cache in front of a host can answer with an old list (releases(Source)). A source that fails is left out (a log line); when a release in
  * any answer is newer than this app (UpdateCheck.pickAll: the highest version) a full page (ReleasePage: the notes with their pictures, a bar with Update and Later) offers the update. Update downloads the release's own APK through its
  * browser_download_url (only on that source's own hosts; the source counts the download) into the cache, checks its size and, when the API gives a digest, its
@@ -139,7 +139,7 @@ final class Updater {
         URL u = new URL(url);
         if (!"https".equals(u.getProtocol())) throw new Failure("not an https link: " + url);
         HttpsURLConnection c = (HttpsURLConnection) u.openConnection();
-        c.setRequestProperty("User-Agent", "PeanutsNative-updater");
+        c.setRequestProperty("User-Agent", "CashewNative-updater");
         c.setRequestProperty("Accept", accept);
         if (fresh) {
             c.setRequestProperty("Cache-Control", "no-cache");
@@ -446,7 +446,7 @@ final class Updater {
         if (size > MAX_APK) throw new Failure("the APK is larger than 1 GB");
         File d = dir(c);
         if (!d.isDirectory() && !d.mkdirs()) throw new Failure("cannot make " + d);
-        String name = "peanuts-native-" + u.tag().replaceAll("[^A-Za-z0-9._-]", "_");
+        String name = "cashew-native-" + u.tag().replaceAll("[^A-Za-z0-9._-]", "_");
         File part = new File(d, name + ".part"), apk = new File(d, name + ".apk");
         part.delete(); apk.delete();
         MessageDigest md;

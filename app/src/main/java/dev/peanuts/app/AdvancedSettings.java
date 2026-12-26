@@ -88,8 +88,14 @@ final class AdvancedSettings {
 
     /** The KEY=value lines for the host's environment (they come before env.txt's lines) */
     static List<String> lines(Context c, String titleId, Set<String> protectedKeys) {
+        Map<String, String> env = new LinkedHashMap<>();
+        for (Map.Entry<String, String[]> e : active(c, titleId, protectedKeys).entrySet())
+            env.put(e.getKey(), e.getValue()[0]);
+        CashewProfile.defaults(env, titleId, Prefs.strongByDefault());
         List<String> out = new ArrayList<>();
-        for (Map.Entry<String, String[]> e : active(c, titleId, protectedKeys).entrySet()) out.add(e.getKey() + "=" + e.getValue()[0]);
+        for (Map.Entry<String, String> e : env.entrySet())
+            if (protectedKeys == null || !protectedKeys.contains(e.getKey()))
+                out.add(e.getKey() + "=" + e.getValue());
         return out;
     }
 

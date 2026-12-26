@@ -11,6 +11,17 @@ final class MaliRows {
 
     static void add(MainActivity a, Game g, Runnable done, java.util.function.Consumer<Ui.Setting> add) {
         if (!here(a)) return;
+        add.accept(row(a, g, done, "⚙", "Background pipeline slots", "DM_VK_PSO_SLOTS",
+                new String[] {"1", "2", "3", "4"}, new String[] {"1", "2", "3", "4"},
+                "Limits concurrent pipeline builds. Lower this if memory runs low."));
+        if (CashewProfile.letsGo(g.titleId)) {
+            add.accept(row(a, g, done, "⏱", "Short lock wait", "PN_LOCK_SPIN",
+                    new String[] {"Off", "20 µs", "40 µs"}, new String[] {"0", "20", "40"},
+                    "Wait briefly before putting a game thread to sleep. Can increase power use."));
+            add.accept(row(a, g, done, "↔", "Same-core preemption", "DM_CORE_PREEMPT",
+                    new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Check for runnable threads on the same core after a system call."));
+        }
         add.accept(row(a, g, done, "⚫", "Black dot fix", "DM_VK_NAN_FIX", new String[] {"Off", "What shaders write", "Writes and texture reads"}, new String[] {"0", "1", "2"},
                 "Removes black dots and blocks on a Mali GPU. From the next start."));
         add.accept(row(a, g, done, "🧱", "BC texture conversion", "DM_VK_BC_DECODE", new String[] {"Off", "Every BC format", "Smaller, lower quality"}, new String[] {"0", "1", "2"},

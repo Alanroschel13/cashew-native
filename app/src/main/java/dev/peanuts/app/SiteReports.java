@@ -111,11 +111,11 @@ public final class SiteReports extends JobService {
     private static void tell(Context c, String uid, List<String> news) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Report updates from peanuts-native.dev", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Report updates from offline reports", NotificationManager.IMPORTANCE_DEFAULT));
         String text = String.join("\n", news.subList(0, Math.min(news.size(), 8))) + (news.size() > 8 ? "\nand " + (news.size() - 8) + " more" : "");
         android.content.Intent open = new android.content.Intent(c, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         nm.notify(CHANNEL, uid.hashCode(), new Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle("Your reports on peanuts-native.dev").setContentText(news.get(0)).setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentTitle("Your reports on offline reports").setContentText(news.get(0)).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(android.app.PendingIntent.getActivity(c, 0, open, android.app.PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build());
     }
 
@@ -216,8 +216,8 @@ public final class SiteReports extends JobService {
             return;
         }
         if (after != null) after.run();
-        if (fixed) { dev.peanuts.ui.Toasts.makeText(a, "Thanks. peanuts-native.dev gets your answer when the phone is online.", Toast.LENGTH_LONG).show(); return; }
-        new dev.peanuts.ui.Sheet(a).setTitle("Still broken").setMessage("Thanks. Your answer goes to peanuts-native.dev. A new report with this game's newest log helps the most.")
+        if (fixed) { dev.peanuts.ui.Toasts.makeText(a, "Thanks. offline reports gets your answer when the phone is online.", Toast.LENGTH_LONG).show(); return; }
+        new dev.peanuts.ui.Sheet(a).setTitle("Still broken").setMessage("Thanks. Your answer goes to offline reports. A new report with this game's newest log helps the most.")
                 .setPositiveButton("Send a report", (d, w) -> {
                     SiteSend.Draft sd = new SiteSend.Draft();
                     sd.uid = uid;
@@ -257,7 +257,7 @@ public final class SiteReports extends JobService {
 
     /** My reports: what the app kept at once, then the site's lists again (pull down, or Refresh) */
     static void show(Activity a, String uid) {
-        if (!SiteLink.linked(a, uid)) { new dev.peanuts.ui.Sheet(a).setMessage("Link this user to peanuts-native.dev first: Settings, App, Account.").setPositiveButton("OK", null).show(); return; }
+        if (!SiteLink.linked(a, uid)) { new dev.peanuts.ui.Sheet(a).setMessage("Link this user to offline reports first: Settings, App, Account.").setPositiveButton("OK", null).show(); return; }
         dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
         boolean[] busy = {false};
         Runnable[] refresh = new Runnable[1];
@@ -267,11 +267,11 @@ public final class SiteReports extends JobService {
         refresh[0] = () -> {
             if (busy[0]) return;
             busy[0] = true;
-            fill(a, uid, box, "Asking peanuts-native.dev…", refresh[0]);
+            fill(a, uid, box, "Asking offline reports…", refresh[0]);
             new Thread(() -> {
                 boolean ok = fetch(a, uid);
                 if (ok) markSeen(a, uid);
-                UI.post(() -> { busy[0] = false; if (d.isShowing()) fill(a, uid, box, ok ? null : "peanuts-native.dev could not be reached. This is what the app had.", refresh[0]); });
+                UI.post(() -> { busy[0] = false; if (d.isShowing()) fill(a, uid, box, ok ? null : "offline reports could not be reached. This is what the app had.", refresh[0]); });
             }, "site-my-reports").start();
         };
         d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> refresh[0].run());

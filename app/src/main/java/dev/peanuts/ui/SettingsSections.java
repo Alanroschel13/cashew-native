@@ -91,7 +91,7 @@ public final class SettingsSections {
                             r("Pop-ups at once", "layers"), r("Pop-up sound", "sound")),
                     new Group("In-game panel", r("Mods tab", "mods")),
                     new Group("Updates", r("App update", "download"), r("Check for updates", "update"), r("Changelog", "log"), r("Beta updates", "update"), r("Mod kits", "kit")),
-                    new Group("Account", r("peanuts-native.dev", "user"), r("My reports", "list"), r("Report updates", "update")),
+                    new Group("Account", r("offline reports", "user"), r("My reports", "list"), r("Report updates", "update")),
                     new Group("Extras", r("Smooth Experience", "peanut"), r("Start screen", "play"), r("Preparing graphics notice", "hourglass"),
                             r("Graphics driver notice", "driver"), r("Play with other apps' sound", "audio"))),
             new Section("help", "Help", "info", "Checks for this device, the log, and answers to common questions.",
@@ -108,7 +108,7 @@ public final class SettingsSections {
             {"screens", "Both screens, the companion, a TV, rotation, keeping the screen on"}, {"users", "Users, Miis and amiibo"},
             {"app", "Home view, theme, haptics, motion, sounds, pop-ups, the in-game panel, updates, Smooth Experience and other apps' sound"},
             {"help", "Readiness check, self-test, log and answers"}, {"developer", "Advanced, tester settings, adb and Developer view"},
-            {"about", "The app, its games, credits, licenses and Peanuts cracked"}};
+            {"about", "The app, its games, credits, licenses and Cashew cracked"}};
 
     /** A section's few words of what it holds; its line when there are none. Screens' on a device without a second screen speaks of one screen */
     public static String summary(Section s, DeviceScreens.Kind kind) {

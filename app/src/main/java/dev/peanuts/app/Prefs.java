@@ -55,7 +55,7 @@ public final class Prefs {
     /** Use fast cores (Native.pinThreads): the main screen's default (off: not measured yet, and it may work against the ADPF hint session of vka_perf.c), then each game's own */
     static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", strongByDefault()); }
     /** On from the start on the Dimensity 8300 and 8200 (MT6897, MT6896), as the X6 Native apps have it: four small cores that Android gives the game's threads to */
-    private static boolean strongByDefault() {
+    static boolean strongByDefault() {
         String s = android.os.Build.SOC_MODEL.toLowerCase(java.util.Locale.ROOT);
         return s.startsWith("mt6897") || s.startsWith("mt6896");
     }
@@ -530,12 +530,7 @@ public final class Prefs {
     /** The cap a game starts at on the Dimensity 8300 and 8200 (MT6897, MT6896) until the player picks one: 30 for the games that run between 30 and 60 there, whose
      *  uneven frames look worse than an even 30 (X6 Native's Auto on these phones); 0: no default of the phone's own */
     static int phoneCap(String titleId) {
-        if (titleId == null || !strongByDefault()) return 0;
-        switch (titleId.toUpperCase(java.util.Locale.ROOT)) {
-            case "0100ABF008968000": case "01008DB008C2C000":   // Pokémon Sword, Shield
-            case "01001F5010DFA000": return 30;                 // Pokémon Legends: Arceus
-            default: return 0;
-        }
+        return strongByDefault() && CashewProfile.supported(titleId) ? 30 : 0;
     }
     /** The fps_target list's cap with no choice for the game and none recommended: the main screen's when set, else the phone's own, else FrameRateCaps.targetDefault */
     static int capDefault(Context c, String titleId) {

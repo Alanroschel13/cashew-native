@@ -106,7 +106,7 @@ final class SiteLink {
     /** Writes the record whole (a temporary file renamed over it); an empty record removes it */
     static void write(Context c, String uid, JSONObject rec) throws IOException {
         File f = file(c, uid);
-        if (f == null) throw new IOException("not a Peanuts user");
+        if (f == null) throw new IOException("not a Cashew user");
         if (rec.length() == 0) { if (f.exists() && !f.delete()) throw new IOException("cannot remove a site record"); return; }
         File tmp = new File(f.getPath() + ".tmp");
         if (!f.getParentFile().isDirectory() && !f.getParentFile().mkdirs()) throw new IOException("cannot make the site folder");
@@ -139,7 +139,7 @@ final class SiteLink {
             return false;   // not known: the link stays for the next look
         }
         forget(c, uid);
-        SiteUpload.tell(c, "Link again to send reports", "This phone lost the key of its peanuts-native.dev link. Link again in Settings, App, Account.");
+        SiteUpload.tell(c, "Link again to send reports", "This phone lost the key of its offline reports link. Link again in Settings, App, Account.");
         return false;
     }
 
@@ -237,7 +237,7 @@ final class SiteLink {
     /** The row's value line for the user */
     static String rowText(Context c, String uid) {
         JSONObject rec = record(c, uid);
-        if (rec.optString("token").isEmpty()) return "Not linked. Link this user to send reports to peanuts-native.dev";
+        if (rec.optString("token").isEmpty()) return "Not linked. Link this user to send reports to offline reports";
         String name = rec.optString("name"), role = rec.optString("role");
         return name.isEmpty() ? "Linked" : "Linked as " + name + (role.isEmpty() ? "" : ", " + role);
     }
@@ -255,7 +255,7 @@ final class SiteLink {
     static void tap(Activity a, String uid, Runnable done) {
         if (!user(uid)) return;
         if (!linked(a, uid)) { link(a, uid, null, done); return; }
-        new dev.peanuts.ui.Sheet(a).setTitle("peanuts-native.dev").setMessage(rowText(a, uid) + "." + badgeLine(a, uid) + "\n\nReports you send while this user plays go to that account.")
+        new dev.peanuts.ui.Sheet(a).setTitle("offline reports").setMessage(rowText(a, uid) + "." + badgeLine(a, uid) + "\n\nReports you send while this user plays go to that account.")
                 .setPositiveButton("Close", null)
                 .setNegativeButton("Unlink", (d, w) -> new Thread(() -> {
                     JSONObject rec = record(a, uid);
@@ -266,8 +266,8 @@ final class SiteLink {
                     boolean gone = revoked;
                     UI.post(() -> {
                         done.run();
-                        if (!gone && !a.isFinishing()) new dev.peanuts.ui.Sheet(a).setTitle("Unlinked on this phone").setMessage("peanuts-native.dev could not be reached, so the link "
-                                + "still exists there. To end it, sign in at peanuts-native.dev and revoke this phone's token on your account page.").setPositiveButton("OK", null).show();
+                        if (!gone && !a.isFinishing()) new dev.peanuts.ui.Sheet(a).setTitle("Unlinked on this phone").setMessage("offline reports could not be reached, so the link "
+                                + "still exists there. To end it, sign in at offline reports and revoke this phone's token on your account page.").setPositiveButton("OK", null).show();
                     });
                 }, "site-unlink").start()).show();
         new Thread(() -> { refresh(a, uid); UI.post(done); }, "site-me").start();
@@ -278,14 +278,14 @@ final class SiteLink {
         if (r.code == 403) return "Linking is not available yet.";
         if (r.code == 429) return "Too many tries from this network. Try again in an hour.";
         if (r.code == 503) return "Linking is not available right now. Try again later.";
-        if (r.code == 422 || "attestation_required".equals(r.word())) return "This copy of the app cannot link. Only the official release of Peanuts Native can.";
+        if (r.code == 422 || "attestation_required".equals(r.word())) return "This copy of the app cannot link. Only the official release of Cashew Native can.";
         if ("expired_token".equals(r.error()) || "invalid_grant".equals(r.error())) return "The code ran out. Tap Link to get a new one.";
         return "The site said no (" + r.code + "). Try again later.";
     }
 
     /** Link: a code from the site, the key, then the code sheet (intro: its first line, or null). done runs on the main thread only once the token came */
     static void link(Activity a, String uid, String intro, Runnable done) {
-        AlertDialog wait = new dev.peanuts.ui.Sheet(a).setMessage((intro == null ? "" : intro + "\n\n") + "Asking peanuts-native.dev for a code…").setCancelable(false).show();
+        AlertDialog wait = new dev.peanuts.ui.Sheet(a).setMessage((intro == null ? "" : intro + "\n\n") + "Asking offline reports for a code…").setCancelable(false).show();
         new Thread(() -> {
             String err;
             try {
@@ -345,13 +345,13 @@ final class SiteLink {
     private static void code(Activity a, String uid, SiteApi.Reply s, String intro, Runnable done) {
         dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
         if (intro != null) box.text(intro);
-        box.text("On peanuts-native.dev, sign in and enter this code. Open in browser fills it in for you; on another phone or a PC, go to " + s.str("verification_uri") + ".");
+        box.text("On offline reports, sign in and enter this code. Open in browser fills it in for you; on another phone or a PC, go to " + s.str("verification_uri") + ".");
         TextView big = box.group(Ui.text(a, s.str("user_code"), 34, R.color.pn_text, 800));
         big.setGravity(Gravity.CENTER);
         big.setTextIsSelectable(true);
         TextView state = box.note("Waiting for the code to be approved…");
         boolean[] stop = {false};
-        AlertDialog d = Ui.sheet(a, "Link to peanuts-native.dev", box)
+        AlertDialog d = Ui.sheet(a, "Link to offline reports", box)
                 .setPositiveButton("Open in browser", null)
                 .setNegativeButton("Cancel", (x, w) -> stop[0] = true).setCancelable(false).show();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {

@@ -18,7 +18,7 @@ public final class FrontendEntry {
     /** The entry's extension: no real file format uses it */
     public static final String EXT = ".nutshell";
     /** The first line's start: then a space and the application ID of the app that wrote the file */
-    static final String MARK = "Peanuts Native";
+    static final String MARK = "Cashew Native";
     /** The most an entry's text can be: anything larger is not one */
     static final int MAX_BYTES = 512;
 
@@ -85,6 +85,7 @@ public final class FrontendEntry {
         String[] lines = text.replace("\r", "").split("\n");
         if (lines.length < 2) return null;
         String first = lines[0].trim();
+        if (first.startsWith("Peanuts Native ")) first = MARK + first.substring("Peanuts Native".length());
         if (!first.startsWith(MARK + " ")) return null;
         if (appId != null && !first.equals(MARK + " " + appId)) return null;
         String id = lines[1].trim();

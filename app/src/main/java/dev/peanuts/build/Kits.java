@@ -52,9 +52,9 @@ public final class Kits {
     public static final String TOOLS_GAMES = "games/";
 
     /** The kits' release: fixed links on github.com, no API call (the releases API allows 60 calls an hour per address without a token) */
-    static final String BASE = "https://github.com/igawa6/peanuts-native/releases/download/" + tag(BuildConfig.VERSION_NAME) + "/";
+    static final String BASE = "https://github.com/Alanroschel13/cashew-native/releases/download/" + tag(BuildConfig.VERSION_NAME) + "/";
     /** Its page, for a player who brings a kit file from another device */
-    public static final String PAGE = "https://github.com/igawa6/peanuts-native/releases/tag/" + tag(BuildConfig.VERSION_NAME);
+    public static final String PAGE = "https://github.com/Alanroschel13/cashew-native/releases/tag/" + tag(BuildConfig.VERSION_NAME);
 
     /**
      * The kits release of an app version's line (kits.py tag says the same): "kits" for 0.1.x, which stays as it is, and "kits-&lt;major&gt;.&lt;minor&gt;" from 0.2.0 on,
@@ -539,7 +539,7 @@ public final class Kits {
         if (!reached) {   // say so now, not after a download's own timeout
             if (beforeHere) return olderKit(c, before, log, allowed(c) ? "there is no internet" : "downloads are not allowed");
             if (!allowed(c))
-                throw new BuildListener.Failure("Building " + name + " needs its build kit (" + BuildLogBundle.size(k.size) + ") from Peanuts Native's releases on GitHub. "
+                throw new BuildListener.Failure("Building " + name + " needs its build kit (" + BuildLogBundle.size(k.size) + ") from Cashew Native's releases on GitHub. "
                         + "Nothing is downloaded until you allow it, so nothing was started. Tap Allow build kit downloads, or use a kit file.", BuildListener.NO_KIT);
             throw new BuildListener.Failure("Building " + name + " needs its build kit (" + BuildLogBundle.size(k.size) + ") once. There is no internet now, so nothing was started. "
                     + "Connect and tap Try again, or use a kit file.", BuildListener.NO_KIT);
@@ -773,7 +773,7 @@ public final class Kits {
     /** An https GET on the kits' hosts only; 403 and 429 are GitHub's rate limits */
     private static HttpsURLConnection open(String url, int connectMs, int readMs, boolean fresh) throws IOException {
         HttpsURLConnection conn = (HttpsURLConnection) new URL(url).openConnection();
-        conn.setRequestProperty("User-Agent", "PeanutsNative-kits");
+        conn.setRequestProperty("User-Agent", "CashewNative-kits");
         if (fresh) { conn.setRequestProperty("Cache-Control", "no-cache"); conn.setUseCaches(false); }
         conn.setConnectTimeout(connectMs);
         conn.setReadTimeout(readMs);
@@ -864,7 +864,7 @@ public final class Kits {
         try { mod = part.length() > ModKits.MAX_KIT ? null : ModKits.importBytes(c, Files.readAllBytes(part.toPath())); }
         catch (IOException e) { part.delete(); throw e; }
         if (mod != null) { part.delete(); return new Taken(mod.titleId, true, mod); }
-        if (!remote()) { part.delete(); throw new IOException("This file is not a mod kit this app knows, so it was not used. Download it from the Peanuts Native releases page, or connect once so the app can check newer kits."); }
+        if (!remote()) { part.delete(); throw new IOException("This file is not a mod kit this app knows, so it was not used. Download it from the Cashew Native releases page, or connect once so the app can check newer kits."); }
         Kit match = null;
         for (Map<String, Kit> m : Arrays.asList(manifest(c), baked(c)))
             for (Kit k : m.values()) if (k.sha256.equals(sha) && match == null) match = k;
@@ -881,7 +881,7 @@ public final class Kits {
         catch (IOException | IllegalArgumentException e) { problem = "it is not a build kit"; }   // IllegalArgumentException: an entry name that is not UTF-8 (ZipInputStream)
         if (problem != null) {
             part.delete();
-            throw new IOException("This file does not match a build kit this app knows, so it was not used: " + problem + ". Download the kit from the Peanuts Native "
+            throw new IOException("This file does not match a build kit this app knows, so it was not used: " + problem + ". Download the kit from the Cashew Native "
                     + "releases page, or connect once so the app can check newer kits.");
         }
         Files.move(part.toPath(), unchecked(c, id[0]).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

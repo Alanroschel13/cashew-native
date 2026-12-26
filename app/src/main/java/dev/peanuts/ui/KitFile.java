@@ -228,10 +228,10 @@ final class KitFile {
                         .show("Use " + p.version, () -> put(p, false, now.version), null, null, "Cancel", null);
             } else if (signed) {
                 ask("kit", p.name, "Build kit " + p.version).say("Its signature is right.")
-                        .card(true, "Signed by peanuts-kits", "Checked by the project, and unchanged since.").show("Use this kit", () -> put(p, false, null), null, null, "Cancel", null);
+                        .card(true, "Verified signature", "Checked by the project, and unchanged since.").show("Use this kit", () -> put(p, false, null), null, null, "Cancel", null);
             } else if (e != null && e.newest() != null) {
                 PnkFeedClient.KitVersion v = e.newest();
-                ask("kit", "There is a signed kit", p.name + ", your file is " + p.version).say("Your file is not signed. peanuts-kits has a signed kit " + v.version + " for the same game.")
+                ask("kit", "There is a signed kit", p.name + ", your file is " + p.version).say("Your file is not signed. the kit catalog has a signed kit " + v.version + " for the same game.")
                         .card(true, "Signed kit " + v.version, "Checked by the project, and it gets its updates by itself.")
                         .show("Get " + v.version, () -> signedInstead(p.name, e.titleId, v), "Use my file", () -> unsigned(p, "Use your file?", "The signed kit is the safer choice. You can change to it at any time.", v.version), "Cancel", null);
             } else unsigned(p, "This kit is not signed", e == null && nothingRead() ? "There is no internet, so the app cannot see whether a signed kit is there. Use the file only if you trust the person it is from."
@@ -332,8 +332,8 @@ final class KitFile {
                         closeSteps();
                         drop();
                         Feel.refused(a);
-                        ask("warning", "This older kit cannot be used", name).say("It changes the code of the game. Only signed kits may do that.").note("On peanuts-kits you can ask for a signed kit. " + NOTHING)
-                                .show("OK", null, "Open peanuts-kits", () -> page(), null, null);
+                        ask("warning", "This older kit cannot be used", name).say("It changes the code of the game. Only signed kits may do that.").note("On the kit catalog you can ask for a signed kit. " + NOTHING)
+                                .show("OK", null, "Open the kit catalog", () -> page(), null, null);
                     });
                     return;
                 }
@@ -345,7 +345,7 @@ final class KitFile {
         }
 
         private void page() {
-            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/davdxpx/peanuts-kits"))); }
+            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Alanroschel13/cashew-native"))); }
             catch (android.content.ActivityNotFoundException e) { Toasts.makeText(a, "No app on this device opens web pages.", Toast.LENGTH_LONG).show(); }
         }
 

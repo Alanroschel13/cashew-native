@@ -61,7 +61,7 @@ public final class SettingsHelp {
         put(m, "Frame generation", "Draws frames between the game's own, for smoother motion with a little more input delay. ZeroFG is built in. LSFG uses your own Lossless.dll.", "Off");
         put(m, "Frame generation options", "The target frame rate, the frames added for each game frame and, for LSFG, the motion estimation size. Pick Lossless.dll is here too.", "Fixed, 2x");
         put(m, "Use fast cores", "Keeps the game's busiest threads off the small cores of the processor. Faster, and a little warmer.", "Off; on with a Dimensity 8300 or 8200");
-        put(m, "Learn shaders while playing", "Remembers the effects a game uses while you play and makes them ready before its next start. From the second start on, objects no longer show up late because of them. A game can have its own choice: the Peanuts tab of the in-game menu.", "On");
+        put(m, "Learn shaders while playing", "Remembers the effects a game uses while you play and makes them ready before its next start. From the second start on, objects no longer show up late because of them. A game can have its own choice: the Cashew tab of the in-game menu.", "On");
         put(m, "Overlay", "Shows the frame rate and other values over the game. Tap the row to pick what it shows.", "On");
         // Controls
         put(m, "Controllers", "Each player and the controller on it: its button mapping, the set-up, sticks and rumble. Kept for each controller.", null);
@@ -83,7 +83,7 @@ public final class SettingsHelp {
         // Users
         put(m, "Users", "The console's users, each with saves of their own, and the one games start with.", "Player");
         put(m, "Miis", "Make Miis of your own. Games that ask for a Mii list them as the console's.", null);
-        put(m, "amiibo", "Lets games find your amiibo on Peanuts' own stand, no figure or keys needed. Off, a game finds no amiibo, as before. A game's own amiibo switch in its Game options comes first. From the next start.", "Off");
+        put(m, "amiibo", "Lets games find your amiibo on Cashew's own stand, no figure or keys needed. Off, a game finds no amiibo, as before. A game's own amiibo switch in its Game options comes first. From the next start.", "Off");
         put(m, "amiibo pictures", "Turning this on downloads each amiibo's picture from AmiiboAPI on GitHub (raw.githubusercontent.com) when a page shows it, while amiibo is on, and keeps it on this device. Off, the app downloads nothing for amiibo and shows its own card.", "Off");
         // App
         put(m, "Home view", "How Home shows your games: Grid, Row, Compact, Carousel or Covers. The View button on Home switches it too; hold it to choose.", "Grid");
@@ -114,10 +114,10 @@ public final class SettingsHelp {
         put(m, "Graphics self-test", "Draws a test picture for a few seconds, with no game, and says whether the GPU and its driver passed.", null);
         put(m, "Questions and answers", "Answers to common questions, and what to try when something fails. Opens the browser.", null);
         put(m, "Share log", "Sends the newest log of a game run or of a build, for a bug report.", null);
-        put(m, "Send log", "Sends a report with the newest log of a game run to peanuts-native.dev, after you say how the game runs. A user not linked yet links first, with one sign-in.", null);
-        put(m, "My reports", "Your reports on peanuts-native.dev with their review, replies and the versions that fix them. A fix in the version you have asks you to try again. Shows only in builds with the site link.", null);
+        put(m, "Send log", "Sends a report with the newest log of a game run to offline reports, after you say how the game runs. A user not linked yet links first, with one sign-in.", null);
+        put(m, "My reports", "Your reports on offline reports with their review, replies and the versions that fix them. A fix in the version you have asks you to try again. Shows only in builds with the site link.", null);
         put(m, "Report updates", "Checks your reports once a day and shows a notice when one gets a reply, a review or a fix. Asks to show notifications when you turn it on.", "Off");
-        put(m, "peanuts-native.dev", "Links this user to an account on peanuts-native.dev: you approve a code there, and the app can then send your reports and logs. Unlink removes the link from this phone and the site.", "Not linked");
+        put(m, "offline reports", "Links this user to an account on offline reports: you approve a code there, and the app can then send your reports and logs. Unlink removes the link from this phone and the site.", "Not linked");
         // Developer
         put(m, "Advanced", "Every switch the app's host offers, by area, with a search. Each starts at Auto, which writes nothing.", "Auto");
         put(m, "Tester settings", "Shows the rows made for testing in a game's settings: advanced resolution, Upscaler and Dynamic resolution.", "Off");

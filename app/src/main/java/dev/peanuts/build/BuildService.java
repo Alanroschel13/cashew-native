@@ -642,7 +642,7 @@ public final class BuildService extends Service {
                 if (sh != null && jf.lastModified() >= since) shaders = Math.max(0, sh.optLong("total", 0));
             }
         } catch (ReflectiveOperationException | IOException | org.json.JSONException e) {
-            Log.w(TAG, "peanuts cracked: the build's job is not readable: " + e);
+            Log.w(TAG, "cashews cracked: the build's job is not readable: " + e);
         }
         dev.peanuts.ui.Cracked.built(this, r.titleId, version < 0 ? null : "v" + version, shaders);
     }
@@ -741,7 +741,7 @@ public final class BuildService extends Service {
             ok = true;
             message = name + " is ready to play." + reused(r, dump) + shadersLeftOut(r, dump) + r.leftOutNote() + Kits.builtWith(this, r.titleId) + nupNote;
             progress("done", 100, message);
-            dev.peanuts.ui.CrackedCount.never(() -> cracked(r, dump, startedAt), e -> Log.w(TAG, "peanuts cracked: the build is not counted: " + e));   // after done; a failure in it is logged, never the build's
+            dev.peanuts.ui.CrackedCount.never(() -> cracked(r, dump, startedAt), e -> Log.w(TAG, "cashews cracked: the build is not counted: " + e));   // after done; a failure in it is logged, never the build's
             startCheck(r, dump);
             dev.peanuts.launch.FrontendFolder.changed(this);   // the game is on Home now: its entry in the Frontend folder
             if (directToDrop != null) {   // the .nup build has ended ready: the direct folder it replaces is no longer needed

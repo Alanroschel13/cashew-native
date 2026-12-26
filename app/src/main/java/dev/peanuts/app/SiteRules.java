@@ -60,14 +60,14 @@ final class SiteRules {
         return m;
     }
 
-    static final String SELF_REFUSED = "This phone cannot prove that this is the official app, so it cannot link to peanuts-native.dev yet. You can still share a log from Help.";
+    static final String SELF_REFUSED = "This phone cannot prove that this is the official app, so it cannot link to offline reports yet. You can still share a log from Help.";
 
     /** The site turned down the self-check (422 attestation_failed), which it does until it accepts phones without attestation keys */
     static boolean selfRefused(boolean self, int status, String code) { return self && status == 422 && "attestation_failed".equals(code); }
 
     /** The words for a link that failed on the phone: only a network error is the site not being reached */
     static String linkFailed(Exception e) {
-        return e instanceof java.io.IOException ? "peanuts-native.dev could not be reached. Check the connection and try again."
+        return e instanceof java.io.IOException ? "offline reports could not be reached. Check the connection and try again."
                 : "Linking failed on this phone (" + e.getClass().getSimpleName() + ").";
     }
 

@@ -41,17 +41,17 @@
 
     <!-- The X6 Native apps' graphite and cyan -->
     <style name="PeanutsColors.Graphite" parent="">
-        <item name="pnBg">#FF0B0D11</item>
-        <item name="pnCard">#FF14171D</item>
-        <item name="pnCardStroke">#FF262B35</item>
-        <item name="pnTint">#FF1C2230</item>
-        <item name="pnPrimary">#FF4FD1FF</item>
-        <item name="pnPrimaryDeep">#FF2E9BFF</item>
-        <item name="pnOnPrimary">#FF0B0D11</item>
-        <item name="pnText">#FFF1F3F6</item>
-        <item name="pnText2">#FF9AA3B2</item>
-        <item name="pnAccent">#FF4FD1FF</item>
-        <item name="pnLeaf">#FF5BD6A0</item>
+        <item name="pnBg">#FF091916</item>
+        <item name="pnCard">#FF112923</item>
+        <item name="pnCardStroke">#FF285046</item>
+        <item name="pnTint">#FF193B33</item>
+        <item name="pnPrimary">#FFFFB85C</item>
+        <item name="pnPrimaryDeep">#FFF58B43</item>
+        <item name="pnOnPrimary">#FF091916</item>
+        <item name="pnText">#FFFFF9EB</item>
+        <item name="pnText2">#FFAAC9BE</item>
+        <item name="pnAccent">#FFFFB85C</item>
+        <item name="pnLeaf">#FF65E2B9</item>
         <item name="pnOnLeaf">#FF06231A</item>
         <item name="pnDanger">#FFFF7A6B</item>
         <item name="pnDangerTint">#FF2E1718</item>

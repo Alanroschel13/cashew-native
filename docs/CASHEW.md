@@ -97,3 +97,17 @@ O tema **Graphite** (grafite e ciano do X6) é o padrão, e o menu dentro do jog
 - Falta: a compilação nativa completa com o NDK (feita pelo workflow) e qualquer teste no celular.
 
 O que olhar primeiro no POCO X6 Pro: Settings › Readiness check, um jogo leve, e o log (Share log) se a tela ficar preta.
+
+## Cashew — biblioteca e perfis X6
+
+Esta revisão substitui os padrões descritos acima. A consulta de APK é manual em Settings → App. O número completo distingue os builds. As listas de aquecimento vêm dos APKs anteriores deste repositório, com os mesmos hashes do manifesto. A criação inicial da biblioteca usa os kits incluídos. O catálogo remoto exige configuração própria.
+
+No MT6897/MT6896, Sword, Shield, Arceus, Scarlet, Violet, Pikachu e Eevee começam com limite de 30 fps e até três compilações simultâneas. Em Let's Go, o perfil desliga a divisão de passes, ativa a preempção e espera até 40 µs nas travas. Os demais mantêm a divisão padrão do motor. As opções manuais e env.txt têm prioridade. São hipóteses de desempenho a medir em aparelho. Não há equivalência direta entre slots e threads de compilação.
+
+Teste local com JDK 21 a partir da raiz:
+
+```sh
+javac -d /tmp/cashew-test app/src/main/java/dev/peanuts/app/CashewProfile.java app/src/main/java/dev/peanuts/update/Shown.java tests/CashewTest.java
+java -ea -cp /tmp/cashew-test dev.peanuts.app.CashewTest
+make -C engine/host/tests GAME=0100187003A36000 CLANG=gcc peanuts-lockspin
+```

@@ -35,7 +35,7 @@ import java.util.Locale;
  * peanut (About's, SetupPeanut) stands on its round tile, whole on the welcome, and cracks a little further with each step done; at the end it opens. Beside
  * it (under it on a phone) one question at a time: a welcome, file access, the keys, the firmware, the game folders (with the update and DLC folders as a
  * link), and the end with the games found, where the shell springs open and its halves and kernels fall; then, as when switching users, the peanut cracks
- * once more over the whole window ("Setting up Peanuts Native") until the library has read the folders, and Home shows the games. Each screen has the one
+ * once more over the whole window ("Setting up Cashew Native") until the library has read the folders, and Home shows the games. Each screen has the one
  * button that leads on, and Later where a step may wait. The folders are the folder lists of Settings › Library (LibraryFolders), as chips with what the
  * library found in them. Home's header and upstream's file access card step aside meanwhile: the setup asks for the access in its first step. The second
  * screen explains the step (BottomScreen.setup). Controller: the D-pad over the step's choices, A, B the screen before; X opens Settings, as on Home.
@@ -455,7 +455,7 @@ final class SetupPage {
             case KEYS: return "The prod.keys of your own console. The app opens NSP and XCI files with them; they never leave this device.";
             case FIRMWARE: return "Games take their fonts from it, Miis their parts. The same version as your keys.";
             case GAMES: return "Every folder with NSP, NSZ, XCI, XCZ, .nup files or dump folders. Add each place you keep games.";
-            case KITS: return "New games and fixes come as small build kits, without an app update. The app asks before it changes a game.";
+            case KITS: return "Build kits prepare your games on this device.";
             default:
                 return "In " + count(st.gameFolders, "game folder") + (st.addonFolders > 0 ? ", with " + count(st.addonFolders, "update and DLC folder") : "")
                         + ". Anything here can be changed later in Settings.";
@@ -594,23 +594,9 @@ final class SetupPage {
 
     /** Whether the app looks for new build kits: on until the player turns it off, and kept with Continue */
     private static void kits(Activity a, LinearLayout body, SetupSteps.State st, List<View> buttons) {
-        if (lookForKits == null) lookForKits = !st.kits || dev.peanuts.build.PnkFeedClient.feedAllowed(a);
-        LinearLayout card = PUi.listCard(a);
-        TextView say = PUi.small(a, "");
-        Runnable words = () -> say.setText(lookForKits ? "Every kit is signed, and the app checks it before it uses it." : "Nothing is downloaded. You can turn it on later in Settings, under App.");
-        PUi.Setting look = new PUi.Setting(a, "", "Look for new kits", null).value("Once a day on Wi-Fi, from peanuts-kits on GitHub")
-                .toggle(a, lookForKits, (b, on) -> { Feel.toggled(b, on); lookForKits = on; words.run(); });
-        look.view.setOnClickListener(v -> look.toggle.toggle());
-        look.view.setTag("kits");
-        Icons.tile((TextView) look.view.getChildAt(0), "sync");
-        card.addView(look.view);
-        body.addView(card, PUi.fill());
-        words.run();
-        PUi.add(body, say, 12);
+        PUi.add(body, PUi.small(a, "Cashew uses the kits included in this app. You can also import a local kit file."), 12);
         View next = main(a, "Continue", null, v -> {
-            dev.peanuts.build.KitsAhead.allow(a, lookForKits);
-            dev.peanuts.build.KitsAhead.schedule(a);
-            KitsUi.updateSyncButtons();
+            dev.peanuts.build.KitsAhead.allow(a, false);
             go(a, SetupSteps.next(Step.KITS));
         });
         next.setTag("next");
@@ -628,7 +614,7 @@ final class SetupPage {
     private static final long COVER_MIN_MS = 1800, COVER_MAX_MS = 10000, COVER_POLL_MS = 200;
 
     /**
-     * The end's kernels have fallen: over the whole window the app's peanut cracks once more with "Setting up Peanuts Native" under it (the cover of switching
+     * The end's kernels have fallen: over the whole window the app's peanut cracks once more with "Setting up Cashew Native" under it (the cover of switching
      * users, ProfileButton), the setup is done, and the cover fades once the library has read the folders (at least as long as a user switch shows, at most
      * ten seconds). Touches and keys wait meanwhile
      */

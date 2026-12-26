@@ -294,10 +294,10 @@ public final class MainActivity extends Activity {
     }
 
     /** the count Peanuts' About shows (dev.peanuts.ui.Cracked, made from these taps), in its words: upstream's line said "Bananas Popped" (n: the taps, now in it) */
-    private String poppedLine(long n) { return "Peanuts cracked: " + java.text.NumberFormat.getIntegerInstance().format(dev.peanuts.ui.Cracked.total(this)); }
+    private String poppedLine(long n) { return "Cashew cracked: " + java.text.NumberFormat.getIntegerInstance().format(dev.peanuts.ui.Cracked.total(this)); }
 
     /** The player wiki (its pages are written and kept up to date on the project's site, so the app links to it and keeps no copy) */
-    static final String WIKI_URL = "https://github.com/igawa6/peanuts-native/tree/main/peanuts-docs/players/faq";   // this fork's questions and answers, a folder of topic pages whose README is the index (upstream: Banana Native's player wiki, which describes that app's screens and games)
+    static final String WIKI_URL = "https://github.com/Alanroschel13/cashew-native/tree/main/peanuts-docs/players/faq";   // this fork's questions and answers, a folder of topic pages whose README is the index (upstream: Banana Native's player wiki, which describes that app's screens and games)
 
     // FAQ, Settings and the user playing now end Home's bar (dev.peanuts.ui.HomeBar)
     private void headerButtons(LinearLayout bar) {
@@ -316,7 +316,27 @@ public final class MainActivity extends Activity {
         LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this);
         headerButtons(trailing);
 
-        content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 44), "Cashew Native", dev.peanuts.update.Shown.version(Prefs.buildId()), trailing)));   // the build identifier under the title (Prefs.buildId, the part of the overlay's build tag after the app's name), so a screenshot of Home names its build; Settings › About has the full tag   // rebrand; homeHeader: the build line is no focus stop
+        LinearLayout mast = dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 44),
+                "Cashew Native", dev.peanuts.update.Shown.version(Prefs.buildId()), trailing));
+        content.addView(mast);
+        LinearLayout status = Ui.row(this);
+        int inset = Ui.dp(this, 12);
+        status.setPadding(inset, inset / 2, inset, inset / 2);
+        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
+        surface.setColor(getColor(R.color.pn_card));
+        surface.setCornerRadius(inset);
+        surface.setStroke(Ui.dp(this, 1), getColor(R.color.pn_card_stroke));
+        status.setBackground(surface);
+        android.widget.TextView library = Ui.text(this, "Library", 16, R.color.pn_text, 700);
+        library.setAccessibilityHeading(true);
+        status.addView(library, new LinearLayout.LayoutParams(0, -2, 1));
+        String gpu = Prefs.facts(this, Recommend.SYSTEM).get("gpu.name");
+        android.widget.TextView hardware = Ui.text(this, gpu == null || gpu.isEmpty() ? "Vulkan" : gpu, 12, R.color.pn_leaf, 600);
+        hardware.setMaxWidth(Ui.dp(this, 170));
+        hardware.setSingleLine(true);
+        hardware.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        status.addView(hardware);
+        Ui.add(content, status, 8);
         dev.peanuts.ui.BottomScreen.home(this, () -> page(true));   // bottom screen (dev.peanuts.ui.BottomScreen)
         Ondevice.attach(this, content, content.getChildCount());   // a game being prepared and its progress (hidden when there is none)
         fixGap(content, Ui.GAP);
@@ -474,7 +494,7 @@ public final class MainActivity extends Activity {
         help.addView(new Ui.Setting(this, "📨", "Share log", v -> dev.peanuts.ui.BuildLogUi.shareLog(this, this::shareLog)).value("The newest log").chevron(this).view);   // the newest build instead, when a build log changed after the newest run (Share build log)
         if (SiteLink.on()) {   // the peanuts-native.dev link and reports (BuildConfig.NX_SITE_LINK, SiteLink): the default user's link, and Send log for it
             String uid = dev.peanuts.users.UsersPort.defaultUid(this);
-            Ui.Setting site = new Ui.Setting(this, "🔗", "peanuts-native.dev", null).chevron(this);
+            Ui.Setting site = new Ui.Setting(this, "🔗", "offline reports", null).chevron(this);
             Runnable shown = () -> site.value(SiteLink.rowText(this, uid) + SiteLink.badgeLine(this, uid));
             site.view.setOnClickListener(v -> SiteLink.tap(this, uid, shown));
             shown.run();
@@ -482,7 +502,7 @@ public final class MainActivity extends Activity {
             help.addView(new Ui.Setting(this, "📋", "My reports", v -> SiteReports.show(this, uid)).value("Your reports, their replies and fixes to try").chevron(this).view);
             help.addView(new Ui.Setting(this, "🔔", "Report updates", null).toggle(this, SiteReports.daily(this), (b, on) -> SiteReports.daily(this, on))
                     .says("A daily check: a notice when a report gets a reply, a review or a fix", "Off").view);
-            help.addView(new Ui.Setting(this, "📤", "Send log", v -> sendLog(uid)).value("A report with the newest log, to peanuts-native.dev").chevron(this).view);
+            help.addView(new Ui.Setting(this, "📤", "Send log", v -> sendLog(uid)).value("A report with the newest log, to offline reports").chevron(this).view);
         }
         help.addView(new Ui.Setting(this, "🧰", "Tester settings", null).toggle(this, Prefs.testerRows(this), (b, on) -> Prefs.testerRows(this, on))
                 .says("Showing the rows made for testing: Advanced resolution, Upscaler and Dynamic resolution", "Hidden: a game with Resolution choices shows just those").view);   // (Prefs.simpleRes)

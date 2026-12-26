@@ -65,7 +65,7 @@ public final class SiteSend {
     /** Whether Send report shows for this user: the build has it and it is a Peanuts user (linked, or open links first) */
     public static boolean offered(String uid) { return SiteLink.on() && SiteLink.user(uid); }
 
-    static final String LINK_FIRST = "Link this user to peanuts-native.dev to send reports. It takes one sign-in.";
+    static final String LINK_FIRST = "Link this user to offline reports to send reports. It takes one sign-in.";
 
     /**
      * Send report from an entry point: the sheet for a linked user; an unlinked one goes through the link first and the sheet opens for the same draft once
@@ -143,7 +143,7 @@ public final class SiteSend {
         String[][] o = options(a);
         String[] kinds = o[0], whens = o[1], oftens = o[2], regressions = o[3];
         dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
-        box.note("To peanuts-native.dev, as " + SiteLink.rowText(a, d.uid).replaceFirst("^Linked as ", "") + ". About " + (d.game == null ? d.titleId : d.game) + ".");
+        box.note("To offline reports, as " + SiteLink.rowText(a, d.uid).replaceFirst("^Linked as ", "") + ". About " + (d.game == null ? d.titleId : d.game) + ".");
         int[] rating = {Math.max(1, Math.min(3, d.rating))};
         CheckBox attach = new CheckBox(a);
         attach.setText("Attach the log");
@@ -178,7 +178,7 @@ public final class SiteSend {
                 String said;
                 try {
                     List<String> dropped = queue(app, d, rating[0], picked, note, withLog);
-                    said = dropped.isEmpty() ? "The report goes to peanuts-native.dev as soon as the phone is online."
+                    said = dropped.isEmpty() ? "The report goes to offline reports as soon as the phone is online."
                             : "The report goes as soon as the phone is online. An older report that was still waiting was dropped (three wait at most).";
                 } catch (IOException | JSONException e) {
                     Log.w(SiteLink.TAG, "send report: " + e.getClass().getSimpleName());

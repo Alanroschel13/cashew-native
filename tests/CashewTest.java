@@ -1,0 +1,28 @@
+package dev.peanuts.app;
+import java.util.*;
+import dev.peanuts.update.Shown;
+
+public final class CashewTest {
+    public static void main(String[] args) {
+        for (String id : Arrays.asList("010003F003A34000", "0100187003A36000", "0100ABF008968000",
+                "01008DB008C2C000", "01001F5010DFA000", "0100A3D008C5C000", "01008F6008C5E000")) {
+            Map<String,String> env = new HashMap<>();
+            CashewProfile.defaults(env, id, false);
+            assert env.isEmpty();
+            CashewProfile.defaults(env, id, true);
+            assert "3".equals(env.get("DM_VK_PSO_SLOTS"));
+            if (id.startsWith("010003") || id.startsWith("010018")) {
+                assert "0".equals(env.get("DM_VK_CHUNK_PASS"));
+                assert "40".equals(env.get("PN_LOCK_SPIN"));
+                assert "1".equals(env.get("DM_CORE_PREEMPT"));
+            } else assert env.size() == 1;
+            env.replaceAll((k,v) -> "custom");
+            CashewProfile.defaults(env, id, true);
+            assert env.values().stream().allMatch("custom"::equals);
+        }
+        assert !CashewProfile.supported(null) && !CashewProfile.supported("other");
+        assert Shown.version("0.2.3.4").equals("0.2.3.4");
+        assert Shown.patch("0.2.3.5","0.2.3.4");
+        System.out.println("Cashew profiles and version tests passed");
+    }
+}

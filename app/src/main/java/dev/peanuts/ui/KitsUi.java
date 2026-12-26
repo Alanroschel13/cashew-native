@@ -74,7 +74,7 @@ final class KitsUi {
         promptActive = true;
         new Sheet(a)
                 .setTitle("Keep your games up to date?")
-                .setMessage("New games and fixes come as small build kits, without an app update: once a day on Wi-Fi, from peanuts-kits on GitHub. Every kit is signed, and the app asks before it changes a game.")
+                .setMessage("New games and fixes come as small build kits, without an app update: once a day on Wi-Fi, from the kit catalog on GitHub. Every kit is signed, and the app asks before it changes a game.")
                 .setPositiveButton("Look for new kits", (d, w) -> {
                     KitsAhead.allow(a, true);
                     updateSyncButtons();
@@ -174,7 +174,7 @@ final class KitsUi {
                 res = PnkFeedClient.syncFeedManual(app, null);
             } catch (RuntimeException e) {
                 res = new PnkFeedClient.FeedSnapshot(false, "", "", 0L, 0L, Collections.emptyList(),
-                        e.getMessage() != null ? e.getMessage() : "Could not reach peanuts-kits.");
+                        e.getMessage() != null ? e.getMessage() : "Could not reach the kit catalog.");
             } finally {
                 PnkFeedClient.FeedSnapshot snap = res;
                 UI.post(() -> {
@@ -229,7 +229,7 @@ final class KitsUi {
                                 })
                                 .show();
                     } else {
-                        String err = (snap != null && snap.error != null) ? snap.error : "Could not reach peanuts-kits.";
+                        String err = (snap != null && snap.error != null) ? snap.error : "Could not reach the kit catalog.";
                         new Sheet(act)
                                 .setTitle("Build kit sync failed")
                                 .setMessage(err)
@@ -653,7 +653,7 @@ final class KitsUi {
         wrap.text("A mod kit converts a whole mod, such as CTGP Deluxe, for your version of the game. The app brings mod kits. Newer versions are downloaded "
                 + "only when you allow it, and an installed mod changes only when you update it in the game's Mods & Cheats.");
         android.widget.Switch allow = new android.widget.Switch(a);
-        allow.setText(PUi.joined("Download mod kits", "From Peanuts Native's releases on GitHub. Off, nothing is downloaded"));
+        allow.setText(PUi.joined("Download mod kits", "From Cashew Native's releases on GitHub. Off, nothing is downloaded"));
         allow.setChecked(Kits.allowed(a));
         allow.setMinHeight(PUi.dp(a, 48));
         wrap.group(allow);
@@ -741,7 +741,7 @@ final class KitsUi {
     }
 
     /** What an unsigned build kit means, in the question about one (KitImportUi) */
-    static final String UNSIGNED_WARNING = "An unsigned build kit is a kit file no Peanuts Native release names, from someone else or made by you. The project has not checked it. "
+    static final String UNSIGNED_WARNING = "An unsigned build kit is a kit file no Cashew Native release names, from someone else or made by you. The project has not checked it. "
             + "It can make that game build or play wrongly. It cannot bring code or code patches, but it can change where the app's own hooks sit in that game's code, "
             + "for that game only. Each kit file asks before it is used, "
             + "and games that use one say Unsigned kit on their card, their page and in their logs.";

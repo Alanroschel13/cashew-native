@@ -297,7 +297,7 @@ final class ExitWatch {
                 Runnable share = () -> dev.peanuts.ui.BuildLogUi.shareLog(a, rec.get("title"), rec.get("name"), log, () -> a.shareLog(log, dg != null && dg.isFile() ? dg : null));   // asks between this run and the game's build when it has one
                 if (log != null) b.setNeutralButton("Share log", (d, w) -> share.run());
                 if (site) b.setNeutralButton("Share or send", (d, w) -> showing = new dev.peanuts.ui.Sheet(a).setTitle("The log")   // peanuts-native.dev: Send report beside Share log (SiteSend)
-                        .setItems(new CharSequence[] {"Send report to peanuts-native.dev", "Share log"}, (d2, which) -> {
+                        .setItems(new CharSequence[] {"Send report to offline reports", "Share log"}, (d2, which) -> {
                             if (which == 1) { share.run(); return; }
                             SiteSend.Draft sd = new SiteSend.Draft();
                             sd.uid = siteUid;

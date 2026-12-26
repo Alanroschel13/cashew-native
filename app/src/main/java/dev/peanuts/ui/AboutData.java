@@ -9,8 +9,6 @@ final class AboutData {
     private AboutData() {}
 
     static final String REPO = "https://github.com/Alanroschel13/cashew-native";
-    static final String SITE = "https://peanuts-native.dev";   // the website
-    static final String MIRROR = "https://git.peanuts-native.dev/igawa6/peanuts-native";   // the project's own Forgejo, kept if GitHub is unavailable
     static final String CONTRIBUTORS = REPO + "/graphs/contributors";
 
     /** The makers: name, project, page */

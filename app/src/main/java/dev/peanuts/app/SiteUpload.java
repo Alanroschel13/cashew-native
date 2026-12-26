@@ -103,13 +103,13 @@ public final class SiteUpload extends JobService {
                 if (a == SiteRules.Act.DROP || a == SiteRules.Act.DROP_TELL || tries > SiteRules.MAX_TRIES) {
                     box.done(id);
                     String game = job.optString("game", "a game");
-                    tell(c, "A report was not sent", a == SiteRules.Act.DROP_TELL ? "peanuts-native.dev does not list " + game + ", so the report about it was not sent."
+                    tell(c, "A report was not sent", a == SiteRules.Act.DROP_TELL ? "offline reports does not list " + game + ", so the report about it was not sent."
                             : r != null && !r.error().isEmpty() ? "The report about " + game + " was not sent: " + r.error() : "The report about " + game + " could not be sent.");
                     continue;
                 }
                 if (a == SiteRules.Act.RELINK) {
                     SiteLink.forget(c, uid);
-                    tell(c, "Link again to send reports", "peanuts-native.dev no longer accepts this phone's link. Link again in Settings, App, Account; the report waits.");
+                    tell(c, "Link again to send reports", "offline reports no longer accepts this phone's link. Link again in Settings, App, Account; the report waits.");
                 }
                 long wait = a == SiteRules.Act.RELINK ? 0 : SiteRules.waitMs(a, tries, r == null ? 0 : r.retryAfterS);
                 job.put("tries", tries).put("after", now + wait);
@@ -165,7 +165,7 @@ public final class SiteUpload extends JobService {
                 SiteApi.Reply r = api.call("POST", "/api/v1/logs", token(c, uid), key, Files.readAllBytes(log.toPath()), "text/plain", h);
                 if (r.code == 413 && report.optInt("rating") < 3) {   // the site needs the log for these: the report waits, the player is told once
                     if (!job.optBoolean("log_too_large")) tell(c, "A report waits", "The log of the report about " + job.optString("game", "a game")
-                            + " is too large for peanuts-native.dev. The report waits; send a new one with a shorter run's log.");
+                            + " is too large for offline reports. The report waits; send a new one with a shorter run's log.");
                     job.put("log_too_large", true);
                     return r;
                 }
@@ -197,7 +197,7 @@ public final class SiteUpload extends JobService {
     static void tell(Context c, String title, String text) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Reports to peanuts-native.dev", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Reports to offline reports", NotificationManager.IMPORTANCE_DEFAULT));
         nm.notify(CHANNEL, (int) (System.currentTimeMillis() & 0x7fffffff), new Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build());
     }
