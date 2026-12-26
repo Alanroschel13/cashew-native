@@ -1,6 +1,6 @@
-# Peanuts Local: play together on the same Wi-Fi
+# Cashew Local: play together on the same Wi-Fi
 
-Peanuts Local lets several devices play a game's local wireless mode together, the way two Switch consoles in one room do. Each player
+Cashew Local lets several devices play a game's local wireless mode together, the way two Switch consoles in one room do. Each player
 has their own device, their own copy of the game and their own save. One device hosts a room, the others join it. The devices talk to
 each other directly over the Wi-Fi (or one phone's hotspot); nothing goes over the internet and no account or server is involved.
 
@@ -17,12 +17,12 @@ Labels in bold are the words the app shows.
 - All devices on the **same Wi-Fi**. Some networks keep devices apart (guest and public Wi-Fi often do); then turn on one phone's
   hotspot and connect the other devices to it.
 - Each player's name: it is the name of the user you play as (Settings › **Users**), the same name the game shows above your kart or
-  in its lobbies; Peanuts does not ask for another one. **Change** on the host page renames that user. Switch games show up to 10
+  in its lobbies; Cashew does not ask for another one. **Change** on the host page renames that user. Switch games show up to 10
   characters.
 
 ## Which games
 
-A game gets a **Peanuts Local** tile on its page, after Graphics, Saves and the others, when its own code uses the console's local
+A game gets a **Cashew Local** tile on its page, after Graphics, Saves and the others, when its own code uses the console's local
 wireless (nn::ldn). The tile opens **Play together**, which says **Tested** for games that were played this way, and **Not tested yet**
 for the others.
 
@@ -46,12 +46,12 @@ list then shows that room as well.
 Once you are in a room the tab lists the players, and the host sees the room code there. If the device has no Wi-Fi, the tab says so
 first. Host a room and Join a room on the game's page work as before.
 
-The first start after you add or change a big mod takes longer: Peanuts reads the mod's files once to compare them with the other
+The first start after you add or change a big mod takes longer: Cashew reads the mod's files once to compare them with the other
 devices (**Checking this game's mods for local play**). Later starts reuse what it read.
 
 ## Host a room
 
-1. On the game's page, tap **Peanuts Local**, then **Host a room**.
+1. On the game's page, tap **Cashew Local**, then **Host a room**.
 2. The sheet shows your name, the **Room code** in large letters and your address in small ones. Tell the others the code if their list
    does not show your room.
 3. Tap **Start game**.
@@ -62,10 +62,10 @@ a glance at another app is fine, but after about five seconds (another app, or t
 
 ## Join a room
 
-1. Start nothing yet. On the game's page, tap **Peanuts Local**, then **Join a room**.
+1. Start nothing yet. On the game's page, tap **Cashew Local**, then **Join a room**.
 2. **Rooms nearby** lists the rooms on your Wi-Fi with the host's name and how many play. Tap the host's room. A room you cannot join
-   says why: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**, or **Needs a newer Peanuts** /
-   **Host needs to update Peanuts**.
+   says why: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**, or **Needs a newer Cashew** /
+   **Host needs to update Cashew**.
 3. If the room is not in the list, type the host's **Room code** (or their address) under **Join with code or address**, then
    **Join**.
 4. In the game, open its local play and pick the host's session, as on a Switch.
@@ -99,8 +99,8 @@ The quick menu has a **Players** tab in every game that gets Play together. In a
 - At most 8 players in a room.
 - Cheats you switch on or off in the quick menu after the start are not checked between the devices.
 - When the game page's **Link Play** is set for a game, it stays off for a game started from Play together, and a plain **Play** keeps
-  Link Play instead of Peanuts Local.
-- To start a game without Peanuts Local, add the line `DM_COOP=off` to its environment lines (Game settings): the lines you type win.
+  Link Play instead of Cashew Local.
+- To start a game without Cashew Local, add the line `DM_COOP=off` to its environment lines (Game settings): the lines you type win.
 
 ## Privacy
 
@@ -120,6 +120,6 @@ contain the devices' network addresses.
 | The transport between the devices, its protocol | [engine/peanuts/coop/README.md](../../../engine/peanuts/coop/README.md) |
 | Tests | JVM tests in `app/src/jvmtest/java/dev/peanuts/local/`, `tests/test_local_*.py`, and the host tests `coop-sec-hash`, `net-coop` and `peanuts-local` (`make -C engine/host/tests`) |
 
-Internet play builds on this: [Peanuts Online](../online/README.md).
+Internet play builds on this: [Cashew Online](../online/README.md).
 
 Peanuts Local was designed and built by [davdxpx](https://github.com/davdxpx).

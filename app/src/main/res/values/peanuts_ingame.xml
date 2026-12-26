@@ -7,33 +7,33 @@
 
     <!-- The quick menu's rail at rest: a muted grey with a muted banana -->
     <style name="PeanutsSolidRest">
-        <item name="pnSolidBase">#FF9AA3B2</item>
-        <item name="pnSolidAccent">#FF3A9CC0</item>
+        <item name="pnSolidBase">#FFAAC9BE</item>
+        <item name="pnSolidAccent">#FF65E2B9</item>
     </style>
     <!-- The selected tab, on the peanut-brown block: peanut cream with banana yellow -->
     <style name="PeanutsSolidSelected">
-        <item name="pnSolidBase">#FFF1F3F6</item>
-        <item name="pnSolidAccent">#FF4FD1FF</item>
+        <item name="pnSolidBase">#FFFFF9EB</item>
+        <item name="pnSolidAccent">#FFFFB85C</item>
     </style>
     <!-- The game menu's rows and the quick menu's back button: the panel's text colour with banana yellow -->
     <style name="PeanutsSolidMenu">
-        <item name="pnSolidBase">#FFF1F3F6</item>
-        <item name="pnSolidAccent">#FF4FD1FF</item>
+        <item name="pnSolidBase">#FFFFF9EB</item>
+        <item name="pnSolidAccent">#FFFFB85C</item>
     </style>
     <!-- The line icons (drawable/pi_*.xml) in the in-game menus and their dialogs: the panel's text colour with banana yellow, whatever the app's theme is -->
     <style name="PeanutsIconMenu">
-        <item name="pnIconInk">#FFF1F3F6</item>
-        <item name="pnIconKernel">#FF4FD1FF</item>
+        <item name="pnIconInk">#FFFFF9EB</item>
+        <item name="pnIconKernel">#FFFFB85C</item>
     </style>
     <!-- A dialog over the game (dev.peanuts.ingame.Pop): the menu's grey with round corners, in the middle of the screen -->
     <style name="Theme.Peanuts.Dialog.Game" parent="android:Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#FF4FD1FF</item>
-        <item name="android:colorControlActivated">#FF4FD1FF</item>
-        <item name="android:colorBackground">#FF14171D</item>
-        <item name="android:textColor">#FFF1F3F6</item>
-        <item name="android:textColorPrimary">#FFF1F3F6</item>
-        <item name="android:textColorSecondary">#FF9AA3B2</item>
-        <item name="android:textColorAlertDialogListItem">#FFF1F3F6</item>
+        <item name="android:colorAccent">#FFFFB85C</item>
+        <item name="android:colorControlActivated">#FFFFB85C</item>
+        <item name="android:colorBackground">#FF112923</item>
+        <item name="android:textColor">#FFFFF9EB</item>
+        <item name="android:textColorPrimary">#FFFFF9EB</item>
+        <item name="android:textColorSecondary">#FFAAC9BE</item>
+        <item name="android:textColorAlertDialogListItem">#FFFFF9EB</item>
         <item name="android:windowBackground">@drawable/pn_dialog_game</item>
         <item name="android:backgroundDimAmount">0.62</item>
         <item name="android:buttonBarButtonStyle">@style/PeanutsGameDialogButton</item>

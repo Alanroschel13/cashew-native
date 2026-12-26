@@ -37,18 +37,16 @@ def rrect(x, y, w, h, r):
             f"V{y + r:g}A{r:g} {r:g} 0 0 1 {x + r:g} {y:g}Z")
 
 
-# The peanut: two lobes and a waist. The brand outline.
-PEANUT = ("M12 2.5C15 2.5 17 4.6 17 7.2C17 9 16 10.2 15.4 11.2C15 11.9 15 12.4 15.5 13.2"
-          "C16.4 14.4 17.6 15.6 17.6 17C17.6 20 15.2 21.5 12 21.5C8.8 21.5 6.4 20 6.4 17"
-          "C6.4 15.6 7.6 14.4 8.5 13.2C9 12.4 9 11.9 8.6 11.2C8 10.2 7 9 7 7.2C7 4.6 9 2.5 12 2.5Z")
-SEED_TOP = "M12 4.6c1.6 0 2.7 1.1 2.7 2.6S13.6 9.9 12 9.9 9.3 8.7 9.3 7.2 10.4 4.6 12 4.6Z"
-SEED_BOTTOM = "M12 14.1c1.8 0 3.1 1.2 3.1 2.8s-1.3 2.8-3.1 2.8-3.1-1.2-3.1-2.8 1.3-2.8 3.1-2.8Z"
+# Cashew outline in the 24-unit toolbar grid.
+CASHEW = ("M15 3C20 5 22 12 18 17C15 21 9 23 5 20C2 18 3 14 6 14"
+          "C10 14 12 12 11 8C10 4 12 2 15 3Z")
+HIGHLIGHT = "M16 7C19 12 16 18 9 18C14 16 16 13 16 7Z"
 
 
-def peanut(sx, sy=None):
-    """The peanut scaled about the grid's centre (sx across, sy down; PEANUT has only absolute M, C and Z)"""
+def cashew(sx, sy=None):
+    """The cashew scaled about the grid's centre (sx across, sy down; CASHEW has only absolute M, C and Z)"""
     sy = sx if sy is None else sy
-    xy = iter(re.findall(r"[MCZ]|-?\d*\.?\d+", PEANUT))
+    xy = iter(re.findall(r"[MCZ]|-?\d*\.?\d+", CASHEW))
     out = ""
     for t in xy:
         if t in "MCZ":
@@ -130,7 +128,7 @@ ICONS = {
     # Game content
     "dlc": [("k", "M12 5.6 16.8 8 12 10.4 7.2 8Z"), ("s", "M12 3.5 20.5 8 12 12.5 3.5 8Z"), ("s", "M3.5 12 12 16.5 20.5 12M3.5 16 12 20.5 20.5 16")],
     "companion": [("s", TOP_SCREEN), ("s", BOTTOM_SCREEN), ("k", rrect(7.25, 15.75, 9.5, 3, 1))],
-    "peanut": [("s", PEANUT), ("k", SEED_TOP), ("k", SEED_BOTTOM)],
+    "peanut": [("s", CASHEW), ("k", HIGHLIGHT)],
 
     # System
     "controller": [("s", CONTROLLER), ("s", "M7.5 10.5v4M5.5 12.5h4"), ("k", circle(16, 11.3, 1.25)), ("k", circle(18.2, 13.5, 1.25))],
@@ -289,10 +287,10 @@ ICONS = {
 
     # Play together: the feature marks. Peanuts Local is the nut reaching the devices around it, Peanuts Online the nut with a ring around the world and
     # a dot on it (the ring: an ellipse 10.2 by 3.5 about the centre, tilted 24° up to the right; its back half stops where it passes behind the nut)
-    "peanuts_local": [("s", peanut(0.64)), ("s", "M18.2 8.6a4.8 4.8 0 0 1 0 6.8M20.3 6.4a7.2 7.2 0 0 1 0 11.2"),
+    "peanuts_local": [("s", cashew(0.64)), ("s", "M18.2 8.6a4.8 4.8 0 0 1 0 6.8M20.3 6.4a7.2 7.2 0 0 1 0 11.2"),
                       ("s", "M5.8 8.6a4.8 4.8 0 0 0 0 6.8M3.7 6.4a7.2 7.2 0 0 0 0 11.2"),
                       ("k", "M10.25 8.98a1.75 1.7 0 1 0 3.5 0a1.75 1.7 0 1 0 -3.5 0Z")],
-    "peanuts_online": [("s", peanut(0.74)),
+    "peanuts_online": [("s", cashew(0.74)),
                        ("s", "M21.32 7.85A10.2 3.5 -24 0 0 16.84 6.89M7.44 10.44A10.2 3.5 -24 0 0 2.68 16.15M2.68 16.15A10.2 3.5 -24 0 0 21.32 7.85"),
                        ("k", "M3.29 17.19a1.35 1.35 0 1 0 2.7 0a1.35 1.35 0 1 0 -2.7 0Z")],
 }
