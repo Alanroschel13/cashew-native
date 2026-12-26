@@ -17,7 +17,8 @@ public final class CashewTest {
                 assert "0".equals(env.get("DM_VK_CHUNK_PASS"));
                 assert "40".equals(env.get("PN_LOCK_SPIN"));
                 assert "1".equals(env.get("DM_CORE_PREEMPT"));
-            } else assert env.size() == (paldea ? 1 : 2);
+            } else assert env.size() == (paldea ? 1 : id.equals("01001F5010DFA000") ? 3 : 2);
+            assert Objects.equals(env.get("DM_VK_TF_JOIN"), id.equals("01001F5010DFA000") ? "1" : null);   // one game's fix stays in that game
             env.replaceAll((k,v) -> "custom");
             CashewProfile.defaults(env, id, true);
             assert env.values().stream().allMatch("custom"::equals);
@@ -25,6 +26,8 @@ public final class CashewTest {
         assert CashewProfile.scale("0100ABF008968000", true) == 3 && CashewProfile.scale("01008DB008C2C000", true) == 3;
         assert CashewProfile.scale("0100ABF008968000", false) == 0 && CashewProfile.scale("0100A3D008C5C000", true) == 0;
         assert CashewProfile.option("DM_CASHEW_NEAR_SPAWN") && CashewProfile.option("DM_CASHEW_LIGHT_SHADOWS") && CashewProfile.option("DM_CASHEW_SCENE_SCALE") && !CashewProfile.option("DM_VK_NO_OCCLUSION");
+        assert CashewProfile.handheld("0100A3D008C5C000", true) && CashewProfile.handheld("01008F6008C5E000", true);
+        assert !CashewProfile.handheld("0100A3D008C5C000", false) && !CashewProfile.handheld("01001F5010DFA000", true) && !CashewProfile.handheld("0100ABF008968000", true);
         assert !CashewProfile.supported(null) && !CashewProfile.supported("other");
         assert Shown.version("0.2.3.4").equals("0.2.3.4");
         assert Shown.patch("0.2.3.5","0.2.3.4");

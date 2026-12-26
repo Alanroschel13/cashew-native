@@ -8,7 +8,7 @@
 // The capture is VK_EXT_transform_feedback's, as in nx2android's Vulkan backend. The shader library's modules carry no capture, so a capturing draw draws with a
 // variant of its vertex shader (a shader of another key, like the instanced variants: neither the pipeline table nor the prewarm list takes it for the library's) whose
 // modules get the Xfb decorations when they are made (vka_tf_spv.c vka_spv_xfb through vka_shader.c prep_words). No library is built again and no pipeline key changes.
-// The draw captures into staging memory of the replay's own, and when the pass ends (vka_rp_end; an End or Pause ends it) the bytes are copied into the game's
+// The draw captures into staging memory of the replay's own, and when the pass ends (vka_rp_end; an End or Pause ends it, unless DM_VK_TF_JOIN) the bytes are copied into the game's
 // buffers: the game's memory pools need no transform feedback usage, so their buffers are made as before. The bytes written are counted here (vertices x stride, as
 // nvn_mtl.m's tf_prepare does on the GPU): only direct draws of point, line or triangle lists from the vertex stage are captured. At End / Pause the counts go into the
 // control buffer in nvn_feedback.h's form, which nvnCommandBufferDrawTransformFeedback's indirect draw reads (nvn_record.c).
@@ -155,7 +155,7 @@ vka_shader *vka_tf_learned(vka_shader *s, const vka_tf_layout *lay) {
 }
 
 // ---------- Staging memory: what a pass's draws capture, until the pass ends ----------
-enum { NCHUNK = 16, NPEND = 64 };
+enum { NCHUNK = 16, NPEND = 1024, NCTL = 256, JOIN_CHUNKS = 4, NPEND_APART = 64 };   // (NPEND_APART: the most a pass takes without DM_VK_TF_JOIN)
 static struct { VkBuffer buf; VkDeviceMemory mem; VkDeviceSize size, used; } g_ch[NCHUNK]; static int g_nch;
 static struct { int ch; VkDeviceSize off, len; uint64_t dst; } g_pend[NPEND]; static int g_npend;
 static int stage_fits(VkDeviceSize n) { for (int i = 0; i < g_nch; i++) if (g_ch[i].size - g_ch[i].used >= n) return i; return -1; }
@@ -177,6 +177,20 @@ static int stage_get(VkDeviceSize n) {   // the chunk with n bytes free at its `
     VLOG("transform feedback: %llu KiB of staging memory (chunk %d)", (unsigned long long)(size >> 10), g_nch + 1);
     return g_nch++;
 }
+
+// ---------- Captures joined in one pass (DM_VK_TF_JOIN, live, default 0; the launcher sets 1 for Legends: Arceus on the Dimensity 8300 alone, CashewProfile.defaults) ----------
+// Legends: Arceus skins each character part, tree and tuft of grass between a Begin and an End of its own, 66 to over 200 a frame one after the other. Ending the pass at
+// each End gave every capture a render pass, a wait for the capture and a wait for its copy, and a Mali drains between them: 5.4 ms of a 36.6 ms frame in the waits
+// alone, before the passes' own cost (X6 Native took its captures out of render passes: as compute). So an End / Pause leaves the pass open with its counts kept here,
+// the next capture goes into the same pass, and all are copied at once when it ends: before a draw that is no capture, a capture that reads or writes what another left
+// (vka_draw.c tf_join_hazard, vka_tf_capture), an update or copy over their memory, and everything that ends a pass anyway
+static struct { uint64_t ctl; uint32_t st[8]; } g_ctl[NCTL]; static int g_nctl;
+static vka_tf_set g_wait, g_wctl; static int g_joined;   // where the waiting captures go, and their control buffers
+static uint64_t g_nend, g_njoin, g_nflush;
+uint64_t vka_tf_hz[5];   // joined passes ended by a draw, by why (vka_draw.c tf_join_hazard); 0: a capture over another's memory, or no room
+static int tf_join(void) { return VKA_ENV("DM_VK_TF_JOIN", 0) > 0; }
+int vka_tf_joined(void) { return g_joined; }
+int vka_tf_waits(uint64_t at, uint64_t len) { return g_joined && (vka_tf_set_hits(&g_wait, at, len) || vka_tf_set_hits(&g_wctl, at, len)); }
 
 // ---------- The capture state (the replay thread) ----------
 static uint64_t g_off[4]; static uint32_t g_verts; static int g_seq;   // bytes written into each buffer and vertices captured since Begin; g_seq: something was since the last End / Pause
@@ -207,7 +221,10 @@ vka_shader *vka_tf_capture(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d
     for (int b = 0; b < 4; b++) { A.len[b] = n * L->stride[b]; A.off[b] = total; total += (A.len[b] + 15) & ~(VkDeviceSize)15; if (A.len[b] > longest) longest = A.len[b]; }
     if (longest > g_max_size) { VRED_ONCE("transform feedback: a capture of %llu bytes into one buffer, the device takes %llu: not captured", (unsigned long long)longest, (unsigned long long)g_max_size); return NULL; }
     // Staging memory is free again once the pass that captured into it has ended (vka_tf_flush): end it when this capture does not fit behind the earlier ones
-    if (g_npend && (stage_fits(total) < 0 || g_npend + 4 > NPEND)) vka_rp_end();
+    // (joined captures take a few chunks first), or when it writes where a joined one's copy goes
+    int full = g_npend && ((stage_fits(total) < 0 && !(tf_join() && g_nch < JOIN_CHUNKS)) || g_npend + 4 > (tf_join() ? NPEND : NPEND_APART));
+    for (int b = 0; b < 4 && !full; b++) if (L->stride[b]) full = vka_tf_waits(d->tf[b].addr + g_off[b], A.len[b]);
+    if (full) { vka_tf_hz[0] += (uint64_t)g_joined; vka_rp_end(); }
     A.ch = stage_get(total);
     if (A.ch < 0) { VRED_ONCE("transform feedback: no staging memory for a capture of %llu bytes: not captured", (unsigned long long)total); return NULL; }
     A.mask = 0;
@@ -233,7 +250,7 @@ void vka_tf_end(VkCommandBuffer cb) {
     if (!vka_enc_call(end_run, &cb, sizeof cb)) end_run(&cb);
     if (g_ch[A.ch].used < A.end) g_ch[A.ch].used = A.end;
     for (int b = 0; b < 4; b++) if (A.mask >> b & 1) {
-        if (g_npend < NPEND) { g_pend[g_npend].ch = A.ch; g_pend[g_npend].off = A.off[b]; g_pend[g_npend].len = A.len[b]; g_pend[g_npend++].dst = A.dst[b]; }
+        if (g_npend < NPEND) { g_pend[g_npend].ch = A.ch; g_pend[g_npend].off = A.off[b]; g_pend[g_npend].len = A.len[b]; g_pend[g_npend++].dst = A.dst[b]; vka_tf_set_add(&g_wait, A.dst[b], A.len[b]); }
         g_off[b] += A.len[b];
     }
     g_verts += A.verts; g_seq = 1; A.on = 0;
@@ -250,8 +267,17 @@ static void tf_copy_barrier(VkCommandBuffer cb) {   // every later reader of the
 }
 
 int vka_tf_pending(void) { return g_npend != 0; }
+// The control buffer as nvn_feedback.h has it: four byte offsets, then the arguments of the draw DrawTransformFeedback makes (vertices, 1 instance, first 0, base 0)
+static int ctl_write(VkCommandBuffer cb, uint64_t ctl, const uint32_t st[8]) {
+    VkBuffer b; VkDeviceSize o; vka_span sp;
+    if (!ctl || vka_gpu_addr_run(ctl, 32, &b, &o) < 32 || !vka_scratch(32, 16, &sp)) return 0;   // resolve virtual pool buffers
+    memcpy(sp.ptr, st, 32);
+    VkBufferCopy c = {sp.off, o, 32}; vk.vkCmdCopyBuffer(cb, sp.buf, b, 1, &c);
+    return 1;
+}
 void vka_tf_flush(VkCommandBuffer cb) {
     if (!g_npend) return;
+    g_nflush++;
     // order transform feedback writes before transfer reads (pass-end barrier no longer drains ALL_COMMANDS)
     vka_barrier_stages(cb, VK_PIPELINE_STAGE_TRANSFORM_FEEDBACK_BIT_EXT, VK_ACCESS_TRANSFORM_FEEDBACK_WRITE_BIT_EXT,
                        VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
@@ -263,6 +289,8 @@ void vka_tf_flush(VkCommandBuffer cb) {
         }
         g_ncopied++;
     }
+    for (int i = 0; i < g_nctl; i++) ctl_write(cb, g_ctl[i].ctl, g_ctl[i].st);   // (each address once: vka_tf_state)
+    g_nctl = 0; g_joined = 0; g_wait.n = g_wctl.n = 0;
     if (g_tf_defer_bar) g_tf_bar_owed = 1;
     else tf_copy_barrier(cb);   // scoped transfer->vertex/indirect barrier instead of full ALL_COMMANDS flush
     g_npend = 0;
@@ -280,16 +308,30 @@ void vka_tf_state(const p_tf_state *s, VkCommandBuffer cb) {
     if (k == 16) k = g_nsaved++ % 16;
     g_saved[k].ctl = s->ctl; memcpy(g_saved[k].off, g_off, sizeof g_off); g_saved[k].verts = g_verts;
     if (!cb) return;
+    const uint32_t st[8] = {(uint32_t)g_off[0], (uint32_t)g_off[1], (uint32_t)g_off[2], (uint32_t)g_off[3], g_verts, 1, 0, 0};
+    g_nend++;
+    if (g_npend && vka_rp_on() && tf_join() && (!s->ctl || !vka_tf_set_hits(&g_wait, s->ctl, 32))) {   // (g_npend: the open pass's captures, copied when it ends)
+        int i = 0; while (i < g_nctl && g_ctl[i].ctl != s->ctl) i++;
+        if (i < NCTL) {
+            if (s->ctl) { g_ctl[i].ctl = s->ctl; memcpy(g_ctl[i].st, st, sizeof st); if (i == g_nctl) { g_nctl++; vka_tf_set_add(&g_wctl, s->ctl, 32); } }
+            g_joined = 1; g_njoin++; return;
+        }
+    }
     g_tf_defer_bar = 1; g_tf_bar_owed = 0;
     vka_rp_end();   // what was captured is read next (as vertex streams): the pass ends and its captures are copied (vka_tf_flush)
     g_tf_defer_bar = 0;
-    // The control buffer as nvn_feedback.h has it: four byte offsets, then the arguments of the draw DrawTransformFeedback makes (vertices, 1 instance, first 0, base 0)
-    VkBuffer b; VkDeviceSize o; vka_span sp;
-    if (s->ctl && vka_gpu_addr_run(s->ctl, 32, &b, &o) >= 32 && vka_scratch(32, 16, &sp)) {   // resolve virtual pool buffers
-        uint32_t st[8] = {(uint32_t)g_off[0], (uint32_t)g_off[1], (uint32_t)g_off[2], (uint32_t)g_off[3], g_verts, 1, 0, 0};
-        memcpy(sp.ptr, st, 32);
-        VkBufferCopy c = {sp.off, o, 32}; vk.vkCmdCopyBuffer(cb, sp.buf, b, 1, &c);
-        g_tf_bar_owed = 1;
-    }
+    if (ctl_write(cb, s->ctl, st)) g_tf_bar_owed = 1;
     if (g_tf_bar_owed) { g_tf_bar_owed = 0; tf_copy_barrier(cb); }
+}
+
+void vka_tf_stats(char *b, size_t n, double frames) {
+    static uint64_t c0, e0, j0, f0, h0[5];
+    if (n) b[0] = 0;
+    #define PF(x, y) (((x) - (y)) / frames)
+    if (frames > 0 && g_ncap != c0)
+        snprintf(b, n, "transform feedback per frame: %.1f captures, %.1f ends, %.1f of them left the pass open (DM_VK_TF_JOIN), copied out %.1f times; joined passes ended by a draw that is no capture %.1f, a buffer read %.1f, "
+                       "raw memory %.1f, a stream %.1f, a write over another or no room %.1f", PF(g_ncap, c0), PF(g_nend, e0), PF(g_njoin, j0), PF(g_nflush, f0), PF(vka_tf_hz[1], h0[1]), PF(vka_tf_hz[2], h0[2]),
+                 PF(vka_tf_hz[3], h0[3]), PF(vka_tf_hz[4], h0[4]), PF(vka_tf_hz[0], h0[0]));
+    #undef PF
+    c0 = g_ncap; e0 = g_nend; j0 = g_njoin; f0 = g_nflush; memcpy(h0, vka_tf_hz, sizeof h0);
 }

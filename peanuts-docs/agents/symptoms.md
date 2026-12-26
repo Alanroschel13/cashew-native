@@ -1088,6 +1088,7 @@ One line per symptom in the [subsystem references](../reference/): what you see 
 - Gameplay freezes after loading or moving while the Android menu stays responsive. The game waits for an end timestamp that was recorded but never replayed. → [NVN command tails reused across disjoint guest grants](../reference/rendering.md#nvn-command-tails-reused-across-disjoint-guest-grants)
 - nearly everything in a scene is black; only things with little blue in them (yellow, orange, red) are drawn. → [Layers past the 8th of a pass stay empty on Arm's own driver (Android)](../reference/rendering.md#layers-past-the-8th-of-a-pass-stay-empty-on-arms-own-driver-android)
 - Pokémon Sword's Wild Area at 20 fps on a Mali-G615, with two full barriers after each of 217 cube face passes (11 to 23 ms of a frame's GPU time). → [Deferred uniform updates were never carried between passes on Mali (Android)](../reference/rendering.md#deferred-uniform-updates-were-never-carried-between-passes-on-mali-android)
+- Pokémon Legends: Arceus at 10 to 15 fps in Jubilife Village on a Mali-G615, the GPU busy for 65 to 82 ms of a frame of 1,370 draws in 208 passes. → [A render pass and two waits for every transform feedback capture (Android)](../reference/rendering.md#a-render-pass-and-two-waits-for-every-transform-feedback-capture-android)
 
 ## Shaders
 

@@ -16,9 +16,9 @@ public final class CashewAuto {
 
     static final String[] GAMES = {"0100ABF008968000", "01008DB008C2C000", "01001F5010DFA000", "010003F003A34000", "0100187003A36000", "0100A3D008C5C000", "01008F6008C5E000"};
     /** What Auto decides for a game: the launcher's own keys, and the switches of the Mali rows (MaliRows) */
-    private static final String[] KEYS = {ResScale.KEY, "fps_cap", "vk_pso_async", "render_pct", "opt_DM_CASHEW_SCENE_SCALE", "opt_DM_CASHEW_LIGHT_SHADOWS", "opt_DM_CASHEW_NEAR_SPAWN"};
+    private static final String[] KEYS = {ResScale.KEY, ScreenMode.KEY, "fps_cap", "vk_pso_async", "render_pct", "opt_DM_CASHEW_SCENE_SCALE", "opt_DM_CASHEW_LIGHT_SHADOWS", "opt_DM_CASHEW_NEAR_SPAWN"};
     private static final String[] SWITCHES = {"DM_VK_PSO_SLOTS", "PN_LOCK_SPIN", "DM_CORE_PREEMPT", "DM_VK_NAN_FIX", "DM_VK_BC_DECODE", "DM_VK_CHUNK_PASS", "DM_VK_BAR_PASS",
-            "DM_VK_COPY_DEFER", "DM_VK_LAYERED", "DM_CASHEW_SCENE_SCALE", "DM_CASHEW_NEAR_SPAWN", "DM_CASHEW_LIGHT_SHADOWS", "DM_RES_SCALE"};
+            "DM_VK_COPY_DEFER", "DM_VK_LAYERED", "DM_VK_LAYER_CAP", "DM_VK_TF_JOIN", "DM_CASHEW_SCENE_SCALE", "DM_CASHEW_NEAR_SPAWN", "DM_CASHEW_LIGHT_SHADOWS", "DM_RES_SCALE"};
 
     /** Whether this phone and this game have a profile */
     public static boolean here(String id) { return Prefs.strongByDefault() && CashewProfile.supported(id); }
@@ -70,6 +70,7 @@ public final class CashewAuto {
             on = Prefs.gameOption(c, id, "DM_CASHEW_NEAR_SPAWN");
             out.add(new Line(Say.t("Wild Pokémon", "Pokémon selvagens"), on ? Say.t("Nearby", "Por perto") : Say.t("Full range", "Alcance total"), p.contains(Prefs.gameKey("opt_DM_CASHEW_NEAR_SPAWN", id))));
         }
+        if (CashewProfile.paldea(id)) out.add(new Line(Say.t("Console mode", "Modo do console"), ScreenMode.mode(c, id) == 1 ? Say.t("Handheld, 720p", "Portátil, 720p") : Say.t("Docked, 1080p", "TV, 1080p"), ScreenMode.own(c, id)));
         int q = ResScale.quarters(c, id);
         out.add(new Line(Say.t("Render targets", "Resolução interna"), ResScale.shortName(q), ResScale.own(c, id)));
         out.add(new Line(Say.t("Shaders", "Shaders"), Prefs.psoAsync(c, id) ? Say.t("In the background", "Em segundo plano") : Say.t("Before drawing", "Antes de desenhar"), p.contains(Prefs.gameKey("vk_pso_async", id))));

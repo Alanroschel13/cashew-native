@@ -31,7 +31,7 @@ final class ScreenMode {
     /** Handheld by default although the profile says docked (screen_mode_handheld always), or only on a phone of 12 GB or less without a built-in gamepad
      *  (screen_mode_handheld low_ram: Prefs.lowRam, builtInPad; a 12 GB handheld reports about the same total memory as a 12 GB phone, so no RAM cutoff tells them apart) */
     private static boolean preferHandheld(String id, String when) { Profile p = Profile.of(id); return p != null && p.screenModeHandheld.equals(when); }
-    private static int ownMode(Context c, String id) { return own(id) == 1 || preferHandheld(id, "low_ram") && Prefs.lowRam(c) && !builtInPad() ? 1 : 0; }
+    private static int ownMode(Context c, String id) { return own(id) == 1 || CashewProfile.handheld(id, Prefs.strongByDefault()) || preferHandheld(id, "low_ram") && Prefs.lowRam(c) && !builtInPad() ? 1 : 0; }
     /** A gamepad that is part of the device (InputDevice.isExternal false): a handheld such as the AYN Thor; a phone has none */
     static boolean builtInPad() {
         for (int id : InputDevice.getDeviceIds()) {
@@ -66,7 +66,7 @@ final class ScreenMode {
     static boolean own(Context c, String id) { return Prefs.of(c).contains(Prefs.gameKey(KEY, id)); }
 
     static int mode(Context c, String id) {
-        int g = global(c);
+        int g = CashewProfile.handheld(id, Prefs.strongByDefault()) ? -1 : global(c);   // (the profile goes before the default for every game: CashewAuto)
         return Prefs.of(c).getInt(Prefs.gameKey(KEY, id), g < 0 ? ownMode(c, id) : g) == 1 ? 1 : 0;   // ownMode (12 GB or less)
     }
 
@@ -90,7 +90,7 @@ final class ScreenMode {
         if (fx != null && fx.isEmpty()) return null;
         if (fx != null) return new Ui.Setting(a, "📺", "Console mode", null).value(fx);
         Ui.Setting s = new Ui.Setting(a, "📺", "Console mode", v -> {
-            String[] labels = {"Default (" + (global(a) < 0 ? "this game: " + SHORT[ownMode(a, id)] /* ownMode */ : "Settings: " + SHORT[global(a)]) + ")", NAMES[0], NAMES[1]};
+            String[] labels = {"Default (" + (global(a) < 0 || CashewProfile.handheld(id, Prefs.strongByDefault()) ? "this game: " + SHORT[ownMode(a, id)] /* ownMode */ : "Settings: " + SHORT[global(a)]) + ")", NAMES[0], NAMES[1]};
             new dev.peanuts.ui.Sheet(a).setTitle("Console mode \u00b7 " + g.name).setSingleChoiceItems(labels, own(a, id) ? mode(a, id) + 1 : 0, (x, w) -> {
                 set(a, id, w == 0 ? null : w - 1);
                 x.dismiss();

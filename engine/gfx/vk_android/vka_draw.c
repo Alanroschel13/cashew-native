@@ -216,6 +216,8 @@ void vka_ub_flush(void) { if (!R.on && UB.q.n) { vka_disp_settle(g_cb); ub_flush
 static void inst_close(void);
 int vka_rp_ub_defer(uint64_t dst, uint64_t n, const void *data) {
     if (!g_cb || !n || n > 65536 || !VKA_ENV("DM_VK_UB_DEFER", 1)) return 0;   // also allow outside a pass
+    int vka_tf_waits(uint64_t at, uint64_t len);
+    if (vka_tf_waits(dst, n)) return 0;   // (a joined capture's copy, made after the deferred updates, would go over it)
     if (!R.on && !VKA_ENV("DM_VK_UB_DEFER_OUTSIDE", 1)) return 0;   // toggle just outside-pass deferral
     for (uint64_t done = 0; done < n;) {
         VkBuffer b; VkDeviceSize o; uint64_t k = vka_gpu_addr_run(dst + done, n - done, &b, &o);   // resolve virtual pool buffers
@@ -244,8 +246,9 @@ int vka_memu_on(void);
 int nvn_mesh_recorded(void);   // nvn_record.c
 int vka_ub_carry(void) { return vka_ub_carry_ok(copy_defer(), vka_mesh_on(), vka_memu_on(), nvn_mesh_recorded()); }   // vka_memu_ahead.h
 int vka_rp_copy_defer(uint64_t src, uint64_t dst, uint64_t n) {
+    int vka_tf_waits(uint64_t at, uint64_t len);
     int on = copy_defer(); g_cd_in++;
-    if (on <= 0 || g_cd_gated || !n || n > 4096 || (!R.on && on < 2) || (src < dst + n && dst < src + n)) return 0;
+    if (on <= 0 || g_cd_gated || !n || n > 4096 || (!R.on && on < 2) || (src < dst + n && dst < src + n) || vka_tf_waits(src, n)) return 0;
     uint8_t b[4096];
     if (!vka_tex_gw_read(src, n, b) || !vka_rp_ub_defer(dst, n, b)) return 0;
     g_cd_taken++; return 1;
@@ -262,7 +265,7 @@ void vka_rp_copy_stats(char *b, size_t n, double frames) {
 }
 // The open pass ends because the draw being recorded needs another one: nothing but that draw comes next, so deferred updates stay deferred (its reads were checked, ub_hazard)
 // (a long queue is not carried: every draw's buffers are looked up in it; nor over a transform feedback capture, whose copy to memory comes after the updates before it)
-int vka_tf_pending(void);
+extern uint64_t vka_tf_hz[5]; int vka_tf_pending(void), vka_tf_joined(void), vka_tf_waits(uint64_t at, uint64_t len);   // vka_tf.c
 static void rp_end_draw(void) { g_ub_carry = vka_ub_carry() && UB.q.n <= 64 && !vka_tf_pending(); vka_rp_end(); g_ub_carry = 0; }
 // Clears waiting for the pass of their targets (vka_rp_clear), in order: the next draw over the same targets opens its pass with them (loadOp CLEAR, or vkCmdClearAttachments),
 // anything else does them outside a pass first (pc_flush), as before
@@ -3302,10 +3305,34 @@ DRAW_STEP void draw_bind_log(draw_st *c) {
                      x->binding, x->elem, x->what, x->desc, x->dim, x->flags, x->tid, x->sid, (unsigned long long)x->addr, (unsigned long long)x->size, why); }
     }
 }
+// Captures wait in the open pass (vka_tf.c DM_VK_TF_JOIN): a draw that is no capture ends it, and a capture that reads what one of them left
+// (returns why, for the replay statistics: 1 no capture, 2 a buffer, 3 raw memory or a walk that failed, 4 a vertex or index stream)
+static __attribute__((noinline)) int tf_join_hazard(const draw_st *c) {
+    const vka_dstate *d = c->d;
+    if (!c->tfc) return 1;
+    if (g_wk.n[0] < 0) return 3;
+    const vka_res *r = g_wk.r[0];
+    for (int i = 0; i < g_wk.n[0]; i++) {
+        if (r[i].what == VKA_R_GMEM_MAP) return 3;
+        if (r[i].what == VKA_R_BUF && vka_tf_waits(r[i].addr, r[i].size ? r[i].size : V.sb_range)) return 2;
+        if (r[i].what == VKA_R_TBUF && r[i].tid) {
+            uint64_t at, n; VkFormat f; uint32_t t;
+            if (vka_tex_id_tbuf_rec(r[i].tid, r[i].dim & DMSH_VK_DIM_SINT ? 2 : r[i].dim & DMSH_VK_DIM_UINT ? 1 : 0, 0, &at, &n, &f, &t) && vka_tf_waits(at, n)) return 2;
+        }
+    }
+    for (int l = 0; l < d->nattr && l < 16; l++) {
+        const va_st *a = &d->attr[l];
+        if (!(c->sh[0]->e->vin_mask >> l & 1) || !a->fmt || a->stream >= 16) continue;
+        if (d->vbuf[a->stream].address && vka_tf_waits(d->vbuf[a->stream].address, d->vbuf[a->stream].size)) return 4;
+    }
+    if (c->di && c->di->ibuf && vka_tf_waits(c->di->ibuf, (uint64_t)(uint32_t)c->di->count * (c->di->itype == 0 ? 1 : c->di->itype == 1 ? 2 : 4))) return 4;
+    return 0;
+}
 // The images the draw first uses, the hazards that end the open pass, then the pass over the bound targets; 0 = not drawn
 DRAW_STEP int draw_pass_prepare(draw_st *c) {
     vka_dstate *d = c->d; const p_set_rt *rt = c->rt; int has_rt = c->has_rt; const p_scissor *sc = c->sc; int has_sc = c->has_sc; const p_draw *dw = c->dw; const p_draw_idx *di = c->di; vka_shader **sh = c->sh; int mesh = c->mesh; uint32_t mdi_n = c->mdi_n; uint32_t mdi_st = c->mdi_st;
     vktb_memo_reset(&g_tig);   // this draw's answers (tbuf_img_gpu)
+    if (vka_tf_joined()) { int why = tf_join_hazard(c); if (why) { vka_tf_hz[why]++; vka_rp_end(); } }
     // BC alias writes a sampled texture needs are copied before the draw (PR #824)
     int images_pending = make_images(d, sh, 1);
     if (images_pending || vka_tex_bc_sync_any_pending()) {

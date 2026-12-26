@@ -159,6 +159,7 @@ void gpb_set_frame(uint64_t f) {
           vka_gbar_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_gbar_pass_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_rp_copy_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
+          vka_tf_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_rp_lay_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           oq_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           { char rb[1400]; vka_rs_stats(rb, sizeof rb, n); if (rb[0]) VLOG("%s", rb); }   // DM_RES_SCALE (vka_resscale.inc)

@@ -52,6 +52,23 @@ static void t_layout(void) {
     c[0x6e8] = 1; uint32_t v2 = 0xc9; memcpy(c + 4, &v2, 4);
     CHECK(vka_tf_layout_read(c, sizeof c, &L) == 0, "an NVN2 section: no capture");
 }
+// The memory joined captures wait to be copied into (DM_VK_TF_JOIN): a range one of them writes is always found, whatever the order, the gaps and the count
+static void t_joined(void) {
+    static vka_tf_set s; memset(&s, 0, sizeof s);
+    CHECK(!vka_tf_set_hits(&s, 0, UINT64_MAX), "nothing waits: nothing is hit");
+    vka_tf_set_add(&s, 0x10000, 0x100); vka_tf_set_add(&s, 0x90000, 0x40); vka_tf_set_add(&s, 0x50000, 0); vka_tf_set_add(&s, 0x10108, 0x88);
+    CHECK(s.n == 2, "ranges an alignment gap apart are one, an empty one is none: %d", s.n);
+    CHECK(vka_tf_set_hits(&s, 0x100ff, 1) && vka_tf_set_hits(&s, 0x1018f, 1) && vka_tf_set_hits(&s, 0xffff, 2) && vka_tf_set_hits(&s, 0, 0x100000) && vka_tf_set_hits(&s, 0x9003f, 4), "bytes of a waiting range");
+    CHECK(!vka_tf_set_hits(&s, 0x10190, 0x100) && !vka_tf_set_hits(&s, 0xff00, 0x100) && !vka_tf_set_hits(&s, 0x50000, 0x1000) && !vka_tf_set_hits(&s, 0x90040, 16) && !vka_tf_set_hits(&s, 0x10000, 0), "the bytes beside them");
+    CHECK(vka_tf_set_hits(&s, 0x8ffff, UINT64_MAX) && vka_tf_set_hits(&s, 0x100, UINT64_MAX), "a length that wraps still hits");
+    memset(&s, 0, sizeof s);   // a control buffer between two captures' memory is in neither
+    vka_tf_set_add(&s, 0x1000, 0x100); vka_tf_set_add(&s, 0x1120, 0x100);
+    CHECK(s.n == 2 && !vka_tf_set_hits(&s, 0x1100, 32), "32 bytes between two ranges are not hit");
+    static struct { uint64_t at, n; } a[3000]; uint32_t x = 12345; memset(&s, 0, sizeof s);
+    for (int i = 0; i < 3000; i++) { x = x * 1103515245u + 12345u; a[i].at = 0x100000000ull + (uint64_t)(x >> 4) * 16; a[i].n = 16 + (x >> 20) % 4096; vka_tf_set_add(&s, a[i].at, a[i].n); }
+    int miss = 0; for (int i = 0; i < 3000; i++) miss += !vka_tf_set_hits(&s, a[i].at, 1) || !vka_tf_set_hits(&s, a[i].at + a[i].n - 1, 1);
+    CHECK(s.n <= VKA_TF_NRNG && !miss, "a full list still finds every range: %d missed", miss);
+}
 static void t_rewrite(int val) {
     size_t n = sizeof SPV_TRI_VERT / 4, on = 0; char err[256];
     // location 0 (the module's vec4) as xyz into buffer 0; all of it, its x, and two components of location 5 (which the module lacks) into buffer 1
@@ -121,7 +138,7 @@ static void t_dir(const char *dir, int val) {
 int main(void) {
     int val = have_val();
     if (!val) printf("spirv-val not on the PATH: structure checks only\n");
-    t_layout(); t_rewrite(val);
+    t_layout(); t_joined(); t_rewrite(val);
     const char *dir = getenv("DM_VK_SPV_DIR"); if (dir && *dir) t_dir(dir, val);
     if (g_fail) { printf("t_android_tf: %d FAILED\n", g_fail); return 1; }
     printf("t_android_tf: ok\n");

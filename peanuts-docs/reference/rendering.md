@@ -2427,3 +2427,10 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Cause:** `vka_ub_carry` refused whenever mesh draws would go through compute, which is on for every device without mesh shaders, whether or not the game has mesh draws.
 - **Fix:** it refuses only once the game has recorded a mesh draw (`vka_ub_carry_ok` in `engine/gfx/vk_android/vka_memu_ahead.h`). The replay statistics count how often the kept updates are written to memory, and for what kind of read.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not yet measured on the phone.
+
+### A render pass and two waits for every transform feedback capture (Android)
+
+- **Symptom:** Pokémon Legends: Arceus at 10 to 15 fps in Jubilife Village on a Mali-G615, the GPU busy for 65 to 82 ms of a frame of 1,370 draws in 208 passes.
+- **Cause:** the game skins each character part between a `BeginTransformFeedback` and an `EndTransformFeedback` of its own, one after the other. Each End closed the render pass, waited for the capture, copied it and waited for the copy: 66 passes and 132 barriers in a profiled frame of 36.6 ms, 5.4 ms of it in the barriers' steps and more in the passes. There are more captures a frame further into the village.
+- **Fix:** an End or Pause leaves the pass open with its counts kept, and the captures of all of them are copied at once when it ends (`DM_VK_TF_JOIN`, `vka_tf.c`). It ends before a draw that is no capture, and before a capture, an inline update or a copy that touches memory a waiting capture will be copied to (`tf_join_hazard`, `vka_tf_waits`). Off by default: the launcher turns it on for this game alone (`CashewProfile.defaults`), so no other game's captures change. The replay statistics count the captures, how often they are copied out and what ended a joined pass.
+- **Found on:** Pokémon Legends: Arceus (`01001F5010DFA000`), POCO X6 Pro. X6 Native made these captures as compute, outside render passes. Not yet measured on the phone.

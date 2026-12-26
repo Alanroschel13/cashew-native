@@ -30,11 +30,16 @@ final class CashewProfile {
         return "0100A3D008C5C000".equalsIgnoreCase(id) || "01008F6008C5E000".equalsIgnoreCase(id);
     }
 
+    static boolean arceus(String id) { return "01001F5010DFA000".equalsIgnoreCase(id); }
+
     /** The game options (game.tsv `option` rows) that start on */
     static boolean option(String env) { return "DM_CASHEW_LIGHT_SHADOWS".equals(env) || "DM_CASHEW_NEAR_SPAWN".equals(env) || "DM_CASHEW_SCENE_SCALE".equals(env); }
 
     /** The resolution scale in quarters (ResScale) a game starts with, 0 for none: X6 Native ran the Wild Area at 30 fps with the scene at 1344x756; 0.75x is 1440x810 */
     static int scale(String id, boolean x6) { return x6 && galar(id) ? 3 : 0; }
+
+    /** Handheld (720p, then the upscaler) unless the player chose: Scarlet and Violet on X6 took 53 ms of GPU time a frame docked and 38 to 45 handheld */
+    static boolean handheld(String id, boolean x6) { return x6 && paldea(id); }
 
     static void defaults(Map<String, String> env, String id, boolean x6) {
         if (!x6 || !supported(id)) return;
@@ -42,6 +47,7 @@ final class CashewProfile {
         // The NaN fix on every texture read costs each pixel several vector operations a read. X6 Native needed it in Scarlet and Violet only: the others keep the
         // guard on what a shader writes
         if (!paldea(id)) env.putIfAbsent("DM_VK_NAN_FIX", "1");
+        if (arceus(id)) env.putIfAbsent("DM_VK_TF_JOIN", "1");   // its skinning, one capture a character part (vka_tf.c); measured in no other game, so no other gets it
         if (letsGo(id)) {
             env.putIfAbsent("DM_VK_CHUNK_PASS", "0");
             env.putIfAbsent("PN_LOCK_SPIN", "40");
