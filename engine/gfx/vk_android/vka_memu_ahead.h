@@ -4,4 +4,8 @@
 #ifndef VKA_MEMU_AHEAD_H
 #define VKA_MEMU_AHEAD_H
 static inline int vka_memu_look_ahead(int memu_on, int mesh_recorded, int always) { return memu_on && (mesh_recorded || always); }
+// Whether deferred uniform updates may stay deferred from one draw pass to the next (vka_draw.c vka_ub_carry; defer: DM_VK_COPY_DEFER). Mesh draws copy their records and
+// run compute before a pass opens, so not once the game has recorded one. The device's side alone (mesh shaders, or their emulation, which is on wherever they are missing:
+// every Mali) must not decide it: it did, so no Mali ever carried an update and Pokemon Sword's Wild Area paid two full barriers for each of its 217 cube face passes
+static inline int vka_ub_carry_ok(int defer, int mesh_on, int memu_on, int mesh_recorded) { return defer >= 2 && !((mesh_on || memu_on) && mesh_recorded); }
 #endif

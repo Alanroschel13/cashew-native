@@ -34,6 +34,8 @@ final class MaliRows {
                 "Fewer passes in Pokémon Sword and Shield. Turn off if lighting or reflections look wrong. From the next start."));
         add.accept(row(a, g, done, "🪞", "Join reflection passes", "DM_VK_LAYERED", new String[] {"Off", "On"}, new String[] {"0", "1"},
                 "Draws the sides of a reflection together. Turn off if reflections look wrong. From the next start."));
+        add.accept(row(a, g, done, "🎨", "Layers drawn at a time", "DM_VK_LAYER_CAP", new String[] {"All at once", "8 at a time"}, new String[] {"0", "8"},
+                "Fixes black scenes in Pokémon Scarlet and Violet on a Mali GPU. From the next start."));
     }
 
     private static Ui.Setting row(MainActivity a, Game g, Runnable done, String emoji, String title, String env, String[] names, String[] values, String note) {

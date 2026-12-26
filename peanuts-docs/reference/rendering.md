@@ -2413,3 +2413,17 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Cause:** A recording can switch guest blocks with AddCommandMemory. Its handle stays in the first block. Treating all bytes from that handle through the last jump as one range makes an unrelated grant in the gap release the live host segment. Two command lists then jump to the same segment and the later one overwrites the first list's tail.
 - **Fix:** In hostseg_take limit the origin to the current recording within the latest guest grant. The byte count resets on a guest grant. Chained host segments inherit the original range. The t_nvn regression checks that a grant in the gap preserves the report and a grant covering the actual jump releases the tail.
 - **Found on:** Borderlands 3 Ultimate Edition 1.0.3, AYN Odin3, Android 15, Turnip Gen8 V41. The Spendopticon reproduced this on a 0.2.0 build.
+
+### Layers past the 8th of a pass stay empty on Arm's own driver (Android)
+
+- **Symptom:** nearly everything in a scene is black; only things with little blue in them (yellow, orange, red) are drawn.
+- **Cause:** Arm's own Mali driver (r44p1) draws a layered pass's primitives into its first 8 layers and drops the rest. The game fills its 32-slice 3D colour grading table in one draw, an instance a slice, so slices 8 to 31 stay empty, and blue picks the slice.
+- **Fix:** such a draw is made once a group of 8 layers (`lgrp_draw` in `engine/gfx/vk_android/vka_draw.c`), each group's pass attached from its first layer. Its vertex shader writes the layer less that one and puts other groups' primitives outside the clip volume (`vka_spv_layer_group`); a pixel shader that reads the layer gets it as written through a varying (`vka_spv_layer_varying`). `DM_VK_LAYER_CAP`, 8 on that driver.
+- **Found on:** Pokémon Scarlet (`0100A3D008C5C000`), POCO X6 Pro. X6 Native made the same fix there. The rewritten shaders fill all 32 slices of a 3D target on lavapipe; not yet run on the phone.
+
+### Deferred uniform updates were never carried between passes on Mali (Android)
+
+- **Symptom:** Pokémon Sword's Wild Area at 20 fps on a Mali-G615, with two full barriers after each of 217 cube face passes (11 to 23 ms of a frame's GPU time).
+- **Cause:** `vka_ub_carry` refused whenever mesh draws would go through compute, which is on for every device without mesh shaders, whether or not the game has mesh draws.
+- **Fix:** it refuses only once the game has recorded a mesh draw (`vka_ub_carry_ok` in `engine/gfx/vk_android/vka_memu_ahead.h`). The replay statistics count how often the kept updates are written to memory, and for what kind of read.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not yet measured on the phone.

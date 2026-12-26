@@ -10,6 +10,10 @@ int main(void) {
     CHECK(vka_memu_look_ahead(1, 1, 0), "a mesh draw recorded: look ahead");
     CHECK(vka_memu_look_ahead(1, 0, 1), "DM_VK_MESH_SCAN_ALWAYS=1: look ahead anyway");
     CHECK(!vka_memu_look_ahead(0, 1, 1) && !vka_memu_look_ahead(0, 0, 0), "mesh draws through compute off: never");
+    CHECK(vka_ub_carry_ok(2, 0, 1, 0), "a device without mesh shaders (every Mali), a game without mesh draws: updates carried between passes");
+    CHECK(vka_ub_carry_ok(2, 1, 0, 0) && vka_ub_carry_ok(2, 0, 0, 1), "no mesh draw recorded, or no way to draw one: carried");
+    CHECK(!vka_ub_carry_ok(2, 0, 1, 1) && !vka_ub_carry_ok(2, 1, 0, 1), "a game with mesh draws: not carried");
+    CHECK(!vka_ub_carry_ok(1, 0, 0, 0) && !vka_ub_carry_ok(0, 0, 0, 0), "DM_VK_COPY_DEFER below 2: not carried");
     printf("t_android_memuahead: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
 }

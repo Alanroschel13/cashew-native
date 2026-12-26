@@ -107,3 +107,8 @@ static inline int vka_spv_addr64_wanted(int sw, int has_int64) { return sw < 0 ?
 
 // A vertex shader that also writes gl_Layer = layer (DM_VK_LAYERED, vka_draw.c); a malloc'd copy, NULL (err) when it is not a vertex shader or writes a layer already
 uint32_t *vka_spv_layer_out(const uint32_t *w, size_t nw, uint32_t layer, size_t *out_nw, char *err, size_t errn);
+// Layered passes in groups (DM_VK_LAYER_CAP, vka_draw.c). vka_spv_layer_varying: the layer as an ordinary flat varying at location loc, a pixel shader's Layer input moved there
+// (the Geometry capability gone when nothing else needs it), a vertex shader that writes Layer writing the same value there too. vka_spv_layer_group: a vertex shader's Layer less
+// base, and a vertex whose layer is not in base .. base + cap - 1 put outside the clip volume. A malloc'd copy; NULL with err empty: the shader has no Layer; with err: a form not handled
+uint32_t *vka_spv_layer_varying(const uint32_t *w, size_t nw, uint32_t loc, size_t *out_nw, char *err, size_t errn);
+uint32_t *vka_spv_layer_group(const uint32_t *w, size_t nw, uint32_t base, uint32_t cap, size_t *out_nw, char *err, size_t errn);

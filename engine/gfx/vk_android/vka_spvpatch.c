@@ -2652,3 +2652,117 @@ uint32_t *vka_spv_layer_out(const uint32_t *w, size_t nw, uint32_t layer, size_t
 fail:
     free(o.w); return NULL;
 }
+
+// Layered passes in groups (vka_spvpatch.h; after X6 Native's spv_layer_varying and spv_layer_bias). What both need of a module: its stage and its Layer variable
+typedef struct { int model; uint32_t entry, lv, sc, pt, ti; int member, chain, stores, flat, geo; } lyr_t;
+static int lyr_scan(const uint32_t *w, size_t nw, lyr_t *l, char *err, size_t errn) {   // 1: it has a Layer variable of a form handled
+    enum { OpSt = 62, OpDecMember = 72, BILayer = 9, BIPrimId = 7, BIInvocId = 8, DecFlat = 14 };
+    memset(l, 0, sizeof *l); l->model = -1; err[0] = 0;
+    if (nw < 5 || w[0] != 0x07230203) { snprintf(err, errn, "not SPIR-V"); return 0; }
+    for (size_t i = 5; i < nw;) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16; const uint32_t *x = w + i;
+        if (!len || i + len > nw) { snprintf(err, errn, "bad instruction at word %zu", i); return 0; }
+        if (op == OpEntryPoint && len >= 3 && l->model < 0) { l->model = (int)x[1]; l->entry = x[2]; }
+        else if (op == OpDecorate && len >= 4 && x[2] == DecBuiltIn) { if (x[3] == BILayer) l->lv = x[1]; else if (x[3] == BIPrimId || x[3] == BIInvocId) l->geo = 1; }
+        else if (op == OpDecMember && len >= 5 && x[3] == DecBuiltIn && x[4] == BILayer) l->member = 1;
+        i += len;
+    }
+    if (l->member) { snprintf(err, errn, "the layer is a block's member"); return 0; }
+    if (!l->lv) return 0;
+    for (size_t i = 5; i < nw; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16; const uint32_t *x = w + i;
+        if (op == OpVariable && len >= 4 && x[2] == l->lv) { l->pt = x[1]; l->sc = x[3]; }
+        else if (op >= 65 && op <= 67 && len >= 4 && x[3] == l->lv) l->chain = 1;   // (an access chain into it)
+        else if (op == OpSt && len >= 3 && x[1] == l->lv) l->stores++;
+        else if (op == OpDecorate && len == 3 && x[1] == l->lv && x[2] == DecFlat) l->flat = 1;
+    }
+    for (size_t i = 5; i < nw; i += w[i] >> 16) if ((w[i] & 0xffff) == OpTypePointer && w[i + 1] == l->pt) l->ti = w[i + 3];
+    int ok = 0;
+    for (size_t i = 5; i < nw; i += w[i] >> 16) if ((w[i] & 0xffff) == OpTypeInt && w[i + 1] == l->ti && w[i + 2] == 32) ok = 1;
+    if (!l->pt || l->chain || !ok) { snprintf(err, errn, "the layer is not a plain 32-bit integer"); return 0; }
+    if (l->model == 0 && l->sc == 3 && !l->stores) return 0;   // (declared, never written)
+    if (!(l->model == 0 && l->sc == 3) && !(l->model == 4 && l->sc == 1)) { snprintf(err, errn, "execution model %d", l->model); return 0; }
+    return 1;
+}
+uint32_t *vka_spv_layer_varying(const uint32_t *w, size_t nw, uint32_t loc, size_t *out_nw, char *err, size_t errn) {
+    enum { OpCap = 17, OpSt = 62, BILayer = 9, DecFlat = 14, CapGeometry = 2 };
+    vec_t o = {0}; lyr_t l; if (!lyr_scan(w, nw, &l, err, errn)) return NULL;
+    int frag = l.model == 4;
+    for (size_t i = 5; i < nw; i += w[i] >> 16) if ((w[i] & 0xffff) == OpDecorate && w[i + 2] == DecLocation && w[i + 3] == loc) {   // (an input of a vertex shader at that number is another list)
+        int out = 0; for (size_t j = 5; j < nw; j += w[j] >> 16) if ((w[j] & 0xffff) == OpVariable && w[j + 2] == w[i + 1] && w[j + 3] == l.sc) out = 1;
+        if (out) FAIL("location %u is taken", loc);
+    }
+    uint32_t nv = w[3];   // the vertex shader's new output
+    if (!put_n(&o, w, 5)) FAIL("out of memory");
+    for (size_t i = 5; i < nw; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16; const uint32_t *x = w + i;
+        int deco = op == OpDecorate && len == 4 && x[1] == l.lv && x[2] == DecBuiltIn && x[3] == BILayer;
+        if (frag && op == OpCap && x[1] == CapGeometry && !l.geo) continue;
+        if (frag && deco) {
+            uint32_t d[] = {4u << 16 | OpDecorate, l.lv, DecLocation, loc, 3u << 16 | OpDecorate, l.lv, DecFlat};
+            if (!put_n(&o, d, l.flat ? 4 : 7)) FAIL("out of memory");
+            continue;
+        }
+        if (!frag && op == OpEntryPoint) { uint32_t h = (len + 1) << 16 | op; if (!put_n(&o, &h, 1) || !put_n(&o, x + 1, len - 1) || !put_n(&o, &nv, 1)) FAIL("out of memory"); continue; }
+        if (!put_n(&o, x, len)) FAIL("out of memory");
+        if (frag) continue;
+        uint32_t d[4] = {0}; size_t n = 0;
+        if (deco) { d[0] = 4u << 16 | OpDecorate; d[1] = nv; d[2] = DecLocation; d[3] = loc; n = 4; }
+        else if (op == OpVariable && x[2] == l.lv) { d[0] = 4u << 16 | OpVariable; d[1] = l.pt; d[2] = nv; d[3] = l.sc; n = 4; }
+        else if (op == OpSt && x[1] == l.lv) { d[0] = 3u << 16 | OpSt; d[1] = nv; d[2] = x[2]; n = 3; }
+        if (n && !put_n(&o, d, n)) FAIL("out of memory");
+    }
+    if (!frag) o.w[3] = nv + 1;
+    *out_nw = o.n; return o.w;
+fail:
+    free(o.w); return NULL;
+}
+uint32_t *vka_spv_layer_group(const uint32_t *w, size_t nw, uint32_t base, uint32_t cap, size_t *out_nw, char *err, size_t errn) {
+    enum { OpSt = 62, OpLd = 61, OpAC = 65, OpISubt = 130, OpULess = 176, OpSelMerge = 247, OpLbl = 248, OpBr = 249, OpBrCond = 250, OpRet = 253, OpDecMember = 72, BIPosition = 0, ClassOut = 3 };
+    vec_t o = {0}; lyr_t l; if (!lyr_scan(w, nw, &l, err, errn)) return NULL;
+    if (l.model != 0) FAIL("not a vertex shader");
+    uint32_t pv = 0, ps = 0, pm = 0, tf = 0, tv4 = 0, tb = 0, tpv = 0, tpb = 0, bv = 0;   // Position: a variable of its own, or member pm of the block type ps
+    for (size_t i = 5; i < nw; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16; const uint32_t *x = w + i;
+        if (op == OpDecorate && len >= 4 && x[2] == DecBuiltIn && x[3] == BIPosition) pv = x[1];
+        else if (op == OpDecMember && len >= 5 && x[3] == DecBuiltIn && x[4] == BIPosition) { ps = x[1]; pm = x[2]; }
+        else if (op == OpTypeFloat && len == 3 && x[2] == 32) tf = x[1];
+        else if (op == OpTypeBool) tb = x[1];
+        else if (op == OpTypeVector && tf && x[2] == tf && x[3] == 4) tv4 = x[1];
+        else if (op == OpTypePointer && x[2] == ClassOut && tv4 && x[3] == tv4) tpv = x[1];
+        else if (op == OpTypePointer && x[2] == ClassOut && ps && x[3] == ps) tpb = x[1];
+        else if (op == OpVariable && len >= 4 && tpb && x[1] == tpb) bv = x[2];
+    }
+    if (!tv4 || !(pv || bv)) FAIL("no position to put outside the clip volume");
+    uint32_t nid = w[3], cb = nid++, ccap = nid++, c2 = nid++, c1 = nid++, cfar = nid++, cpm = nid++, ntb = tb ? 0 : nid++, ntpv = tpv ? 0 : nid++;
+    if (ntb) tb = ntb; if (ntpv) tpv = ntpv;
+    int consts = 0, in_e = 0;
+    if (!put_n(&o, w, 5)) FAIL("out of memory");
+    for (size_t i = 5; i < nw; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffff, len = w[i] >> 16; const uint32_t *x = w + i;
+        if (op == OpFunction && !consts) {
+            uint32_t t[] = {2u << 16 | OpTypeBool, ntb}, p[] = {4u << 16 | OpTypePointer, ntpv, ClassOut, tv4};
+            uint32_t c[] = {4u << 16 | OpConstant, l.ti, cb, base, 4u << 16 | OpConstant, l.ti, ccap, cap, 4u << 16 | OpConstant, l.ti, cpm, pm, 4u << 16 | OpConstant, tf, c2, 0x40000000u, 4u << 16 | OpConstant, tf, c1, 0x3f800000u,
+                            7u << 16 | OpConstantComposite, tv4, cfar, c2, c2, c2, c1};   // (2, 2, 2, 1)
+            if ((ntb && !put_n(&o, t, 2)) || (ntpv && !put_n(&o, p, 4)) || !put_n(&o, c, sizeof c / 4)) FAIL("out of memory");
+            consts = 1;
+        }
+        if (op == OpFunction) in_e = x[2] == l.entry;
+        if (op == OpSt && x[1] == l.lv) {   // the layer less base
+            uint32_t t = nid++, s[] = {5u << 16 | OpISubt, l.ti, t, x[2], cb, len << 16 | OpSt, l.lv, t};
+            if (!put_n(&o, s, 8) || (len > 3 && !put_n(&o, x + 3, len - 3))) FAIL("out of memory");
+            continue;
+        }
+        if (op == OpRet && in_e) {   // if (!(layer <u cap)) position = (2, 2, 2, 1)
+            uint32_t v = nid++, ok = nid++, mg = nid++, cu = nid++, pp = pv ? pv : nid++;
+            uint32_t a[] = {4u << 16 | OpLd, l.ti, v, l.lv, 5u << 16 | OpULess, tb, ok, v, ccap, 3u << 16 | OpSelMerge, mg, 0, 4u << 16 | OpBrCond, ok, mg, cu, 2u << 16 | OpLbl, cu};
+            uint32_t ch[] = {5u << 16 | OpAC, tpv, pp, bv, cpm}, z[] = {3u << 16 | OpSt, pp, cfar, 2u << 16 | OpBr, mg, 2u << 16 | OpLbl, mg};
+            if (!put_n(&o, a, sizeof a / 4) || (!pv && !put_n(&o, ch, 5)) || !put_n(&o, z, 7)) FAIL("out of memory");
+        }
+        if (!put_n(&o, x, len)) FAIL("out of memory");
+    }
+    if (!consts) FAIL("no functions");
+    o.w[3] = nid; *out_nw = o.n; return o.w;
+fail:
+    free(o.w); return NULL;
+}

@@ -18,6 +18,7 @@ static void fbl_pass_begin(void);   // feedback loops (below, beside DY)
 #include "vka_gml.h"
 #include "game_profile.h"
 #include "vka_memu_abi.h"
+#include "vka_memu_ahead.h"   // vka_ub_carry_ok
 #include "vka_prepass.h"
 #include "vka_psosync.h"   // which draws are not skipped while their pipeline is made in the background (draw_body)
 #include "vka_tbuf.h"   // how a texel buffer is read: in place, through the CPU's copy or through a copy the GPU makes (tbuf_view)
@@ -170,8 +171,10 @@ static struct {
 } UB;
 static int ub_overlaps(uint64_t addr, uint64_t size) { return vka_ub_overlaps(&UB.q, addr, size); }
 static void ub_apply(uint64_t addr, void *out, size_t size) { vka_ub_apply(&UB.q, addr, out, size); }
+static uint64_t g_ubf_n, g_ubf_hz[6];   // the queue written to memory: times, and those a draw asked for, by why (ub_hazard)
 static void ub_flush(void) {
     if (!UB.q.n) return;
+    g_ubf_n++;
     // deferred uniform updates keep several shadows (vka_ub_defer.h)
     int n = UB.q.n; vka_ub_reset(&UB.q);
     uint64_t last_d = 0, last_n = 0;
@@ -238,7 +241,8 @@ static int g_cd_gated;   // the submission is recorded past a wait for an event 
 void vka_rp_copy_gated(void) { g_cd_gated = 1; }
 static int copy_defer(void) { return VKA_ENV("DM_VK_COPY_DEFER", V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? 2 : 0); }
 int vka_memu_on(void);
-int vka_ub_carry(void) { return copy_defer() >= 2 && !vka_mesh_on() && !vka_memu_on(); }   // (NVN2 mesh draws copy their records and run compute before a pass opens)
+int nvn_mesh_recorded(void);   // nvn_record.c
+int vka_ub_carry(void) { return vka_ub_carry_ok(copy_defer(), vka_mesh_on(), vka_memu_on(), nvn_mesh_recorded()); }   // vka_memu_ahead.h
 int vka_rp_copy_defer(uint64_t src, uint64_t dst, uint64_t n) {
     int on = copy_defer(); g_cd_in++;
     if (on <= 0 || g_cd_gated || !n || n > 4096 || (!R.on && on < 2) || (src < dst + n && dst < src + n)) return 0;
@@ -248,10 +252,13 @@ int vka_rp_copy_defer(uint64_t src, uint64_t dst, uint64_t n) {
 }
 void vka_rp_copy_counts(uint64_t *in, uint64_t *taken) { *in = g_cd_in; *taken = g_cd_taken; }
 void vka_rp_copy_stats(char *b, size_t n, double frames) {
-    static uint64_t i0, t0;
+    static uint64_t i0, t0, f0, h0[6];
     if (n) b[0] = 0;
-    if (frames > 0 && g_cd_in != i0) snprintf(b, n, "buffer copies per frame: %.1f, %.1f kept with the uniform updates (DM_VK_COPY_DEFER)", (g_cd_in - i0) / frames, (g_cd_taken - t0) / frames);
-    i0 = g_cd_in; t0 = g_cd_taken;
+    if (frames > 0 && g_cd_in != i0)
+        snprintf(b, n, "buffer copies per frame: %.1f, %.1f kept with the uniform updates (DM_VK_COPY_DEFER), the kept ones written to memory %.1f times%s; for a draw's storage buffer %.1f, uniform buffer %.1f, vertex buffer %.1f, index buffer %.1f, arguments %.1f, other %.1f",
+                 (g_cd_in - i0) / frames, (g_cd_taken - t0) / frames, (g_ubf_n - f0) / frames, vka_ub_carry() ? "" : " (not carried between passes)", (g_ubf_hz[1] - h0[1]) / frames, (g_ubf_hz[2] - h0[2]) / frames,
+                 (g_ubf_hz[3] - h0[3]) / frames, (g_ubf_hz[4] - h0[4]) / frames, (g_ubf_hz[5] - h0[5]) / frames, (g_ubf_hz[0] - h0[0]) / frames);
+    i0 = g_cd_in; t0 = g_cd_taken; f0 = g_ubf_n; memcpy(h0, g_ubf_hz, sizeof h0);
 }
 // The open pass ends because the draw being recorded needs another one: nothing but that draw comes next, so deferred updates stay deferred (its reads were checked, ub_hazard)
 // (a long queue is not carried: every draw's buffers are looked up in it; nor over a transform feedback capture, whose copy to memory comes after the updates before it)
@@ -302,6 +309,26 @@ static vka_shader *lay_variant(vka_shader *s, uint32_t layer) {
     if (v) { *v = *s; memset(v->mods, 0, sizeof v->mods); v->mods[DMSH_VK_MOD_BASE] = m; v->vin = v->fout = NULL; v->tex = NULL; v->inst_bind = 0; v->key = s->key ^ VKA_LAYER_KEY_XOR ^ layer; }
     else if (m) vk.vkDestroyShaderModule(V.dev, m, NULL);
     g_layv[g_nlayv].key = s->key; g_layv[g_nlayv].layer = layer; g_layv[g_nlayv++].v = v;
+    return v;
+}
+// Layered passes in groups (DM_VK_LAYER_CAP, 8 on Arm's own driver): that driver (r44p1) draws a pass's primitives into its first 8 layers and drops the rest. Pokemon Scarlet
+// and Violet fill their 32-slice colour grading table in one draw, an instance a slice: slices 8 to 31 stayed empty, and as blue picks the slice everything but yellow, orange
+// and red came out black. So a draw whose vertex shader picks the layer, into a pass of more, is drawn once a group of 8 layers (lgrp_draw), each group's pass attached from its
+// first layer, with a vertex shader that writes the layer less that one and puts the other groups' primitives outside the clip volume; a pixel shader that reads the layer
+// gets it as written, through a varying. X6 Native's nr_layer_cap. 0: in one draw. Live
+static int g_lgrp;   // draw_bind: a group's draw (its shaders are variants)
+static int lgrp_cap(void) { int c = VKA_ENV("DM_VK_LAYER_CAP", V.driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ? 8 : 0); return c < 0 ? 0 : c; }
+static struct { uint64_t key; uint32_t base; int loc, cap, bad; vka_shader *v; } g_lgv[256]; static int g_nlgv;   // the replay thread's only
+// s for the group from layer base (a vertex shader), or reading the layer from location loc (a pixel shader); NULL: it writes or reads none, or in a form not handled
+static vka_shader *lgrp_variant(vka_shader *s, uint32_t base, int cap, int loc, int *bad) {
+    for (int i = 0; i < g_nlgv; i++) if (g_lgv[i].key == s->key && g_lgv[i].base == base && g_lgv[i].loc == loc && g_lgv[i].cap == cap) { *bad = g_lgv[i].bad; return g_lgv[i].v; }
+    *bad = 1;
+    if (g_nlgv == 256) return NULL;
+    VkShaderModule m = vka_shader_lgroup_module(s, base, (uint32_t)cap, loc, bad); vka_shader *v = m ? calloc(1, sizeof *v) : NULL;
+    if (v) { *v = *s; memset(v->mods, 0, sizeof v->mods); v->mods[DMSH_VK_MOD_BASE] = m; v->vin = v->fout = NULL; v->tex = NULL; v->inst_bind = 0;
+             v->key = s->key ^ VKA_LGROUP_KEY_XOR ^ base ^ (uint64_t)(loc + 1) << 16 ^ (uint64_t)cap << 24; }
+    else if (m) vk.vkDestroyShaderModule(V.dev, m, NULL);
+    g_lgv[g_nlgv].key = s->key; g_lgv[g_nlgv].base = base; g_lgv[g_nlgv].loc = loc; g_lgv[g_nlgv].cap = cap; g_lgv[g_nlgv].bad = *bad; g_lgv[g_nlgv++].v = v;
     return v;
 }
 static void lay_ban(const vka_shader *s) {   // its inputs or textures are retyped (another module): no layered pass takes it again
@@ -2414,30 +2441,30 @@ static void dloop_keep_note(const vka_shader *fs) {
 static int ub_hazard(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], int mesh, const p_draw *dw, const p_draw_idx *di, uint32_t mdi_n, uint32_t mdi_st) {   // bounded draw ranges
     for (int st = 0; st < VKA_NSTAGE; st++) {
         if (!sh[st] || (st == 1 && d->rast_discard)) continue;
-        if (g_wk.n[st] < 0) return 1;
+        if (g_wk.n[st] < 0) { g_ubf_hz[0]++; return 1; }
         const vka_res *r = g_wk.r[st];
         // Raw global memory (loads or stores through guest addresses, no descriptor: the address table is bound) could read or write the range of a deferred update, which is only
         // in guest RAM at the pass end: its addresses are not known here, so such a draw ends the pass first
         for (int i = 0; i < g_wk.n[st]; i++) if (r[i].what == VKA_R_GMEM_MAP) {
             static int n_gm; if (n_gm++ < 8) VLOG("pass ended: a draw with raw global memory access while inline uniform updates are deferred (%d so far)", n_gm);
-            return 1;
+            g_ubf_hz[0]++; return 1;
         }
         for (int i = 0; i < g_wk.n[st]; i++) {
             if (r[i].what != VKA_R_BUF) continue;
             if (r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
-                if (ub_overlaps(r[i].addr, r[i].size ? r[i].size : V.sb_range)) return 1;
+                if (ub_overlaps(r[i].addr, r[i].size ? r[i].size : V.sb_range)) { g_ubf_hz[1]++; return 1; }
             } else if (r[i].desc == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
                 uint64_t sz = !r[i].size || r[i].size > V.ub_range ? (r[i].size ? V.ub_range : (65536 < V.ub_range ? 65536 : V.ub_range)) : r[i].size;
                 if (ub_overlaps(r[i].addr, sz)) {
                     // DM_VK_UB_INC: a clean shadow of this range made in the pass with no other write since says no pending opaque write or copy is over it
                     if (VKA_ENV("DM_VK_UB_INC", 1) && vka_ub_memo_prev(&UB.q, r[i].addr, sz, vka_tex_gw_other()) >= 0) { g_ubs_hz_skip++; continue; }
-                    if (!vka_tex_gw_read(r[i].addr, sz, NULL)) return 1;
+                    if (!vka_tex_gw_read(r[i].addr, sz, NULL)) { g_ubf_hz[2]++; return 1; }
                 }
             }
         }
     }
     if (!mesh) {
-        for (int st = 0; st < 16; st++) if (d->vbuf[st].address && ub_overlaps(d->vbuf[st].address, d->vbuf[st].size)) return 1;   // bounded draw ranges
+        for (int st = 0; st < 16; st++) if (d->vbuf[st].address && ub_overlaps(d->vbuf[st].address, d->vbuf[st].size)) { g_ubf_hz[3]++; return 1; }   // bounded draw ranges
         if (di && di->ibuf) {
             size_t isz = di->itype == 0 ? 1 : di->itype == 1 ? 2 : 4;
             uint64_t bytes = isz * (uint64_t)(uint32_t)di->count;
@@ -2456,13 +2483,14 @@ static int ub_hazard(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], int 
                 }
             }
 
-            if (bytes && ub_overlaps(di->ibuf, bytes)) return 1;
+            if (bytes && ub_overlaps(di->ibuf, bytes)) { g_ubf_hz[4]++; return 1; }
         }
     }
     uint64_t ind = dw ? dw->ind : di ? di->ind : 0;
     uint32_t rec = di ? 20 : mesh ? 12 : 16;   // bounded draw ranges
-    if (mdi_n && ub_overlaps(dw ? dw->mdi_cnt : di->mdi_cnt, 4)) return 1;
-    return ind && ub_overlaps(ind, mdi_n ? vkdi_arg_span(mdi_n, mdi_st, rec) : rec);
+    if (mdi_n && ub_overlaps(dw ? dw->mdi_cnt : di->mdi_cnt, 4)) { g_ubf_hz[5]++; return 1; }
+    if (ind && ub_overlaps(ind, mdi_n ? vkdi_arg_span(mdi_n, mdi_st, rec) : rec)) { g_ubf_hz[5]++; return 1; }
+    return 0;
 }
 
 // ---------- Draws ----------
@@ -3450,7 +3478,7 @@ DRAW_STEP int draw_bind(draw_st *c) {
     // DM_VK_INSTANCE: a direct indexed draw of one instance with only vertex and pixel shaders, their base modules and no retyped inputs may join the open run (its
     // instanced pipeline stays bound) or start one (decided at the sets, below)
     VkBuffer i_ib = VK_NULL_HANDLE; VkDeviceSize i_io = 0; VkIndexType i_it = VK_INDEX_TYPE_UINT16;
-    int icand = g_inst_on && !R.lay && !mesh && di && !di->ind && !expand && di->instances <= 1 && d->b.base_instance == 0 && sh[1] && !sh[2] && !sh[3] && !sh[4] && !d->rast_discard && !tfc /* a capture is drawn alone */
+    int icand = g_inst_on && !R.lay && !g_lgrp && !mesh && di && !di->ind && !expand && di->instances <= 1 && d->b.base_instance == 0 && sh[1] && !sh[2] && !sh[3] && !sh[4] && !d->rast_discard && !tfc /* a capture is drawn alone */
                 && V.vin_dyn && !VI.instance_stream && V.max_vin_bindings > INST_BIND && V.props.limits.maxVertexInputAttributes > INST_LOC   // bounded draw ranges
                 && !(k->vin_u | k->vin_s) && k->fs_variant == DMSH_VK_MOD_BASE && lay->push && vka_enc_on() && inst_ib(di, &i_ib, &i_io, &i_it);
     int ijoin = icand && RUN.open && p == RUN.base.p && DY.valid && DY.pipe == RUN.ipipe && vka_enc_total() == RUN.mark && inst_same_draw(&RUN.base, i_ib, i_io, i_it, di, d);
@@ -3802,6 +3830,43 @@ DRAW_STEP void draw_emit(draw_st *c) {
     if (vka_nan_on() >= 2 && vka_nan_split(R.cim, R.nci)) vka_rp_end();   // DM_VK_NANSCAN=2: a scan inside the game's pass
     if (DM_GAME_ND16_PASS_END && sh[1] && V.driver_id == VK_DRIVER_ID_MESA_TURNIP && R.df == VK_FORMAT_D16_UNORM && !R.nci && d16_pass_end(sh[1]->key)) vka_rp_end();
 }
+// A draw into the open pass once a group of layers (DM_VK_LAYER_CAP, lgrp_cap); 0: not such a draw, or it takes no variant (drawn in one, as before)
+static __attribute__((noinline, cold)) int lgrp_draw(draw_st *c) {
+    int cap = lgrp_cap(); vka_shader **sh = c->sh; const vka_gkey *k = c->k;
+    if (!cap || !R.on || R.lay || !c->has_rt || R.layers <= (uint32_t)cap || !sh[0] || sh[2] || sh[3] || sh[4] || sh[6] || sh[7] || c->tfc || vka_shader_is_variant(sh[0]) || sh[0]->memu) return 0;
+    uint32_t n = R.layers; int loc = -1, bad = 0;
+    uint32_t lim = V.props.limits.maxVertexOutputComponents < V.props.limits.maxFragmentInputComponents ? V.props.limits.maxVertexOutputComponents : V.props.limits.maxFragmentInputComponents;
+    lim = lim / 4 > 32 ? 32 : lim / 4;
+    vka_shader *fv = sh[1] && lim > 1 && !vka_shader_is_variant(sh[1]) ? lgrp_variant(sh[1], 0, cap, (int)lim - 1, &bad) : NULL;
+    if (bad) return 0;   // (it may read the layer, and would read a group's own)
+    if (fv) loc = (int)lim - 1;
+    if (!lgrp_variant(sh[0], 0, cap, loc, &bad)) return 0;   // (it picks no layer: the pass's first alone is drawn into)
+    int rv = vka_shader_tex_range(sh[0]), rf = fv ? vka_shader_tex_range(sh[1]) : -1;
+    if ((k->vin_u | k->vin_s) || (rv >= 0 && rv < 5 && (k->tex_u[rv] | k->tex_s[rv])) || (fv && (k->fs_variant != DMSH_VK_MOD_BASE || (rf >= 0 && rf < 5 && (k->tex_u[rf] | k->tex_s[rf]))))) {
+        VRED_ONCE("layered passes: vertex shader %016llx draws into %u layers with another module than its base one: drawn in one, layers past %d may stay empty", (unsigned long long)sh[0]->key, n, cap); return 0; }
+    { static _Atomic int said; if (atomic_fetch_add(&said, 1) < 8) VLOG("layered passes: vertex shader %016llx fragment %016llx draws into %u layers, %d at a time (DM_VK_LAYER_CAP%s)", (unsigned long long)sh[0]->key,
+                                                                         sh[1] ? (unsigned long long)sh[1]->key : 0ull, n, cap, fv ? "; the pixel shader reads the layer" : ""); }
+    const p_set_rt *rt = c->rt; vka_shader *vsh[VKA_NSTAGE];
+    for (uint32_t base = 0; base < n; base += (uint32_t)cap) {
+        p_set_rt g = *rt; uint32_t nl = n - base < (uint32_t)cap ? n - base : (uint32_t)cap;
+        #define LGRP_VIEW(v, has) do { if (!(has)) memset(&(v), 0, sizeof (v)); (v).min_layer = (uint16_t)(((has) && (v).set_layers ? (v).min_layer : 0) + base); (v).nlayers = (uint16_t)nl; (v).set_layers = 1; (has) = 1; } while (0)
+        for (int i = 0; i < g.n && i < 8; i++) if (g.color[i]) LGRP_VIEW(g.cview[i], g.has_cview[i]);
+        if (g.depth) LGRP_VIEW(g.dview, g.has_dview);
+        #undef LGRP_VIEW
+        rp_end_draw();
+        memcpy(vsh, sh, sizeof vsh); vsh[0] = lgrp_variant(sh[0], base, cap, loc, &bad); if (fv) vsh[1] = fv;
+        if (!vsh[0]) continue;
+        const vka_shader *fs;
+        c->rt = &g; c->sh = sh;
+        if (!draw_pass_prepare(c) || !draw_key(c->d, sh, c->mesh, c->topo, c->k, &fs)) continue;
+        c->fs = fs; c->sh = vsh; g_lgrp = 1; int ok = draw_bind(c); g_lgrp = 0;
+        if (!ok || !draw_dyn(c)) continue;
+        g_zpart_d++;
+        draw_emit(c);
+    }
+    rp_end_draw(); c->rt = rt; c->sh = sh;   // (the next draw opens the whole pass again)
+    return 1;
+}
 static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, const p_draw *dw, const p_draw_idx *di) {
     if (!g_cb || !draws_on() || !statics()) { g_skipped++; return; }
     if (!(dw ? dw->ind : di->ind) && (dw ? dw->count : di->count) <= 0) return;   // bounded draw ranges
@@ -3841,6 +3906,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     c.lay = &lay; c.k = &k; const vka_shader *fs;
     if (!draw_pass_prepare(&c) || !draw_key(d, sh, c.mesh, c.topo, &k, &fs)) return;
     c.fs = fs;
+    if (R.layers > 1 && lgrp_draw(&c)) return;
     if (!draw_bind(&c) || !draw_dyn(&c)) return;
     if (g_rtl_pass || c.hd) draw_log(&c);   // (draw_log's two blocks: DM_VK_RT_LOG's pass, a depth target)
     g_zpart_d++;

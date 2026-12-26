@@ -624,7 +624,9 @@ typedef struct vka_shader {
 #define VKA_INST_KEY_XOR 0x494e5354494e5354ull
 // A vertex shader's gl_Layer variant (DM_VK_LAYERED, vka_draw.c lay_variant): its base's key XOR this XOR the layer; never in the prewarm list (pw_note)
 #define VKA_LAYER_KEY_XOR 0x4c41594552454400ull
+#define VKA_LGROUP_KEY_XOR 0x4c47525000000000ull   // a layered pass's group of layers (DM_VK_LAYER_CAP, vka_draw.c lgrp_variant)
 VkShaderModule vka_shader_layer_module(vka_shader *s, uint32_t layer);
+VkShaderModule vka_shader_lgroup_module(vka_shader *s, uint32_t base, uint32_t cap, int loc, int *bad);
 void vka_rp_lay_stats(char *b, size_t n, double frames);
 static inline int vka_shader_is_variant(const vka_shader *s) { return s && s->e && s->key != s->e->key; }
 vka_shader *vka_inst_variant(vka_shader *s, uint32_t binding);   // the instanced variant of s for that binding (vka_draw.c), for the prewarm threads; NULL with DM_VK_INSTANCE off

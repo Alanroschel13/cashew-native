@@ -802,6 +802,26 @@ VkShaderModule vka_shader_layer_module(vka_shader *s, uint32_t layer) {
     if (r) { VRED("layered passes: vertex shader %016llx with a layer: vkCreateShaderModule %d", (unsigned long long)s->key, r); return VK_NULL_HANDLE; }
     return mod;
 }
+// The base module of a shader for one group of a layered pass's layers (DM_VK_LAYER_CAP, vka_draw.c lgrp_variant, which caches it). A vertex shader: the layer it writes less
+// base, primitives of other groups culled, and with loc >= 0 the layer as written in that output too; a pixel shader: its layer input read from location loc. VK_NULL_HANDLE:
+// it writes or reads no layer (*bad 0, nothing logged), or in a form not handled (*bad 1)
+VkShaderModule vka_shader_lgroup_module(vka_shader *s, uint32_t base, uint32_t cap, int loc, int *bad) {
+    *bad = 1;
+    char err[256] = ""; const dmsh_vk_module *m = vka_shlib_module(s->lib, s->e, DMSH_VK_MOD_BASE);
+    size_t nb = 0; uint32_t *w = m ? lib_words(s->lib, s->e, m, &nb, err, sizeof err) : NULL;
+    if (!w) return VK_NULL_HANDLE;
+    prep_words(s->e, s->key, &w, &nb);
+    size_t nw = nb / 4; err[0] = 0;
+    if (loc >= 0) { size_t on = 0; uint32_t *o = vka_spv_layer_varying(w, nw, (uint32_t)loc, &on, err, sizeof err); free(w); w = o; nw = on; }
+    if (w && s->e->stage == DMSH_VK_STAGE_VS) { size_t on = 0; uint32_t *o = vka_spv_layer_group(w, nw, base, cap, &on, err, sizeof err); free(w); w = o; nw = on; }
+    if (!w) { *bad = err[0] != 0; if (err[0]) VRED("layered passes: %s shader %016llx: its layer cannot be split in groups: %s", stage_name(s->e->stage), (unsigned long long)s->key, err); return VK_NULL_HANDLE; }
+    VkShaderModuleCreateInfo ci = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = nw * 4, .pCode = w};
+    VkShaderModule mod = VK_NULL_HANDLE; VkResult r = vk.vkCreateShaderModule(V.dev, &ci, NULL, &mod);
+    free(w);
+    if (r) { VRED("layered passes: %s shader %016llx for layers from %u: vkCreateShaderModule %d", stage_name(s->e->stage), (unsigned long long)s->key, base, r); return VK_NULL_HANDLE; }
+    *bad = 0;
+    return mod;
+}
 // A pixel shader drawn behind another mesh module than its own (vka_draw.c mesh_cut's depth draw): its base module with the inputs moved or made constant by map
 // (vka_spv_input_remap), as a shader of its own (another key, so neither the pipeline table nor the prewarm list takes it for the library's shader). Made once per
 // (shader, map); NULL when the rewrite refuses it (logged)
