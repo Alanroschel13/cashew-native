@@ -17,8 +17,8 @@ public final class CashewTest {
                 assert "0".equals(env.get("DM_VK_CHUNK_PASS"));
                 assert "40".equals(env.get("PN_LOCK_SPIN"));
                 assert "1".equals(env.get("DM_CORE_PREEMPT"));
-            } else assert env.size() == (paldea ? 1 : id.equals("01001F5010DFA000") ? 3 : 2);
-            assert Objects.equals(env.get("DM_VK_TF_JOIN"), id.equals("01001F5010DFA000") ? "1" : null);   // one game's fix stays in that game
+            } else assert env.size() == (id.equals("01001F5010DFA000") ? 3 : 2);
+            assert Objects.equals(env.get("DM_VK_TF_JOIN"), paldea || id.equals("01001F5010DFA000") ? "1" : null);   // a fix stays in the games whose logs showed the problem
             env.replaceAll((k,v) -> "custom");
             CashewProfile.defaults(env, id, true);
             assert env.values().stream().allMatch("custom"::equals);

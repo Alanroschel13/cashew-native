@@ -36,8 +36,8 @@ final class MaliRows {
                 "Draws the sides of a reflection together. Turn off if reflections look wrong. From the next start."));
         add.accept(row(a, g, done, "🎨", "Layers drawn at a time", "DM_VK_LAYER_CAP", new String[] {"All at once", "8 at a time"}, new String[] {"0", "8"},
                 "Fixes black scenes in Pokémon Scarlet and Violet on a Mali GPU. From the next start."));
-        if (CashewProfile.arceus(g.titleId)) add.accept(row(a, g, done, "🧍", "Join character skinning", "DM_VK_TF_JOIN", new String[] {"Off", "On"}, new String[] {"0", "1"},
-                "Much less waiting on the GPU in Legends: Arceus. Turn off if characters or grass look broken. From the next start."));
+        if (CashewProfile.captures(g.titleId)) add.accept(row(a, g, done, "🧍", "Join character skinning", "DM_VK_TF_JOIN", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                "Less waiting on the GPU in Legends: Arceus, Scarlet and Violet. Turn off if characters or grass look broken. From the next start."));
     }
 
     private static Ui.Setting row(MainActivity a, Game g, Runnable done, String emoji, String title, String env, String[] names, String[] values, String note) {

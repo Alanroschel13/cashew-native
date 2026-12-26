@@ -178,7 +178,7 @@ static int stage_get(VkDeviceSize n) {   // the chunk with n bytes free at its `
     return g_nch++;
 }
 
-// ---------- Captures joined in one pass (DM_VK_TF_JOIN, live, default 0; the launcher sets 1 for Legends: Arceus on the Dimensity 8300 alone, CashewProfile.defaults) ----------
+// ---------- Captures joined in one pass (DM_VK_TF_JOIN, live, default 0; the launcher sets 1 on the Dimensity 8300 for the games whose logs showed the problem, CashewProfile.captures) ----------
 // Legends: Arceus skins each character part, tree and tuft of grass between a Begin and an End of its own, 66 to over 200 a frame one after the other. Ending the pass at
 // each End gave every capture a render pass, a wait for the capture and a wait for its copy, and a Mali drains between them: 5.4 ms of a 36.6 ms frame in the waits
 // alone, before the passes' own cost (X6 Native took its captures out of render passes: as compute). So an End / Pause leaves the pass open with its counts kept here,

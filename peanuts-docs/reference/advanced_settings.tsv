@@ -604,7 +604,7 @@ DM_VK_TEX_STATS_DRAWS	developer	Diagnostics			text			both
 DM_VK_TEX_STATS_LINES	developer	Diagnostics			text			both						
 DM_VK_TEX_STATS_TABLE	developer	Diagnostics			text			both						
 DM_VK_TEX_TRACK	developer	Diagnostics			text			both						
-DM_VK_TF_JOIN	advanced	Performance	Join character skinning	a game is slow on a Mali GPU with many characters or much grass in view, or they look broken there	toggle	Off=0;On=1	Off; on in Legends: Arceus on the POCO X6 Pro	both	Not measured on a phone yet.					
+DM_VK_TF_JOIN	advanced	Performance	Join character skinning	a game is slow on a Mali GPU with many characters or much grass in view, or they look broken there	toggle	Off=0;On=1	Off; on in Legends: Arceus, Scarlet and Violet on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_VK_TILED_WB	developer	Diagnostics			text			both						Rendered texture storage A/B test
 DM_VK_TL_HOST	developer	Graphics			text			both						
 DM_VK_TL_POLL	developer	Diagnostics			text			both						

@@ -32,6 +32,9 @@ final class CashewProfile {
 
     static boolean arceus(String id) { return "01001F5010DFA000".equalsIgnoreCase(id); }
 
+    /** Games whose log showed one render pass and two waits for every transform feedback capture: 66 a frame in Arceus, up to 104 in Scarlet */
+    static boolean captures(String id) { return arceus(id) || paldea(id); }
+
     /** The game options (game.tsv `option` rows) that start on */
     static boolean option(String env) { return "DM_CASHEW_LIGHT_SHADOWS".equals(env) || "DM_CASHEW_NEAR_SPAWN".equals(env) || "DM_CASHEW_SCENE_SCALE".equals(env); }
 
@@ -47,7 +50,7 @@ final class CashewProfile {
         // The NaN fix on every texture read costs each pixel several vector operations a read. X6 Native needed it in Scarlet and Violet only: the others keep the
         // guard on what a shader writes
         if (!paldea(id)) env.putIfAbsent("DM_VK_NAN_FIX", "1");
-        if (arceus(id)) env.putIfAbsent("DM_VK_TF_JOIN", "1");   // its skinning, one capture a character part (vka_tf.c); measured in no other game, so no other gets it
+        if (captures(id)) env.putIfAbsent("DM_VK_TF_JOIN", "1");   // vka_tf.c; seen in no other game, so no other gets it
         if (letsGo(id)) {
             env.putIfAbsent("DM_VK_CHUNK_PASS", "0");
             env.putIfAbsent("PN_LOCK_SPIN", "40");
