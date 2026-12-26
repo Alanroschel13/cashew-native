@@ -216,7 +216,10 @@ public final class Prefs {
     static void sceneRes(Context c, String titleId, String name) {
         if (name == null || name.isEmpty()) of(c).edit().remove(gameKey("scene_res", titleId)).commit(); else of(c).edit().putString(gameKey("scene_res", titleId), name).commit();
     }
-    static boolean gameOption(Context c, String titleId, String env) { return of(c).getBoolean(gameKey("opt_" + env, titleId), Recommend.bool(rec(c, titleId, Recommend.OPTION + env), false)); }
+    static boolean gameOption(Context c, String titleId, String env) {
+        boolean preset = "DM_CASHEW_LIGHT_SHADOWS".equals(env) && strongByDefault();
+        return of(c).getBoolean(gameKey("opt_" + env, titleId), Recommend.bool(rec(c, titleId, Recommend.OPTION + env), preset));
+    }
     static void gameOption(Context c, String titleId, String env, boolean on) { of(c).edit().putBoolean(gameKey("opt_" + env, titleId), on).commit(); }
     /** an option group's choice (Profile.OptionGroup): the chosen member on and the others off, or every member off for Default (env null) */
     static void gameOptionGroup(Context c, String titleId, String group, String env) {
