@@ -1926,8 +1926,8 @@ public final class Library {
         TextView title = PUi.text(a, "Meus jogos", 20, R.color.pn_text, 800);
         title.setAccessibilityHeading(true);
         row.addView(title, PUi.weight());
-        String state = ready + (ready == 1 ? " pronto" : " prontos");
-        if (pending > 0) state += "  ·  " + pending + " para preparar";
+        CharSequence state = ready + (ready == 1 ? " pronto" : " prontos");
+        if (pending > 0) state = PUi.joined(state, pending + " para preparar");
         row.addView(PUi.text(a, state, 12, R.color.pn_leaf, 600), PUi.wrap());
         return row;
     }
@@ -1990,8 +1990,8 @@ public final class Library {
         PUi.add(info, name, 4);
         dev.peanuts.launch.PlayLedger.Entry entry = play(r.id());
         String gpu = dev.peanuts.app.GpuHere.name();
-        String detail = gpu == null || gpu.isEmpty() ? "Vulkan" : gpu;
-        if (entry != null) detail += "  ·  " + HomeViews.playLine(entry.ms, entry.lastRun)[0];
+        CharSequence detail = gpu == null || gpu.isEmpty() ? "Vulkan" : gpu;
+        if (entry != null) detail = PUi.joined(detail, HomeViews.playLine(entry.ms, entry.lastRun)[0]);
         TextView meta = PUi.text(a, detail, 12, R.color.pn_text_2, 500);
         meta.setMaxLines(2);
         meta.setEllipsize(TextUtils.TruncateAt.END);
