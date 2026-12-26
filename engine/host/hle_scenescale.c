@@ -4,7 +4,7 @@
 // size keeps it (the menus with Pokémon models are misplaced at a lower one), and so does the background's near-zero request.
 // This works on every graphics driver, also where the replay cannot make the game's render targets smaller (DM_RES_SCALE); while it does, the factor here stays the game's.
 //
-// DM_CASHEW_SCENE_SCALE: 0 or unset, off; 1, automatic (between 60 and 100 % by the GPU's time a frame, from 70 %; down to 50 % with the frame rate cap over 30); 0.35 to 0.99, held.
+// DM_CASHEW_SCENE_SCALE: 0 or unset, off; 1, automatic (between 50 and 100 % by the GPU's time a frame, from 70 %); 0.35 to 0.99, held.
 // Called on every present, on the game's thread: the game copies the requested factor at the end of the frame, so what is written here is what the next frame is drawn at.
 // Fixed addresses: only on the two builds they were found in.
 #include "hle.h"
@@ -21,21 +21,20 @@ int vka_scene_is_scaled(void) __attribute__((weak));  // vka_fps.c: the last sce
 
 static int rd(uint64_t a, void *out, size_t n) { return a >= 0x1000 && !plat_mem_read(a, out, n); }
 
-// ---- The automatic scale: one step down when the GPU takes more than a 30 fps frame, one up after it had room for a while ----
-#define SS_BUSY_MS 31.0f   // over it a frame misses 33.3 ms
-#define SS_ROOM_MS 19.0f   // under it the next step's extra pixels fit
-// With the frame rate cap over 30 (the player's 40, 45 or 60) the limits follow it: at 60 a frame is over from 15.5 ms on, and a step up waits until the bigger scene would fit if all
-// of the GPU's time grew with it. With the 30 fps limits the scene stood at 100 % at a 60 cap: 18 to 23 ms of GPU time, 40 to 50 fps (Sword, POCO X6 Pro)
+// ---- The automatic scale: one step down when the GPU takes too much of a frame at the frame rate cap, one up after it had room for a while ----
+// At 30 fps a step down over 26 ms (it was 31): the picture is ready only 5 to 9 ms after the GPU's own time (the recording before it), so at 28 ms of GPU time many frames
+// were late. Sword's crowded places on a hot POCO X6 Pro: 28 ms at 70 %, 24 to 29 fps. Cool, the same places take 24 ms and keep their size. Over 30 fps (the player's 40, 45
+// or 60) 93 % of a frame. A step up waits until the bigger scene would fit if all of the GPU's time grew with it
+#define SS_BUSY_30 26.0f
 static const float k_step[] = {1.0f, 0.85f, 0.7f, 0.6f, 0.5f};
-enum { SS_STEPS = 4, SS_STEPS_FAST = 5, SS_START = 2, SS_CALM = 5, SS_HOLD = 40 };
+enum { SS_STEPS = 5, SS_START = 2, SS_CALM = 5, SS_HOLD = 40 };
 typedef struct { int i, calm, hold; } ss_auto;   // hold: checks to wait before going up again, after a step up that did not fit
 static float ss_check(ss_auto *s, float ms, int cap_fps) {
-    int fast = cap_fps > 30, steps = fast ? SS_STEPS_FAST : SS_STEPS; float busy = fast ? 930.0f / cap_fps : SS_BUSY_MS, room = SS_ROOM_MS;
-    if (s->i >= steps) s->i = steps - 1;   // (the cap went back to 30)
-    if (fast && s->i > 0) { float r = k_step[s->i] / k_step[s->i - 1]; room = busy * r * r; }
+    float busy = cap_fps > 30 ? 930.0f / cap_fps : SS_BUSY_30, room = 0;
+    if (s->i > 0) { float r = k_step[s->i] / k_step[s->i - 1]; room = busy * r * r; }
     if (s->hold > 0) s->hold--;
     if (!(ms > 0)) return k_step[s->i];   // no GPU time: as it is
-    if (ms > busy) { if (s->i < steps - 1) { if (s->calm < 0) s->hold = SS_HOLD; s->i++; } s->calm = 0; }
+    if (ms > busy) { if (s->i < SS_STEPS - 1) { if (s->calm < 0) s->hold = SS_HOLD; s->i++; } s->calm = 0; }
     else if (ms < room && !s->hold && s->i > 0) { if (s->calm < 0) s->calm = 0; if (++s->calm >= SS_CALM) { s->i--; s->calm = -SS_CALM; } }   // (negative: just went up, on trial)
     else if (s->calm < 0) s->calm++;
     else s->calm = 0;

@@ -54,6 +54,7 @@ final class CashewProfile {
         if (galar(id)) {   // Motostoke: 20 us of every draw outside the draw itself, and 62 texture copies a frame with a full wait each; in no other game's log
             env.putIfAbsent("DM_NVN_CMD_SHADOW", "1");   // nvn_cmdshadow.h
             env.putIfAbsent("DM_VK_COPY_RUN", "1");   // vka_copyrun.h
+            env.putIfAbsent("DM_VK_LAYERED", "1");   // vka_layer.h: 217 of 260 passes a frame are cube faces of one draw; in no other game's log
             env.putIfAbsent("DM_VK_IMG_AHEAD", "1");   // vka_imgmem.c; DM_VK_TEX_BULK stays off: the same 38 MB took 251 ms with and without it
             // most frames of 42 to 90 ms had the GPU done and the game's own threads late, on cores near 1,900 of 3,200 MHz
             env.putIfAbsent("DM_VK_ADPF_GAME", "75");   // vka_gamehint.h; X6 Native's target

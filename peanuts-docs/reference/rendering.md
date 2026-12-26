@@ -2450,11 +2450,18 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Fix:** a second session for the game's threads, against 75 % of the frame as X6 Native had it (`DM_VK_ADPF_GAME`, `vka_gamehint.h`), and every strong core for the game (`DM_CPU_GAME_STRONG`, `cpu_place.h`). Both are off by default: the launcher turns them on for Sword and Shield on the POCO X6 Pro. For every game, a stick that only moves is drawn again 30 times a second at most (`TouchControls.stickMoved`); the game gets its place at once as before.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. The fix is not yet measured on the phone: the `pace game` log line has the threads' times.
 
+### Cube faces drawn in one pass never joined in Sword and Shield (Android)
+
+- **Symptom:** Pokémon Sword at a 60 fps cap on a Mali-G615: 57 to 59 fps in small places (about 40 passes a frame), 37 in the open ones (about 260), with the scene already at 50 %. The log has `layered passes per frame: 0.2, 0.0 more layers drawn in them`.
+- **Cause:** about 217 of the 260 passes are cube map faces of one draw each. `DM_VK_LAYERED` was made to draw a level's six faces in one pass, but it told the image by the pointer of the texture object, and each `SetRenderTargets` record holds its own copy of that object (`tex_snap` in `engine/gfx/nvn/nvn_record.c`). No face was ever taken into the open pass, and each cube was given up after 8 tries.
+- **Fix:** the texture's Initialize serial is compared (`engine/gfx/vk_android/vka_layer.h`). `DM_VK_LAYERED` is off by default now: the launcher turns it on for Sword and Shield on this chip (`CashewProfile`). The statistics line also counts passes ended by a draw that samples the image, and images left to ordinary passes.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. The fix is not yet measured on the phone. In that recording the passes the GPU profile does not list one by one, most of them these faces, took about 10 of 25 ms.
+
 ### Sword and Shield at a 60 fps cap stay at 40 to 50 fps with the scene at full size (Android)
 
 - **Symptom:** with the frame rate cap at 60, Pokémon Sword on a Mali-G615 runs at 40 to 50 fps in the field and 59 in light scenes.
 - **Cause:** measured: 18 to 23 ms of GPU time a frame, 12 to 15 ms of it in 1920x1080 passes, while the game's main thread needs about 7 ms. The automatic 3D scale (`DM_CASHEW_SCENE_SCALE`) had its limits for 30 fps, down over 31 ms and up under 19 ms, so it stood at 100 %.
-- **Fix:** with a cap over 30 its limits follow the cap (`hle_scenescale.c` `ss_check`), and it may go down to 50 %. At 30 it is as before.
+- **Fix:** with a cap over 30 its limits follow the cap (`hle_scenescale.c` `ss_check`), and it may go down to 50 %. At 30 it now goes down over 26 ms instead of 31: after 20 minutes at 60 the same phone was hot (fast cores held at 1400 MHz, 1900 before) and the crowded places at 30 took 28 ms at 70 %, under the old limit, at 24 to 29 fps. Cool, they take 24 ms and hold 30. The 26 ms limit is not yet measured on the phone.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Measured there at a 60 cap (0.2.3.21, 15 minutes): the field and small places mostly at 53 to 60 fps with GPU p50 12 to 16 ms, 40 to 50 before; the crowded places (300 to 1500 draws) still 30 to 45 fps at the 50 % scene, GPU p50 18 to 25 ms and about 19 to 27 ms of the game's own work.
 
 ### A render pass and two waits for every transform feedback capture (Android)

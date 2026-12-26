@@ -92,6 +92,8 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_nvn_cmdshadow
 # runs of buffer / texture copies
 	$(B)/t_android_copyrun
+# the faces of a cube map drawn in one pass
+	$(B)/t_android_layer
 # program keys by serial
 	$(B)/t_nvn_progkeys
 # A BindProgram record's own copy of the program and its keys (nvn_progsnap.h)
@@ -653,6 +655,10 @@ run: $(B)/t_nvn_cmdshadow
 $(B)/t_android_copyrun: t_android_copyrun.c $(VKA)/vka_copyrun.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_android_copyrun.c
 run: $(B)/t_android_copyrun
+# the faces of a cube map drawn in one pass (vka_layer.h; vka_draw.c lay_next, DM_VK_LAYERED)
+$(B)/t_android_layer: t_android_layer.c $(VKA)/vka_layer.h ../../gfx/nvn/nvn_obj.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -I../../gfx/nvn/include -o $@ t_android_layer.c
+run: $(B)/t_android_layer
 # a program's stage keys found by its serial, so a copy of the program object finds them (nvn_progkeys.h; nvn_program.c "Programs")
 $(B)/t_nvn_progkeys: t_nvn_progkeys.c ../../gfx/nvn/nvn_progkeys.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_progkeys.c

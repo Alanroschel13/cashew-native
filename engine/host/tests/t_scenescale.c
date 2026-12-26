@@ -32,12 +32,12 @@ int main(int argc, char **argv) {
     g_scaled = 0; dm_scene_scale_tick(); assert(*req == c);
     for (int i = 0; i < 600; i++) dm_scene_scale_tick();   // 40 ms: down to the last step
     if (c != 0.7f || strcmp(v, "1")) { assert(*req == c); return 0; }
-    assert(*req == 0.6f);
-    g_ms = 25; for (int i = 0; i < 1200; i++) dm_scene_scale_tick(); assert(*req == 0.6f);   // between the two: it stays
-    g_ms = 15; for (int i = 0; i < 300; i++) dm_scene_scale_tick(); assert(*req == 0.7f);
-    g_ms = 33; for (int i = 0; i < 60; i++) dm_scene_scale_tick(); assert(*req == 0.6f);   // it did not fit: back, and no try for a while
-    g_ms = 15; for (int i = 0; i < 1800; i++) dm_scene_scale_tick(); assert(*req == 0.6f);
-    for (int i = 0; i < 3600; i++) dm_scene_scale_tick(); assert(*req > 0.6f);
+    assert(*req == 0.5f);
+    g_ms = 25; for (int i = 0; i < 1200; i++) dm_scene_scale_tick(); assert(*req == 0.5f);   // between the two: it stays
+    g_ms = 15; for (int i = 0; i < 300; i++) dm_scene_scale_tick(); assert(*req == 0.6f);
+    g_ms = 28; for (int i = 0; i < 60; i++) dm_scene_scale_tick(); assert(*req == 0.5f);   // it did not fit: back, and no try for a while
+    g_ms = 15; for (int i = 0; i < 1800; i++) dm_scene_scale_tick(); assert(*req == 0.5f);
+    for (int i = 0; i < 3600; i++) dm_scene_scale_tick(); assert(*req > 0.5f);
     g_ms = -1; float f = *req; for (int i = 0; i < 600; i++) dm_scene_scale_tick(); assert(*req == f);   // no GPU time
     ss_auto a = {0, 0, 0};   // a 60 cap: 20 ms is too long there and fine at 30
     assert(ss_check(&a, 20, 30) == 1.0f && ss_check(&a, 20, 60) == 0.85f && ss_check(&a, 17, 60) == 0.7f && ss_check(&a, 15, 60) == 0.7f);
@@ -45,7 +45,9 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 4; i++) ss_check(&a, 9, 60);
     assert(ss_check(&a, 9, 60) == 0.85f);
     ss_auto b = {0, 0, 0}; for (int i = 0; i < 9; i++) ss_check(&b, 40, 60);
-    assert(b.i == 4 && ss_check(&b, 25, 30) == 0.6f);   // 50 % only over 30 fps
+    assert(b.i == 4 && ss_check(&b, 25, 30) == 0.5f);
+    ss_auto h = {0, 0, 0}; assert(ss_check(&h, 24.4f, 30) == 1.0f);   // Sword's crowded places on a cool phone: full size; hot, at 70 %: a step down
+    h.i = 2; assert(ss_check(&h, 28, 30) == 0.6f && ss_check(&h, 25.5f, 30) == 0.6f);
     ss_auto c45 = {1, 0, 0}; assert(ss_check(&c45, 20, 45) == 0.85f && ss_check(&c45, 21, 45) == 0.7f);
     return 0;
 }
