@@ -11,11 +11,13 @@ public final class CashewTest {
             assert env.isEmpty();
             CashewProfile.defaults(env, id, true);
             assert "3".equals(env.get("DM_VK_PSO_SLOTS"));
+            boolean paldea = id.equals("0100A3D008C5C000") || id.equals("01008F6008C5E000");
+            assert Objects.equals(env.get("DM_VK_NAN_FIX"), paldea ? null : "1");
             if (id.startsWith("010003") || id.startsWith("010018")) {
                 assert "0".equals(env.get("DM_VK_CHUNK_PASS"));
                 assert "40".equals(env.get("PN_LOCK_SPIN"));
                 assert "1".equals(env.get("DM_CORE_PREEMPT"));
-            } else assert env.size() == 1;
+            } else assert env.size() == (paldea ? 1 : 2);
             env.replaceAll((k,v) -> "custom");
             CashewProfile.defaults(env, id, true);
             assert env.values().stream().allMatch("custom"::equals);

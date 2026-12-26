@@ -43,7 +43,7 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 | Do registro | Aqui | Como desligar |
 |---|---|---|
 | Texturas BC convertidas na CPU | Novo: só os formatos que o driver não lê (`engine/gfx/tex/bc_decode.c`, `etc_encode.c`) | Avançado › BC texture conversion, `DM_VK_BC_DECODE=0` |
-| Pontos pretos por NaN, limite em ±65000 | Novo: `vka_nanfix.h`, ligado no driver da Arm | Avançado › Black dot fix, `DM_VK_NAN_FIX=0` |
+| Pontos pretos por NaN, limite em ±65000 | Novo: `vka_nanfix.h`, ligado no driver da Arm. Nos jogos em que o X6 não precisou dele (Sword, Shield, Let's Go, Arceus), só no que o shader grava: em cada leitura de textura ele pesa em todo pixel; Scarlet e Violet seguem com os dois | Avançado › Black dot fix, `DM_VK_NAN_FIX=0` |
 | Threads fora dos núcleos fracos; clock ilegível no HyperOS | Novo: núcleo forte medido pela capacidade (`cpu_place.h`); ligado de fábrica no MT6897 e no MT6896 | Use fast cores; `DM_CPU_NO_LITTLE=0` |
 | Barreira estreita entre passes que só desenham (GPU 42 → 35 ms no Sword) | Novo: `DM_VK_BAR_PASS` (`vka_gbar.h`, vkpb). O fim do passe segura só os fragmentos do seguinte; antes segurava tudo | Avançado › Overlap render passes, `DM_VK_BAR_PASS=0` |
 | Cópias pequenas dentro do passe (`DM_GR_CBFWD`, cerca de 220 por quadro na Wild Area) | Novo: `DM_VK_COPY_DEFER`. A cópia entra na fila das atualizações de constantes e atravessa os passes sem barreira | Avançado › Keep small copies in the pass, `DM_VK_COPY_DEFER=0` |

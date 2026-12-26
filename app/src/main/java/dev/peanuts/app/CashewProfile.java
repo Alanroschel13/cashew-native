@@ -26,6 +26,10 @@ final class CashewProfile {
         return "0100ABF008968000".equalsIgnoreCase(id) || "01008DB008C2C000".equalsIgnoreCase(id);
     }
 
+    static boolean paldea(String id) {   // Scarlet and Violet
+        return "0100A3D008C5C000".equalsIgnoreCase(id) || "01008F6008C5E000".equalsIgnoreCase(id);
+    }
+
     /** The game options (game.tsv `option` rows) that start on */
     static boolean option(String env) { return "DM_CASHEW_LIGHT_SHADOWS".equals(env) || "DM_CASHEW_NEAR_SPAWN".equals(env); }
 
@@ -35,6 +39,9 @@ final class CashewProfile {
     static void defaults(Map<String, String> env, String id, boolean x6) {
         if (!x6 || !supported(id)) return;
         env.putIfAbsent("DM_VK_PSO_SLOTS", "3");
+        // The NaN fix on every texture read costs each pixel several vector operations a read. X6 Native needed it in Scarlet and Violet only: the others keep the
+        // guard on what a shader writes
+        if (!paldea(id)) env.putIfAbsent("DM_VK_NAN_FIX", "1");
         if (letsGo(id)) {
             env.putIfAbsent("DM_VK_CHUNK_PASS", "0");
             env.putIfAbsent("PN_LOCK_SPIN", "40");

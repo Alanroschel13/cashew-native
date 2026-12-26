@@ -466,7 +466,7 @@ DM_VK_NANSCAN_DUMP	developer	Diagnostics			text			both
 DM_VK_NANSCAN_FS	developer	Diagnostics			text			both						
 DM_VK_NANSCAN_SERIAL	developer	Diagnostics			text			both						
 DM_VK_NANSCAN_STEP	developer	Diagnostics			text			both						
-DM_VK_NAN_FIX	advanced	Graphics	Black dot fix	black dots or blocks, or dotted clothes, show on a Mali GPU	choice	Off=0;What shaders write=1;Writes and texture reads=2	Writes and texture reads with Arm's own driver, off elsewhere	both	Not measured on a phone yet.					
+DM_VK_NAN_FIX	advanced	Graphics	Black dot fix	black dots or blocks, or dotted clothes, show on a Mali GPU	choice	Off=0;What shaders write=1;Writes and texture reads=2	Writes and texture reads with Arm's own driver (What shaders write in Sword, Shield, Let's Go and Arceus on the Dimensity 8300), off elsewhere	both	Not measured on a phone yet.					
 DM_VK_NDSR	developer	Graphics			text			both						
 DM_VK_NDSR_INPUT	developer	Graphics			text			both						
 DM_VK_NDSR_SHARP	developer	Graphics			text			both						
