@@ -24,6 +24,11 @@ int main(void) {
     vke_free(&l, 7, 9);
     CHECK(vke_free(&l, 7, 9) == -2 && vke_free(&l, 8, 2) == -2 && l.used == 23, "a double free or a range inside a free extent is refused, used unchanged (%u)", l.used);
     vke_free(&l, 0, 7); vke_free(&l, 16, 16); CHECK(vke_empty(&l) && l.nf == 1, "freed in any order, merged");
+    {   // vke_low (DM_VK_IMG_AHEAD): no free extent of n units, however much is free in pieces
+        CHECK(!vke_low(&l, UNITS) && vke_low(&l, UNITS + 1), "an empty block has all its units in one piece");
+        int64_t p = vke_alloc(&l, 8, 1), q = vke_alloc(&l, 1, 1); vke_free(&l, (uint32_t)p, 8);
+        CHECK(!vke_low(&l, UNITS - 9) && vke_low(&l, UNITS - 8), "the largest piece counts, not the sum"); vke_free(&l, (uint32_t)q, 1);
+    }
     // random sizes and alignments, random order
     int n = 0; srand(7); uint64_t used = 0;
     for (int step = 0; step < 300000; step++) {

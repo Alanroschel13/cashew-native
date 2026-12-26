@@ -220,8 +220,8 @@ static void ref_shapes(void) {
     static const int formats[] = {0x01, 0x0D, 0x25, 0x29, 0x2E, 0x19, 0x42, 0x44, 0x82, 0x85};
     static const int targets[] = {0, 1, 2, 3, 4, 7, 8, 9};
     unsigned cases = 0;
-    for (int pass = 0; pass < 2; pass++) {   // pass 0: the band walk for every level; pass 1: the default threshold (the random levels fall on both sides of it)
-    nvn_band_min_bytes = pass ? NVN_BAND_MIN_BYTES : 0;
+    for (int pass = 0; pass < 3; pass++) {   // pass 2: whole GOBs through a local copy (nvn_gob_bulk); pass 0: the band walk for every level; pass 1: the default threshold (the random levels fall on both sides of it)
+    nvn_band_min_bytes = pass ? NVN_BAND_MIN_BYTES : 0; nvn_gob_bulk = pass == 2;
     for (int sw2 = 0; sw2 < 2; sw2++) {
         nvn_gob_switch2 = sw2;
         for (unsigned i = 0; i < 1200; i++) {
@@ -251,7 +251,7 @@ static void ref_shapes(void) {
         }
     }
     }
-    nvn_band_min_bytes = NVN_BAND_MIN_BYTES;
+    nvn_band_min_bytes = NVN_BAND_MIN_BYTES; nvn_gob_bulk = 0;
     nvn_gob_switch2 = 0;
     CHECK(cases > 1000, "R only %u cases ran", cases);
     printf("  R %u cases: rows walked a GOB row at a time equal the segment walk it replaced, both directions, both GOB orders, whole buffers (untouched bytes too)\n", cases);

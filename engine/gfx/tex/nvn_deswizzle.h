@@ -28,6 +28,9 @@ extern int nvn_gob_switch2;
 // A variable only so that the unit test and its benchmark can move it; nothing else sets it.
 #define NVN_BAND_MIN_BYTES (512u * 1024)   // AYN Thor big core: the band walk wins from 512 KiB (x1.26 to x1.97), at 256 KiB it is level (x0.85 to x1.11)
 extern uint32_t nvn_band_min_bytes;
+// 1: a level is read a whole GOB (512 bytes) at a time into a local copy, and the rows are taken from that (deswizzle only). For storage in uncached memory, Android's dma-buf pools on a
+// Mali GPU, where each load goes to DRAM and 16-byte pieces come at about 170 MB/s. In ordinary memory it is no gain. The Vulkan replay sets it (DM_VK_TEX_BULK)
+extern int nvn_gob_bulk;
 uint64_t nvn_bl_offset(uint32_t x, uint32_t y, uint32_t z, uint32_t row_bytes, uint32_t rows, unsigned tileH, unsigned tileD);
 
 int nvn_deswizzle_geom(const nvn_texdesc *d, unsigned level, unsigned layer,

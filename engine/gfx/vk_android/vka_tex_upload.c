@@ -464,8 +464,10 @@ static int upload_mt(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *
         uint32_t w = im->w >> lv ? im->w >> lv : 1, h = im->h >> lv ? im->h >> lv : 1, z = is3d ? (im->depth >> lv ? im->depth >> lv : 1) : 1;
         total += (uint64_t)((w + f->bw - 1) / f->bw) * f->bpb * ((h + f->bh - 1) / f->bh) * z * im->layers;
     }
-    int minb = VKA_ENV("DM_VK_UPLOAD_MT_MIN", 256 << 10);
-    if (total < (uint64_t)(minb > 0 ? minb : 1) || npieces > 4096 || VKA_ENV("DM_VK_UPLOAD_MT", 3) <= 0) return 0;
+    // DM_VK_TEX_BULK: the storage is slow to read, and most of the time is spent waiting for it, so smaller textures and smaller parts are worth the helpers' wake-up
+    int bulk = __atomic_load_n(&nvn_gob_bulk, __ATOMIC_RELAXED), minb = VKA_ENV("DM_VK_UPLOAD_MT_MIN", 0);
+    if (minb <= 0) minb = bulk ? 32 << 10 : 256 << 10;
+    if (total < (uint64_t)minb || npieces > 4096 || VKA_ENV("DM_VK_UPLOAD_MT", 3) <= 0) return 0;
     typedef struct { vka_span s; uint8_t *g; uint32_t lv, ly, w, h, z, bx, by; size_t pitch; _Atomic int bad; } piece_t;
     piece_t *pc = malloc(npieces * sizeof *pc); up_part *parts = NULL; uint32_t np = 0, cap = 0;
     if (!pc) return 0;
@@ -478,8 +480,9 @@ static int upload_mt(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *
         for (uint32_t ly = 0; ly < im->layers; ly++, k++) {
             piece_t *q = &pc[k]; *q = (piece_t){{0}, NULL, lv, ly, w, h, z, bx, by, pitch, 0};
             if (!up_stage(f, bx, by * z, 16, &q->s, &q->g)) goto cut;   // (no scratch: as the serial path, the pieces before it are uploaded)
-            // Runs of block rows of at least ~64 KB (all slices of a 3D level in each)
-            uint32_t per = (uint32_t)((65536 + pitch * z - 1) / (pitch * z)); if (!per) per = 1;
+            // Runs of block rows of at least ~64 KB (16 KB with DM_VK_TEX_BULK; all slices of a 3D level in each)
+            size_t run = bulk ? 16384 : 65536; uint32_t per = (uint32_t)((run + pitch * z - 1) / (pitch * z)); if (!per) per = 1;
+            if (bulk) per = (per + 7) & ~7u;   // (whole GOB rows: a GOB split between two parts would be read twice)
             for (uint32_t y = 0; y < by; y += per) {
                 if (np == cap) { cap = cap ? cap * 2 : 64; up_part *n2 = realloc(parts, cap * sizeof *parts); if (!n2) { for (uint32_t j = 0; j <= k; j++) up_stage_drop(f, pc[j].g); free(pc); free(parts); return 0; } parts = n2; }
                 parts[np++] = (up_part){d, t->mem, q->g, pitch, lv + im->base, ly, y, y + per < by ? y + per : by, &q->bad, f->bc ? f : NULL, q->s.ptr, bx, by, z};
@@ -510,6 +513,7 @@ void upload(vka_img *im, const tex_t *t, VkCommandBuffer cb) {   // (callers hol
     // the storage's texels are the texture's size: a scaled image is made 1x first (vka_resscale.inc); when that cannot be done now, the upload is left out
     if (im->rsc && rs_set_locked(im, cb, 0, RS_WHY_UPLOAD, 0) <= 0) { vka_rs_st.skip++; VRED_ONCE("res scale: an upload into scaled texture serial %llu was left out (it could not be made 1x then)", (unsigned long long)im->serial); return; }
     if (im->m.z) img_own(im, cb);   // a CPU write into a zero-shared image's storage (vka_tex_prepare): memory of its own before the upload
+    __atomic_store_n(&nvn_gob_bulk, VKA_ENV("DM_VK_TEX_BULK", 0) != 0, __ATOMIC_RELAXED);   // (nvn_deswizzle.h)
     uint64_t t0 = now_ns(), nb = 0; upload_(im, t, cb, &nb);
     atomic_fetch_add_explicit(&g_up_ns, now_ns() - t0, memory_order_relaxed); atomic_fetch_add_explicit(&g_up_bytes, nb, memory_order_relaxed);
 }

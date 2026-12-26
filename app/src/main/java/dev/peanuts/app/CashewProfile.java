@@ -54,6 +54,9 @@ final class CashewProfile {
         if (galar(id)) {   // Motostoke: 20 us of every draw outside the draw itself, and 62 texture copies a frame with a full wait each; in no other game's log
             env.putIfAbsent("DM_NVN_CMD_SHADOW", "1");   // nvn_cmdshadow.h
             env.putIfAbsent("DM_VK_COPY_RUN", "1");   // vka_copyrun.h
+            // new textures stopped a frame for 55 to 330 ms
+            env.putIfAbsent("DM_VK_TEX_BULK", "1");   // nvn_deswizzle.h nvn_gob_bulk
+            env.putIfAbsent("DM_VK_IMG_AHEAD", "1");   // vka_imgmem.c
         }
         if (letsGo(id)) {
             env.putIfAbsent("DM_VK_CHUNK_PASS", "0");

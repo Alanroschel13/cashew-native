@@ -16,6 +16,7 @@ static inline int vke_init(vke_list *l, uint32_t units) {
 }
 static inline void vke_fini(vke_list *l) { free(l->f); memset(l, 0, sizeof *l); }
 static inline int vke_empty(const vke_list *l) { return l->used == 0; }
+static inline int vke_low(const vke_list *l, uint32_t n) { for (uint32_t i = 0; i < l->nf; i++) if (l->f[i].n >= n) return 0; return 1; }   // no free extent of n units
 static inline int vke_room(vke_list *l) {   // room for one more extent
     if (l->nf < l->cap) return 1;
     vke_ext *g = realloc(l->f, 2 * (size_t)l->cap * sizeof *g); if (!g) return 0;

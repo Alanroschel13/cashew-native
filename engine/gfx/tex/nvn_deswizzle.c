@@ -10,6 +10,19 @@
 
 int nvn_gob_switch2;   // see nvn_deswizzle.h
 uint32_t nvn_band_min_bytes = NVN_BAND_MIN_BYTES;   // see nvn_deswizzle.h
+int nvn_gob_bulk;   // see nvn_deswizzle.h
+
+// One GOB out of the storage with the widest loads there are: 32 bytes each on arm64 (LDNP: no hint that the lines will be read again)
+static inline void gob_read(uint8_t *restrict to, const uint8_t *restrict from) {
+#if defined(__aarch64__)
+    for (int i = 0; i < 512; i += 128)
+        __asm__ volatile("ldnp q0, q1, [%1]\n\tldnp q2, q3, [%1, #32]\n\tldnp q4, q5, [%1, #64]\n\tldnp q6, q7, [%1, #96]\n\t"
+                         "stp q0, q1, [%0]\n\tstp q2, q3, [%0, #32]\n\tstp q4, q5, [%0, #64]\n\tstp q6, q7, [%0, #96]"
+                         : : "r"(to + i), "r"(from + i) : "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "memory");
+#else
+    memcpy(to, from, 512);
+#endif
+}
 
 static uint32_t gob_off(uint32_t x, uint32_t y) {
     if (nvn_gob_switch2) return (x % 64 / 32) * 256 + (y % 8 / 4) * 128 + (x % 32 / 16) * 64 + (y % 4 / 2) * 32 + (y % 2) * 16 + x % 16;
@@ -62,6 +75,28 @@ static int move(const nvn_texdesc *d, unsigned level, unsigned layer, uint8_t *b
     const uint16_t *kox = nvn_gob_switch2 ? kox2 : kox1, *koy = nvn_gob_switch2 ? koy2 : koy1;
     uint32_t bh = 1u << th, bd = 1u << td;
     uint64_t block = 512ull * bh * bd, gobs_x = (uint64_t)(lb + 63) >> 6, blocks_y = ((uint64_t)rows + 8 * bh - 1) >> (3 + th);
+    if (to_linear && __atomic_load_n(&nvn_gob_bulk, __ATOMIC_RELAXED)) {   // a GOB at a time through a local copy, for every size of level
+        uint32_t end = y1 < rows ? y1 : rows, cols = (row_bytes + 63) >> 6; _Alignas(64) uint8_t tmp[512];
+        for (uint32_t z = 0; z < slices; z++) {
+            uint64_t zb = (uint64_t)(z >> td) * gobs_x * blocks_y * block + (uint64_t)(z & (bd - 1)) * bh * 512;
+            for (uint32_t band = y0 & ~7u; band < end; band += 8) {
+                uint32_t k0 = band < y0 ? y0 - band : 0, k1 = end - band < 8 ? end - band : 8;
+                const uint8_t *gob = bl + zb + (uint64_t)(band >> (3 + th)) * gobs_x * block + (uint64_t)((band & (8 * bh - 1)) >> 3) * 512;
+                uint8_t *dst = lin + ((size_t)z * rows + band) * pitch;
+                for (uint32_t c = 0; c < cols; c++, gob += block, dst += 64) {
+                    uint32_t width = row_bytes - (c << 6) < 64 ? row_bytes - (c << 6) : 64; const uint8_t *s = gob;
+                    if (width * (k1 - k0) > 128) { gob_read(tmp, gob); s = tmp; }   // (fewer bytes: the pieces themselves)
+                    for (uint32_t k = k0; k < k1; k++) {
+                        const uint8_t *r = s + koy[k]; uint8_t *px = dst + (size_t)k * pitch;
+                        if (width == 64) { for (int q = 0; q < 4; q++) memcpy(px + q * 16, r + kox[q], 16); continue; }
+                        uint32_t q = 0; for (; q * 16 + 16 <= width; q++) memcpy(px + q * 16, r + kox[q], 16);
+                        if (width & 15) memcpy(px + q * 16, r + kox[q], width & 15);
+                    }
+                }
+            }
+        }
+        return 0;
+    }
     // A small level stays in the cache and the straight row walk is faster there (measured on the Thor: the band walk was 0.6 times as fast for 64 KB levels, 1.2 to 1.7 times for 512 KB and up)
     if ((uint64_t)row_bytes * rows * slices < nvn_band_min_bytes) {
         for (uint32_t z = 0; z < slices; z++) {

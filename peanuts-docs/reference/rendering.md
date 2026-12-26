@@ -2431,8 +2431,15 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 ### Record reading and texture copies in a city of Sword and Shield (Android)
 
 - **Symptom:** Pokémon Sword at 17 to 25 fps in Motostoke on a Mali-G615, with the Wild Area at 30. The replay thread records 41 ms a frame for 1,420 draws, 30 ms of it outside the draws themselves (about 20 us a draw, in every scene of the game; about 1 us in Scarlet and Arceus). The GPU takes 32 to 38 ms, 5.9 ms of it in 62 buffer / texture copies.
-- **Cause:** suspected, not proven: the game's command memory lies in a pool the GPU was given, which Arm's driver has from the uncached dma-buf heap (`vka_fd_alias.h`), so the replay reads each command record with uncached loads. Each buffer / texture copy was followed by a full barrier.
+- **Cause:** the game's command memory lies in a pool the GPU was given, which Arm's driver has from the uncached dma-buf heap (`vka_fd_alias.h`), so the replay reads each command record with uncached loads. Each buffer / texture copy was followed by a full barrier.
 - **Fix:** the records of a grant are kept in ordinary memory at the same offset (`DM_NVN_CMD_SHADOW`, `engine/gfx/nvn/nvn_cmdshadow.h`). Copies that follow each other and touch nothing of each other share one barrier (`DM_VK_COPY_RUN`, `vka_copyrun.h`). Both are off by default: the launcher turns them on for Sword and Shield on the POCO X6 Pro. The `pace records` log line gives the time of a header read and of each kind of record, which proves or refutes the cause.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Measured there: 13.9 ms of recording a frame at 1,485 draws, from about 41 ms.
+
+### Stops when new textures appear in Sword and Shield (Android)
+
+- **Symptom:** Pokémon Sword at 30 fps on a Mali-G615 with single frames of 55 to 330 ms (528 ms at a change of place). The `[longframe]` lines of these frames have 12 to 259 new images: 17 textures of 2.3 MB took 78.9 ms, 15.9 ms of it their upload.
+- **Cause:** measured: the uploads run at 130 to 200 MB/s, which is what 16-byte loads from an uncached pool give, and textures under 256 KiB were read by the replay thread alone. Suspected, not proven: the time outside the uploads (up to 63 ms, nearly all of it processor time) is the driver clearing a new 64 MiB image memory block in the frame that needs it.
+- **Fix:** the storage is read a whole GOB at a time with 32-byte loads, and the helper threads take textures from 32 KiB on (`DM_VK_TEX_BULK`). The next image memory block is made by a helper thread before it is needed (`DM_VK_IMG_AHEAD`). Both are off by default: the launcher turns them on for Sword and Shield on the POCO X6 Pro. The `image memory: a 64 MiB block in ... ms` log lines prove or refute the second cause.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not yet measured on the phone.
 
 ### A render pass and two waits for every transform feedback capture (Android)

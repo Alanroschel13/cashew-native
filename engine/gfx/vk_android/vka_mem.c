@@ -464,6 +464,7 @@ static void copy_readable(uint8_t *to, uintptr_t lo, const prun *r, int n) {   /
 // holds that lock while it waits for the tracker (nvn_dirty_protect). Pokemon Pokopia stopped there, every thread and the log with it. prefault_line logs after the swap
 static uint64_t g_pf_ns, g_pf_bytes; static int g_pf_nlog, g_pf_refused;
 static void prefault_line(void) {
+    if (V.fd_alias && vka_fd_route == VKA_FD_HEAP) return;   // (prefault does nothing there: a line for every pool given to the GPU said 0.0 MiB)
     static int nr; if (g_pf_refused && !nr++) VLOG("placed memory: MADV_POPULATE_READ refused (errno %d): pages touched one by one", g_pf_refused);
     if (g_pf_nlog < 4 || !(g_pf_nlog & 255)) VLOG("placed memory: %.1f MiB faulted in so far, %.1f ms", g_pf_bytes / 1048576.0, g_pf_ns / 1e6); }   // (caller holds g_pl)
 static void prefault(uintptr_t lo, uintptr_t hi) {

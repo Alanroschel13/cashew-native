@@ -9,15 +9,19 @@
 // Bananza: 8.07 GB RSS, killed at about 9.2 GB); an earlier version rounded every image up to a power of two (a third more for mipped textures, up to half for 8-16 MiB ones).
 // Lifetime: as before, an image's memory is given back in img_destroy, which runs once the GPU is done with the image (vka_after), after vkDestroyImage. A block with no image
 // left is freed, except one empty block a memory type keeps for the next images. The 64 MiB vkAllocateMemory runs outside the lock (other threads' allocations and frees go on).
+// DM_VK_IMG_AHEAD=1 (live, default 0): a helper thread (vk-imgmem) makes the next block while the present ones still have room (vke_low), so the replay thread does not stop
+// for the driver to find and clear 64 MiB in the frame whose texture no longer fits. At most one block more than before
 // Large never-written GPU-content images instead alias one zeroed allocation per create info (vka_imem_bind_zero; vka_tex.c "Zero-shared images")
 #include "vka.h"
 #include "vka_extents.h"
 #include "vka_zshare.h"
 #include "vka_imgfam.h"   // image families (vka_imem_bind_fam)
 #include <stdlib.h>
+#include <time.h>
 
 #define UNIT 256ull
 #define BLOCK (64ull << 20)
+#define AHEAD_MIN (16ull << 20)              // DM_VK_IMG_AHEAD: the next block is made when no block has this much in one piece
 #define VKA_IMEM_MAX (4ull << 20)            // images of at least 4 MiB keep their own allocation
 typedef struct iblock { struct iblock *next; VkDeviceMemory dm; uint32_t type; vke_list free; } iblock;
 static iblock *g_blocks[VK_MAX_MEMORY_TYPES];
@@ -53,6 +57,41 @@ static int take(iblock *b, uint32_t n, uint32_t al, const VkMemoryRequirements *
     return 1;
 }
 
+static uint64_t mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
+static iblock *block_new(uint32_t type, int ahead) {   // a block with nothing in it, not listed yet; NULL: not allocated
+    iblock *nb = calloc(1, sizeof *nb);
+    if (!nb) return NULL;
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = BLOCK, .memoryTypeIndex = type};
+    uint64_t t0 = mono();
+    if (!vke_init(&nb->free, (uint32_t)(BLOCK / UNIT)) || vk.vkAllocateMemory(V.dev, &ai, NULL, &nb->dm)) { vke_fini(&nb->free); free(nb); return NULL; }
+    nb->type = type;
+    static _Atomic int n; if (atomic_fetch_add(&n, 1) < 48) VLOG("image memory: a 64 MiB block in %.1f ms, %s", (mono() - t0) / 1e6, ahead ? "ahead of its use" : "while a frame waited for it");
+    return nb;
+}
+static pthread_cond_t g_acv = PTHREAD_COND_INITIALIZER; static int g_ahead = -1, g_ahead_th;   // (under g_imu) the type a block is wanted for, -1: none; the thread: 0 none, 1 running, -1 refused
+static int low(uint32_t type) {   // (under g_imu) no block of the type has AHEAD_MIN bytes in one piece
+    for (iblock *b = g_blocks[type]; b; b = b->next) if (!vke_low(&b->free, (uint32_t)(AHEAD_MIN / UNIT))) return 0;
+    return 1;
+}
+static void *ahead_main(void *a) {
+    (void)a; pthread_setname_np(pthread_self(), "vk-imgmem");
+    pthread_mutex_lock(&g_imu);
+    for (;;) {
+        while (g_ahead < 0) pthread_cond_wait(&g_acv, &g_imu);
+        uint32_t type = (uint32_t)g_ahead; iblock *nb = NULL;
+        if (low(type)) {
+            pthread_mutex_unlock(&g_imu); nb = block_new(type, 1); pthread_mutex_lock(&g_imu);
+            if (nb) { nb->next = g_blocks[type]; g_blocks[type] = nb; S.blocks++; } else { S.fail++; g_ahead_th = -1; pthread_mutex_unlock(&g_imu); return NULL; }   // (no memory to spare: blocks are made when needed, as before)
+        }
+        g_ahead = -1;
+    }
+}
+static void ahead(uint32_t type) {   // (under g_imu) an image was put in a block of this type
+    if (g_ahead >= 0 || g_ahead_th < 0 || !VKA_ENV("DM_VK_IMG_AHEAD", 0) || !low(type)) return;
+    if (!g_ahead_th) { pthread_t th; if (pthread_create(&th, NULL, ahead_main, NULL)) { g_ahead_th = -1; return; } pthread_detach(th); g_ahead_th = 1; }
+    g_ahead = (int)type; pthread_cond_signal(&g_acv);
+}
+
 // The image's memory (type: the memory type the caller picked from mr's memoryTypeBits): space in a block, or a dedicated allocation as before; bound to the image.
 // VK_SUCCESS, or the Vulkan error with nothing allocated
 VkResult vka_imem_bind(VkImage img, uint32_t type, const VkMemoryRequirements *mr, vka_imem *m) {
@@ -63,18 +102,16 @@ VkResult vka_imem_bind(VkImage img, uint32_t type, const VkMemoryRequirements *m
     pthread_mutex_lock(&g_imu);
     int got = 0;
     for (iblock *b = g_blocks[type]; b && !got; b = b->next) got = take(b, n, al, mr, m);
+    if (got) ahead(type);
     pthread_mutex_unlock(&g_imu);
     if (!got) {   // a new block, allocated without the lock; another thread may have added one meanwhile, which is tried first
-        iblock *nb = calloc(1, sizeof *nb);
-        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = BLOCK, .memoryTypeIndex = type};
-        int ok = nb && vke_init(&nb->free, (uint32_t)(BLOCK / UNIT)) && !vk.vkAllocateMemory(V.dev, &ai, NULL, &nb->dm);
-        if (nb && !ok) nb->dm = VK_NULL_HANDLE;
+        iblock *nb = block_new(type, 0); int ok = nb != NULL;
         pthread_mutex_lock(&g_imu);
         for (iblock *b = g_blocks[type]; b && !got; b = b->next) got = take(b, n, al, mr, m);
-        if (!got && ok) { nb->type = type; nb->next = g_blocks[type]; g_blocks[type] = nb; S.blocks++; got = take(nb, n, al, mr, m); nb = NULL; }
+        if (!got && ok) { nb->next = g_blocks[type]; g_blocks[type] = nb; S.blocks++; got = take(nb, n, al, mr, m); nb = NULL; }
         if (!ok) S.fail++;
         pthread_mutex_unlock(&g_imu);
-        if (nb) { if (nb->dm) vk.vkFreeMemory(V.dev, nb->dm, NULL); vke_fini(&nb->free); free(nb); }   // not needed (another thread's block had room) or not allocated
+        if (nb) { vk.vkFreeMemory(V.dev, nb->dm, NULL); vke_fini(&nb->free); free(nb); }   // not needed (another thread's block had room)
         if (!got) return dedicated(img, type, mr, m);   // the block could not be allocated: this image as before
     }
     VkResult r;

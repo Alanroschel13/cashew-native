@@ -43,6 +43,10 @@ final class MaliRows {
                     "Less processor work in the cities of Pokémon Sword and Shield. Uses up to 96 MB. From the next start."));
             add.accept(row(a, g, done, "🗂️", "Join texture copies", "DM_VK_COPY_RUN", new String[] {"Off", "On"}, new String[] {"0", "1"},
                     "Less waiting on the GPU in the cities of Pokémon Sword and Shield. Turn off if textures look wrong. From the next start."));
+            add.accept(row(a, g, done, "🧱", "Fast texture loading", "DM_VK_TEX_BULK", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Shorter stops when new places and characters appear in Pokémon Sword and Shield. From the next start."));
+            add.accept(row(a, g, done, "📦", "Texture memory ready ahead", "DM_VK_IMG_AHEAD", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Takes memory for textures before a frame needs it. Uses up to 64 MB more. From the next start."));
         }
     }
 
