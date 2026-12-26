@@ -168,7 +168,6 @@ public final class Themes {
     }
 
     private static int markOf(Context c) {
-        String k = current(c);
         return dev.peanuts.app.R.drawable.pn_icon_graphite;
     }
 

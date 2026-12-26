@@ -76,7 +76,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('Haptics.Word.DONE', nut)
         self.assertIn('float fall = shells - KERNELS_LATER_MS;', nut, 'at the end the halves fall first, the kernels a moment after them')
         art = src(UI / 'PeanutArt.java')
-        self.assertIn('void draw(Canvas c, float crackT, float swing, float deg, int alpha, float shellDrop, float dropTop, float dropBottom) {', art)
+        self.assertIn('void draw(Canvas c, float progress, float swing, float deg, int alpha, float fade, float top, float bottom) {', art)
         self.assertNotIn('class Rail', page, 'no list of steps at the side')
 
     def test_file_access_first(self):

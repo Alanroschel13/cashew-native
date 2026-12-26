@@ -98,7 +98,7 @@ class SettingsAndFeedUi(unittest.TestCase):
     def test_every_file_question_has_a_way_on(self):
         """A file that cannot be used is no dead end: another file, the app's update, peanuts-kits, or the wait for the running game"""
         f = read_ui('KitFile.java')
-        for word in ('"Pick another file"', '"Try again"', '"Open peanuts-kits"', '"Add to the mod"', '"Install when it closes"', '"Update the app"'):
+        for word in ('"Pick another file"', '"Try again"', '"Open the kit catalog"', '"Add to the mod"', '"Install when it closes"', '"Update the app"'):
             self.assertIn(word, f)
         install = f[f.index('        private void install(File f'):]
         self.assertLess(install.index('Installer.gameRunning(app)'), install.index('CompanionPort.install('), 'a running game is waited for before anything is installed')

@@ -229,6 +229,13 @@ public final class KitsPage extends Activity {
         file = new Tile("folder", "Import a file", v -> KitFile.pick(this, companions, null, this::load));
         all = new Tile("sync", "Update all", v -> { if (KitWork.run(companions) != null) KitWork.stop(companions); else updateAll(); });
         file.say("Import a file", companions ? ".dsmod.zip" : ".pnk or older .zip", 0, false, -1);
+        if (!companions && PnkFeedClient.DEFAULT_BASE_URL.equals(PnkFeedClient.baseUrl(this))) {
+            LinearLayout local = new LinearLayout(this);
+            local.setOrientation(LinearLayout.VERTICAL);
+            PUi.add(local, file, 0);
+            PUi.add(local, PUi.small(this, "Kits are included with Cashew Native. Import a file to add another kit."), 8);
+            return local;
+        }
         Tile[] t = {check, download, file, all};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);

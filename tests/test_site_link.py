@@ -34,7 +34,7 @@ class SiteJvm(unittest.TestCase):
 class Wiring(unittest.TestCase):
     def test_off_by_default(self):
         g = read(REPO / 'app/build.gradle')
-        self.assertIn("def nxSiteLink = providers.gradleProperty('nxSiteLink').getOrElse('false').toBoolean()", g)
+        self.assertIn("def nxSiteLink = false", g)
         self.assertIn("buildConfigField 'boolean', 'NX_SITE_LINK', \"$nxSiteLink\"", g)
         self.assertIn('static boolean on() { return BuildConfig.NX_SITE_LINK; }', read(APP / 'SiteLink.java'))
         self.assertIn('if (!on() || !user(uid) ||', read(APP / 'SiteLink.java'), 'linked() is false when the build has no site link')
@@ -77,10 +77,10 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (can(a, d.uid)) sheet(a, d);', send, 'a linked user gets the sheet as before')
         self.assertIn('else SiteLink.link(a, d.uid, LINK_FIRST, () -> { if (!a.isFinishing() && !a.isDestroyed()) sheet(a, d); });', send,
                       'an unlinked one links, then the sheet opens for the same draft')
-        self.assertIn('"Link this user to peanuts-native.dev to send reports. It takes one sign-in."', send)
+        self.assertIn('"Link this user to offline reports to send reports. It takes one sign-in."', send)
         self.assertIn('static void link(Activity a, String uid, String intro, Runnable done)', link)
         self.assertIn('UI.post(() -> { d.dismiss(); done.run();', link, 'done runs only when the token came')
-        self.assertNotIn('Link this user to peanuts-native.dev first', main, 'no dead end in Send log')
+        self.assertNotIn('Link this user to offline reports first', main, 'no dead end in Send log')
         for f in ('SiteReports.java', 'ExitWatch.java', 'MainActivity.java'):
             self.assertNotIn('SiteSend.sheet(', read(APP / f), f + ' opens Send report through SiteSend.open')
         self.assertNotIn('SiteSend.sheet(', read(REPO / 'app/src/main/java/dev/peanuts/ingame/PeanutsTab.java'))

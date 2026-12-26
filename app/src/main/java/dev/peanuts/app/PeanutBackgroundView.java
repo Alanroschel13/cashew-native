@@ -103,7 +103,7 @@ public final class PeanutBackgroundView extends View implements Choreographer.Fr
     private Bitmap banana() {
         if (banana == null) {
             int px = Math.max(1, Math.round(PeanutGrid.TILE_DP * density));
-            Drawable d = getContext().getDrawable(R.drawable.ic_peanut);
+            Drawable d = getContext().getDrawable(R.drawable.ic_cashew);
             banana = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
             d.setBounds(0, 0, px, px);
             d.draw(new Canvas(banana));

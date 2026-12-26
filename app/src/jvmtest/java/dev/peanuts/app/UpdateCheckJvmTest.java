@@ -251,7 +251,7 @@ public final class UpdateCheckJvmTest {
         UpdateCheck.Update all = UpdateCheck.pickAll(Arrays.asList(chan.subList(0, 1), chan.subList(1, 2)), p11, false);
         eq("v0.1.11.1", all == null ? null : all.tag(), "PEANUTS: pickAll passes beta on");
         // the kits release (tag "kits", a pre-release: build kits, manifests, mod kits) is never an app update, not even with Beta updates on and an .apk in it
-        UpdateCheck.Release kitsRel = rel("kits", false, true, apk("kits"), new UpdateCheck.Asset("kits-0.1.11.tsv", "https://github.com/igawa6/peanuts-native/releases/download/kits/kits-0.1.11.tsv", 900, "sha256:" + HEX));
+        UpdateCheck.Release kitsRel = rel("kits", false, true, apk("kits"), new UpdateCheck.Asset("kits-0.1.11.tsv", "https://github.com/Alanroschel13/cashew-native/releases/download/kits/kits-0.1.11.tsv", 900, "sha256:" + HEX));
         for (boolean beta : new boolean[] {true, false}) {
             eq(null, UpdateCheck.pick(Arrays.asList(kitsRel, rel("kits-0.2", false, true, apk("kits-0.2")), rel("modkits", false, true, apk("modkits")), rel("modkit-0100152000022000-ctgp", false, true, apk("modkit-0100152000022000-ctgp"))), p11, beta), "PEANUTS: kits (each line's) and mod kit releases, beta " + beta);
             UpdateCheck.Update withKits = UpdateCheck.pick(Arrays.asList(kitsRel, rel("v0.1.11.1", false, false, apk("v0.1.11.1"))), p11, beta);

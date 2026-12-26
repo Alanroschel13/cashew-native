@@ -37,7 +37,10 @@ final class MaliRows {
     private static Ui.Setting row(MainActivity a, Game g, Runnable done, String emoji, String title, String env, String[] names, String[] values, String note) {
         String own = AdvancedSettings.own(a, env, g.titleId), now = AdvancedSettings.effective(a, env, g.titleId);
         String[] labels = new String[names.length + 1];
-        labels[0] = "Auto";
+        java.util.Map<String, String> defaults = new java.util.HashMap<>();
+        CashewProfile.defaults(defaults, g.titleId, Prefs.strongByDefault());
+        int preset = java.util.Arrays.asList(values).indexOf(defaults.get(env));
+        labels[0] = preset < 0 ? "Auto" : "Auto · " + names[preset];
         System.arraycopy(names, 0, labels, 1, names.length);
         int at = own == null ? 0 : java.util.Arrays.asList(values).indexOf(own) + 1, shown = now == null ? 0 : java.util.Arrays.asList(values).indexOf(now) + 1;
         return new Ui.Setting(a, emoji, title, v -> new dev.peanuts.ui.Sheet(a).setTitle(title + " \u00b7 " + g.name).setSingleChoiceItems(labels, own != null && at == 0 ? -1 : at, (x, w) -> {

@@ -187,9 +187,9 @@ public final class RoomTxtJvmTest {
         eq(RoomTxt.decode(wire("v", "2", "n", "Kai")).titleId, null, "v2 without a title ID kept");
         eq(RoomTxt.decode(wire("v", "2", "t", MK8D)), null, "v2 without a name dropped");
 
-        // The service name: Peanuts- and 8 random hex digits, new each time
+        // The service name: Cashew- and 8 random hex digits, new each time
         String a = RoomTxt.newServiceName(), b = RoomTxt.newServiceName();
-        eq(a.matches("Peanuts-[0-9a-f]{8}"), true, "service name " + a);
+        eq(a.matches("Cashew-[0-9a-f]{8}"), true, "service name " + a);
         eq(a.equals(b), false, "a new name each start");
 
         // Addresses: IPv4 in the module's LAN scope only

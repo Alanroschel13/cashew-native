@@ -45,7 +45,7 @@ public final class FrontendEntryJvmTest {
         eq(false, FrontendEntry.isEntry(".x.nutshell.part"), "a part file is not an entry");
         // the text: the app's marker and the title ID
         String text = FrontendEntry.text(app, "0100f43008c44000");
-        eq("Peanuts Native dev.nxnative.android.peanuts\n0100F43008C44000\n", text, "two lines");
+        eq("Cashew Native dev.nxnative.android.peanuts\n0100F43008C44000\n", text, "two lines");
         eq(za, FrontendEntry.titleIdOfText(text, app), "the app's own text");
         eq(null, FrontendEntry.titleIdOfText(text, test), "another Peanuts app's text is not this app's: a sync leaves it");
         eq(za, FrontendEntry.titleIdOfText(text, null), "any Peanuts app's text starts its game (the launch checks Home's list)");

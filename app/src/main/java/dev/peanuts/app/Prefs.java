@@ -527,8 +527,7 @@ public final class Prefs {
         int v = of(c).getInt(gameKey("fps_cap", titleId), r != null ? r : dflt);
         return limited(titleId) ? capOf(v) : FrameRateCaps.targetCap(v, offeredCaps(c, titleId));
     }
-    /** The cap a game starts at on the Dimensity 8300 and 8200 (MT6897, MT6896) until the player picks one: 30 for the games that run between 30 and 60 there, whose
-     *  uneven frames look worse than an even 30 (X6 Native's Auto on these phones); 0: no default of the phone's own */
+    /** Default cap for the seven X6 titles until the player selects another rate. */
     static int phoneCap(String titleId) {
         return strongByDefault() && CashewProfile.supported(titleId) ? 30 : 0;
     }
