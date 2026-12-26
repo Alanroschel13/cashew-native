@@ -96,6 +96,43 @@ void crash_off(const char *tag, uint64_t a) {   // Also used by diag.c
     }
     else fprintf(stderr, " %s%s%#llx", tag, *tag ? "=" : "", a);
 }
+// A null access inside a game module (crash_null_detail): the objects one step behind the registers, and the instructions before the return addresses of the nearest callers. A game's own
+// allocator that ran dry hands its caller null, which writes to it with no check (Sword and Shield 1.3.2: a battle effect unpacked by main+0x1865410): the object's vtable and
+// fields tell which allocator it was and what it had left, the instructions how it was asked
+static int in_mod(uint64_t a) { return module_of((void *)(uintptr_t)a) != NULL; }
+static void crash_objects(const uint64_t *x, int n) {
+    uint64_t seen[16]; int ns = 0;
+    for (int i = 0; i < n; i++) {
+        uint64_t w[6]; if (x[i] < 0x100000000ull || (x[i] & 7) || plat_mem_read(x[i], w, sizeof w)) continue;
+        for (int k = 0; k < 6 && ns < 16; k++) {
+            uint64_t o[16]; int dup = 0;
+            if (w[k] < 0x100000000ull || (w[k] & 7) || in_mod(w[k])) continue;
+            for (int j = 0; j < ns; j++) dup |= seen[j] == w[k];
+            if (dup || plat_mem_read(w[k], o, sizeof o) || !in_mod(o[0])) continue;
+            seen[ns++] = w[k];
+            fprintf(stderr, "[dm] object [x%d+%#x]=%#llx:", i, k * 8, (unsigned long long)w[k]);
+            for (int j = 0; j < 16; j++) off("", o[j]);
+            fputc('\n', stderr);
+        }
+    }
+}
+static void crash_code_before(uint64_t ra) {
+    if ((ra & 3) || !in_mod(ra)) return;
+    fprintf(stderr, "[dm] code before"); off("", ra); fputc(':', stderr);
+    for (int i = -40; i < 4; i++) { uint32_t c; if (plat_mem_read(ra + (uint64_t)(int64_t)(i * 4), &c, 4)) fputs(" ?", stderr); else fprintf(stderr, " %08x", c); }
+    fputc('\n', stderr);
+}
+static void crash_null_detail(uint64_t addr, uint64_t pc, uint64_t fp, const uint64_t *x, int n) {
+    if (addr >= 0x1000 || !in_mod(pc)) return;
+    crash_objects(x, n);
+    crash_code_before(pc);
+    for (int i = 0; i < 4 && fp && !(fp & 7); i++) {
+        uint64_t w[2]; if (plat_mem_read(fp, w, sizeof w)) break;
+        crash_code_before(w[1]);
+        if (w[0] <= fp) break;
+        fp = w[0];
+    }
+}
 // Frame pointer backtrace: x29 chain [fp]=previous frame's fp, [fp+8]=return address; only 8-byte aligned, monotonically increasing frames are walked.
 // Each frame is read with vm_read_overwrite, which fails instead of faulting: code built without frame pointers keeps data in x29 (STEINS;GATE RE:BOOT's main+0x38921c: x29 = 0x430),
 // and a probe's backtrace there used to crash the host
@@ -270,6 +307,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc_) {
         fputc('\n', stderr);
     }
     dm_backtrace(PLAT_UC_FP(uc));
+    if (sig == SIGSEGV) { uint64_t x[29]; for (int i = 0; i < 29; i++) x[i] = PLAT_UC_X(uc, i); crash_null_detail((uint64_t)si->si_addr, PLAT_UC_PC(uc), PLAT_UC_FP(uc), x, 29); }
     // Both read the stack through the kernel, a word at a time: a stack overflow's sp lies at the end of its mapping, and a fault here would end the report before the thread dump
     // Stack scan: when the frame chain is broken (a return address was overwritten, pc = lr lands on garbage) the backtrace prints nothing; scan 512 words up from sp and list everything that resolves to a module / host symbol (nearest callers first)
     {   uint64_t sp = PLAT_UC_SP(uc);   // The frame just popped (when a return address was overwritten, the bad value and the leftovers of whatever overwrote it sit below sp)

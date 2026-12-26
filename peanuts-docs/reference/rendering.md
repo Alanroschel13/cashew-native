@@ -2455,7 +2455,7 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Symptom:** with the frame rate cap at 60, Pokémon Sword on a Mali-G615 runs at 40 to 50 fps in the field and 59 in light scenes.
 - **Cause:** measured: 18 to 23 ms of GPU time a frame, 12 to 15 ms of it in 1920x1080 passes, while the game's main thread needs about 7 ms. The automatic 3D scale (`DM_CASHEW_SCENE_SCALE`) had its limits for 30 fps, down over 31 ms and up under 19 ms, so it stood at 100 %.
 - **Fix:** with a cap over 30 its limits follow the cap (`hle_scenescale.c` `ss_check`), and it may go down to 50 %. At 30 it is as before.
-- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not yet measured on the phone.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Measured there at a 60 cap (0.2.3.21, 18 minutes): the field and small places mostly at 53 to 60 fps with GPU p50 12 to 16 ms, 40 to 50 before; the crowded places (300 to 1500 draws) still 30 to 45 fps at the 50 % scene, GPU p50 18 to 25 ms and about 19 to 27 ms of the game's own work.
 
 ### A render pass and two waits for every transform feedback capture (Android)
 
