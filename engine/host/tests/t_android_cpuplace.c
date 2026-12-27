@@ -18,6 +18,9 @@ int main(void) {
     CHECK(cpu_place(nocap, 4, 1, &f, &m) && f == 0x4 && m == 0x8);   // online, clock unreadable: strong
     nocap[3].online = 0; CHECK(cpu_place(nocap, 4, 1, &f, &m) && f == 0x4 && m == 0x4);
     cpu_fact none[2] = {{0, 1024, 1}, {0, 1024, 1}}; CHECK(!cpu_place(none, 2, 1, &f, &m));
+    CHECK(cpu_place(d8300, 8, 1, &f, &m) && cpu_place_small(8, f, m) == 0x0F);
+    CHECK(!cpu_place_small(2, 1, 2) && cpu_place_small(64, 1, 0) == ~1ull);
+    CHECK(cpu_place_ui(10, 10, "oid.cashew:game") && cpu_place_ui(11, 10, "RenderThread") && cpu_place_ui(12, 10, "hwuiTask1") && !cpu_place_ui(13, 10, "vk-present") && !cpu_place_ui(14, 10, "0x1001 main thr"));
     printf(g_bad ? "cpuplace: %d FAILED\n" : "cpuplace: OK\n", g_bad);
     return g_bad != 0;
 }

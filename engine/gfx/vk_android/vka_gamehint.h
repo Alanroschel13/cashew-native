@@ -18,6 +18,9 @@ static inline uint64_t gh_work(uint64_t wall, uint64_t acquire, uint64_t queue, 
     uint64_t w = acquire + queue + fences;
     return wall > 500000000ull || wall <= w ? 0 : wall - w;
 }
+// 1 when at least half of the last 30 frames were over the target; then the count starts again
+typedef struct { int n, over; } gh_late;
+static inline int gh_late_step(gh_late *l, int over) { l->over += over != 0; if (++l->n < 30) return 0; int r = l->over * 2 >= l->n; l->n = l->over = 0; return r; }
 // u[0..n) sorted by time, busiest first
 static inline void gh_sort(gh_use *u, int n) { for (int i = 1; i < n; i++) { gh_use x = u[i]; int j = i; for (; j > 0 && u[j - 1].ns < x.ns; j--) u[j] = u[j - 1]; u[j] = x; } }
 // The threads to have in the session: the presenting one, then the busy ones (guest threads only, busiest first) that ran at least 5 % of the window

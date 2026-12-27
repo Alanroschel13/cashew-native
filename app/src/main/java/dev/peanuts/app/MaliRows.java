@@ -51,6 +51,14 @@ final class MaliRows {
                     "Asks Android for faster cores when the game itself runs late. Uses more power. From the next start."));
             add.accept(row(a, g, done, "🧠", "Game on every fast core", "DM_CPU_GAME_STRONG", new String[] {"Off", "On"}, new String[] {"0", "1"},
                     "Shares the fastest core with the game. Needs Use fast cores. From the next start."));
+            add.accept(row(a, g, done, "🪶", "On-screen buttons on small cores", "DM_CPU_UI_SMALL", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Leaves the fast cores to the game. Needs Use fast cores. From the next start."));
+            add.accept(row(a, g, done, "⏫", "Game threads first", "DM_CPU_GAME_NICE", new String[] {"Off", "On"}, new String[] {"0", "-8"},
+                    "The game waits less for a processor core. Needs Processor speed for the game. From the next start."));
+            add.accept(row(a, g, done, "🗜️", "Compressed screen textures", "DM_VK_IMG_FAMILY", new String[] {"Off", "On"}, new String[] {"1", "0"},
+                    "Less memory traffic for the GPU. Turn off if the picture shows blocks or wrong colors. From the next start."));
+            add.accept(row(a, g, done, "✂️", "Draw only the part in use", "DM_VK_RP_AREA_MIN", new String[] {"Off", "On"}, new String[] {"16777216", "500000"},
+                    "Less GPU work when the 3D resolution is lowered. Turn off if parts of the picture are missing. From the next start."));
         }
     }
 

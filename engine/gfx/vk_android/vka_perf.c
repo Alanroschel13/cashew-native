@@ -34,6 +34,7 @@ static struct {
     // API 36: a session made from a creation config, marked as part of the graphics pipeline (the frame's work, CPU and GPU, rather than any thread's); the feature query
     void *(*cfg_create)(void); void (*cfg_release)(void *); void (*cfg_tids)(void *, const int32_t *, size_t); void (*cfg_target)(void *, int64_t); void (*cfg_pipeline)(void *, _Bool);
     int (*create_cfg)(APerformanceHintManager *, void *, APerformanceHintSession **); _Bool (*feature)(int);
+    int (*more)(APerformanceHintSession *, _Bool, _Bool, const char *);   // API 36: the session's work goes up, before its late frames show it
 } H;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static APerformanceHintSession *g_s; static int g_state;   // 0 not tried, 1 usable, -1 not available / off
@@ -55,6 +56,7 @@ static void avail_init(void) {
     H.cfg_create = dlsym(h, "ASessionCreationConfig_create"); H.cfg_release = dlsym(h, "ASessionCreationConfig_release"); H.cfg_tids = dlsym(h, "ASessionCreationConfig_setTids");
     H.cfg_target = dlsym(h, "ASessionCreationConfig_setTargetWorkDurationNanos"); H.cfg_pipeline = dlsym(h, "ASessionCreationConfig_setGraphicsPipeline");
     H.create_cfg = dlsym(h, "APerformanceHint_createSessionUsingConfig"); H.feature = dlsym(h, "APerformanceHint_isFeatureSupported");
+    H.more = dlsym(h, "APerformanceHint_notifyWorkloadIncrease");
     if (H.feature) {   // APerformanceHintFeature in the NDK's order: sessions, power efficiency, surface binding, graphics pipeline, auto CPU, auto GPU
         static const char *const nm[] = {"sessions", "power efficiency", "surface binding", "graphics pipeline", "auto CPU", "auto GPU"};
         char b[160]; size_t o = 0; for (int i = 0; i < 6 && o < sizeof b; i++) o += (size_t)snprintf(b + o, sizeof b - o, "%s%s %d", i ? "," : "", nm[i], (int)H.feature(i));
@@ -381,6 +383,10 @@ static void gh_set(const int *t, int n) {   // GH.mu held
         if (!GH.s) { GH.n = 0; GH.fails++; VRED("ADPF session of the game's %d threads not made", n); return; }
     }
     memcpy(GH.tid, t, (size_t)n * sizeof *t); GH.n = n;
+    // DM_CPU_GAME_NICE=<n> (restart; default 0 = as the game has them; the launcher sets -8 for Pokémon Sword and Shield): these threads at the priority of the replay and the
+    // encoder, which they share the strong cores with. At 0 each waited 3 to 4 ms a frame for a core in Sword's city
+    static int nice_ = 1000; if (nice_ == 1000) { const char *e = getenv("DM_CPU_GAME_NICE"); nice_ = e ? atoi(e) : 0; if (nice_ < -16 || nice_ > 0) nice_ = 0; }
+    for (int i = 0; nice_ && i < n; i++) if (setpriority(PRIO_PROCESS, (id_t)t[i], nice_)) { static int k; if (k++ < 2) VRED("game thread %d priority %d (DM_CPU_GAME_NICE): errno %d", t[i], nice_, errno); }
     VLOG("ADPF session of the game: %d threads, target %.2f ms (DM_VK_ADPF_GAME=%d)", n, GH.target / 1e6, gh_on());
 }
 void gpb_game_work(uint64_t wall_ns, uint64_t acquire_ns, uint64_t queue_ns, uint64_t fences_ns) {   // the game's presenting thread, at each present
@@ -393,6 +399,8 @@ void gpb_game_work(uint64_t wall_ns, uint64_t acquire_ns, uint64_t queue_ns, uin
     if (pthread_mutex_trylock(&GH.mu)) return;   // the sampler is changing the session: this frame goes unreported rather than wait
     if (!GH.s) gh_set(&me, 1);
     if (GH.s) { if (tgt != GH.target) { GH.target = tgt; H.target(GH.s, tgt); } H.report(GH.s, (int64_t)w); }
+    static __thread gh_late late;   // most of the last second's frames over the target: said once a second, for the platform to raise the clocks before more of them are
+    if (GH.s && H.more && gh_late_step(&late, (int64_t)w > tgt)) { int r = H.more(GH.s, 1, 0, "game late"); static int k; if (k++ < 1 || (r && k < 4)) VLOG("ADPF: more work announced for the game's threads (%d)", r); }
     pthread_mutex_unlock(&GH.mu);
 }
 static void ts_name(int tid, char *nm, size_t n) {

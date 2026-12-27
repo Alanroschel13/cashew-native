@@ -59,6 +59,14 @@ final class CashewProfile {
             // most frames of 42 to 90 ms had the GPU done and the game's own threads late, on cores near 1,900 of 3,200 MHz
             env.putIfAbsent("DM_VK_ADPF_GAME", "75");   // vka_gamehint.h; X6 Native's target
             env.putIfAbsent("DM_CPU_GAME_STRONG", "1");   // cpu_place.h
+            // in the city each of its three busy threads waited 3 to 4 ms a frame for a core, beside 4 to 5 ms of the app's own drawing on those cores
+            env.putIfAbsent("DM_CPU_UI_SMALL", "1");   // cpu_place.h
+            env.putIfAbsent("DM_CPU_GAME_NICE", "-8");   // vka_perf.c
+            // its 1920x1080 targets were made without framebuffer compression (AFBC), and every pass, clear and copy moved them whole with the scene at 960x540
+            env.putIfAbsent("DM_VK_IMG_FAMILY", "0");   // vka_imgfam.h
+            env.putIfAbsent("DM_VK_IMG_STORAGE_LATE", "1");   // vka_tex.c
+            env.putIfAbsent("DM_VK_RP_AREA_MIN", "500000");   // vka_rparea.h
+            env.putIfAbsent("DM_VK_CHUNK_PASS", "400");   // the scene's 320 draws in one pass: each cut stored and loaded its targets once more
         }
         if (letsGo(id)) {
             env.putIfAbsent("DM_VK_CHUNK_PASS", "0");

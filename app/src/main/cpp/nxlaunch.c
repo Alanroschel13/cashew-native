@@ -703,7 +703,7 @@ static long cpu_num(int c, const char *name, long none) {   // /sys/devices/syst
 }
 JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_pinThreads(JNIEnv *env, jclass cls, jboolean separateMain) {
     (void)env; (void)cls;
-    static cpu_set_t fast, mid; static int ready, use_cap = 1;
+    static cpu_set_t fast, mid, small; static int ready, use_cap = 1, ui_small;
     if (!ready) {
         int n = (int)sysconf(_SC_NPROCESSORS_CONF); if (n > CPU_SETSIZE) n = CPU_SETSIZE;
         const char *nl = getenv("DM_CPU_NO_LITTLE"); if (nl && !strcmp(nl, "0")) use_cap = 0;
@@ -715,6 +715,9 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_pinThreads(JNIEnv *env, jclas
         // 8 Elite), never the small cores (1.8 of 2.8 on an older big.LITTLE). Without a middle group the encoder and the game share the fast cores
         CPU_ZERO(&fast); CPU_ZERO(&mid);
         for (int c = 0; c < n; c++) { if (fb >> c & 1) CPU_SET(c, &fast); if (mb >> c & 1) CPU_SET(c, &mid); }   // (the rules: cpu_place.h)
+        const char *us = getenv("DM_CPU_UI_SMALL"); uint64_t sb = us && atoi(us) == 1 ? cpu_place_small(n, fb, mb) : 0; CPU_ZERO(&small);
+        for (int c = 0; c < n; c++) if (sb >> c & 1) CPU_SET(c, &small);
+        ui_small = CPU_COUNT(&small) > 0; if (ui_small) fprintf(stderr, "[nxlaunch] thread placement: the app's own drawing on the %d small cores (DM_CPU_UI_SMALL)\n", CPU_COUNT(&small));
         ready = 1;
         fprintf(stderr, "[nxlaunch] thread placement: the replay thread on %d core(s) at %ld MHz, the encoder and the game on %d%s\n",
                 CPU_COUNT(&fast), top / 1000, CPU_COUNT(&mid), share ? " (the same: every strong core, DM_CPU_GAME_STRONG)" : CPU_EQUAL(&mid, &fast) ? " (the same: no middle cluster)" : "");
@@ -744,11 +747,11 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_pinThreads(JNIEnv *env, jclas
         FILE *f = fopen(path, "r"); if (!f) continue;
         if (!fgets(name, sizeof name, f)) name[0] = 0; fclose(f);
         name[strcspn(name, "\n")] = 0;
-        int g = !strcmp(name, "vk-replay") ? 1 : !strcmp(name, "vk-enc") || !strncmp(name, "0x", 2) ? 2 : 0;
+        int g = !strcmp(name, "vk-replay") ? 1 : !strcmp(name, "vk-enc") || !strncmp(name, "0x", 2) ? 2 : ui_small && cpu_place_ui(tid, (int)getpid(), name) ? 3 : 0;
         if (!g) continue;   // not a placed thread; looked at again next time (a thread may be renamed after it starts)
         // Checked every call, not once: the replay thread starts under the name of the game thread that made it, and Android resets every thread to all cores
         // when it moves the app between foreground and background
-        const cpu_set_t *to = g == 1 ? &replay : &mid;
+        const cpu_set_t *to = g == 1 ? &replay : g == 3 ? &small : &mid;
         if (isolate && !strncmp(name, "0x1001 ", sizeof("0x1001 ") - 1)) to = &main_core;
         cpu_set_t cur;
         if (!sched_getaffinity(tid, sizeof cur, &cur) && CPU_EQUAL(&cur, to)) continue;
@@ -773,7 +776,7 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_unpinThreads(JNIEnv *env, jcl
         FILE *f = fopen(path, "r"); if (!f) continue;
         if (!fgets(name, sizeof name, f)) name[0] = 0; fclose(f);
         name[strcspn(name, "\n")] = 0;
-        if (strcmp(name, "vk-replay") && strcmp(name, "vk-enc") && strncmp(name, "0x", 2)) continue;
+        if (strcmp(name, "vk-replay") && strcmp(name, "vk-enc") && strncmp(name, "0x", 2) && !cpu_place_ui(tid, (int)getpid(), name)) continue;
         if (!sched_setaffinity(tid, sizeof all, &all)) freed++;   // the kernel keeps them to the cpuset's cores
     }
     closedir(d);

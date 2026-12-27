@@ -140,6 +140,7 @@ static void warm_frame(uint64_t f) {
 }
 __attribute__((visibility("default"))) int nxhost_warm_status(void) { return atomic_load_explicit(&g_warm_n, memory_order_acquire); }
 
+static uint64_t g_opw[4];   // texture clears: count, bytes; texture copies: count, bytes (gp_op)
 void gpb_set_frame(uint64_t f) {
     g_frame = f; vka_ctl_frame(f);
     { if (atomic_load_explicit(&vka_synclog_n, memory_order_relaxed) > 0) VLOG("sync frame %llu begins at %.2f ms", (unsigned long long)f, (now_ns() % 1000000000000ull) / 1e6); }
@@ -162,6 +163,10 @@ void gpb_set_frame(uint64_t f) {
           vka_rp_copy_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_tf_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_rp_lay_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
+          vka_rp_area_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
+          { static uint64_t cn, cb, pn, pp;   // whole-texture work outside the passes (gp_op)
+            if (g_opw[0] != cn || g_opw[2] != pn) VLOG("clears and copies outside the passes per frame: %.1f texture clears, %.1f MB; %.1f texture copies, %.1f MB (before compression)", (g_opw[0] - cn) / n, (g_opw[1] - cb) / n / 1e6, (g_opw[2] - pn) / n, (g_opw[3] - pp) / n / 1e6);
+            cn = g_opw[0]; cb = g_opw[1]; pn = g_opw[2]; pp = g_opw[3]; }
           oq_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           { char rb[1400]; vka_rs_stats(rb, sizeof rb, n); if (rb[0]) VLOG("%s", rb); }   // DM_RES_SCALE (vka_resscale.inc)
           { void vka_drv_memo_stats(char *b, size_t n); vka_drv_memo_stats(pb, sizeof pb); if (pb[0]) VLOG("%s", pb); }
@@ -1193,8 +1198,10 @@ static void clear_ds(const p_clear_ds *c) {
 }
 // DM_VK_GPUPROF: what a clear or a copy outside the passes worked on, for its line in the report (a barrier's site alone names no texture)
 static void gp_op(const char *what, const vka_img *a, uint32_t al, const vka_img *b, uint32_t bl) {
+    uint32_t w, h, x = 0, y = 0; level_size(a, al, &w, &h); if (b) level_size(b, bl, &x, &y);
+    int k = b ? 2 : 0; const vka_fmt *f = &a->f; g_opw[k]++; g_opw[k + 1] += (uint64_t)(w / (f->bw ? f->bw : 1)) * (h / (f->bh ? f->bh : 1)) * f->bpb;
     if (!vka_gp_active) return;
-    char s[120]; uint32_t w, h, x = 0, y = 0; level_size(a, al, &w, &h); if (b) level_size(b, bl, &x, &y);
+    char s[120];
     if (b) snprintf(s, sizeof s, "%s #%llu %ux%u f:%d -> #%llu %ux%u f:%d", what, (unsigned long long)a->serial, w, h, (int)a->f.vk, (unsigned long long)b->serial, x, y, (int)b->f.vk);
     else snprintf(s, sizeof s, "%s #%llu %ux%u f:%d", what, (unsigned long long)a->serial, w, h, (int)a->f.vk);
     vka_gp_pass(s);

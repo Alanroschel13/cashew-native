@@ -237,6 +237,24 @@ static int same_shape(const vka_img *a, const tex_t *t, const vka_fmt *f, int le
 // family's images to one allocation (img_create_). g_ifam: under g_tmu
 static vkif_census g_ifam;
 static int ifam_on(void) { static int on = -1; if (on < 0) on = VKA_ENV("DM_VK_IMG_FAMILY", 1) != 0; return on; }
+// DM_VK_IMG_STORAGE_LATE=1 (live: images made from now on; default 0, the launcher sets 1 for Pokémon Sword and Shield): a colour texture with NVN's IMAGE flag gets storage use
+// only when it is first bound as a shader image (img_storage_upgrade remakes it), not when it is made. Arm keeps framebuffer compression (AFBC) off images with storage use,
+// and Sword flags its scene targets IMAGE without ever binding one as a shader image. Only formats that take storage use themselves: that is what the later step asks of it
+static int g_stlate;   // (under g_tmu) set by vka_tex_get around the first image of a texture; one remade for another reason keeps the use it had
+static int storage_late(const nvn_texdesc *d, const vka_fmt *f) {
+    return g_stlate && (d->flags & NVN_TEXTURE_FLAGS_IMAGE) && f->kind <= 2 && !compressed(f) && VKA_ENV("DM_VK_IMG_STORAGE_LATE", 0) && VKA_ENV("DM_VK_IMG_UPGRADE", 1) && (feats(f->vk) & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT);
+}
+// What the driver made of an image's compression, for the log (VK_EXT_image_compression_control): "compressed", "not compressed" or "" where it cannot say
+static const char *img_comp_name(VkImage img, VkImageAspectFlags asp) {
+    static PFN_vkGetImageSubresourceLayout2EXT get; static int looked;
+    if (!V.comp_ctl) return "";
+    if (!looked) { looked = 1; get = (PFN_vkGetImageSubresourceLayout2EXT)vk.vkGetDeviceProcAddr(V.dev, "vkGetImageSubresourceLayout2EXT"); }
+    if (!get) return "";
+    VkImageCompressionPropertiesEXT cp = {VK_STRUCTURE_TYPE_IMAGE_COMPRESSION_PROPERTIES_EXT}; VkSubresourceLayout2EXT sl = {VK_STRUCTURE_TYPE_SUBRESOURCE_LAYOUT_2_EXT, .pNext = &cp};
+    VkImageSubresource2EXT sr = {VK_STRUCTURE_TYPE_IMAGE_SUBRESOURCE_2_EXT, NULL, {asp & VK_IMAGE_ASPECT_DEPTH_BIT ? VK_IMAGE_ASPECT_DEPTH_BIT : asp & VK_IMAGE_ASPECT_STENCIL_BIT ? VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 0}};
+    get(V.dev, img, &sr, &sl);
+    return cp.imageCompressionFlags == VK_IMAGE_COMPRESSION_DISABLED_EXT ? ", not compressed" : ", compressed";
+}
 static int ifam_shape(const tex_t *t) {
     const nvn_texdesc *d = &t->d;
     if (!t->pool || !vkif_shape(d->target, d->flags, d->depth, d->levels, d->samples, d->stride, t->has_layout, 1, 0xffffffffu, 0)) return 0;   // (the cheap checks first)
@@ -380,11 +398,12 @@ static vka_img *img_create_(const tex_t *t, const vka_fmt *f, uint32_t base, int
     im->base = base; im->levels -= base; im->w = im->w >> base ? im->w >> base : 1; im->h = im->h >> base ? im->h >> base : 1;
     im->aspect = aspect_of(f->kind);
     VkFormatFeatureFlags ff = feats(f->vk);
+    const int img_use = (d->flags & NVN_TEXTURE_FLAGS_IMAGE) != 0 && !storage_late(d, f);   // DM_VK_IMG_STORAGE_LATE
     VkImageUsageFlags u = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (ff & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) u |= VK_IMAGE_USAGE_SAMPLED_BIT;
     if ((ff & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT) && !compressed(f)) u |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     if (ff & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) u |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-    if ((ff & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) && (d->flags & NVN_TEXTURE_FLAGS_IMAGE) && !f->bc) u |= VK_IMAGE_USAGE_STORAGE_BIT;
+    if ((ff & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) && img_use && !f->bc) u |= VK_IMAGE_USAGE_STORAGE_BIT;
     // Views in another format: only an 8-bit / BC / ASTC UNORM image as its sRGB twin (NVN sRGB formats are stored as UNORM, and UNORM textures have sRGB views; the
     // only reinterpretation DKB's level makes). A two-entry format list instead of a bare MUTABLE_FORMAT keeps Adreno's UBWC compression on the image; every other image
     // takes views of its own format only
@@ -393,7 +412,7 @@ static vka_img *img_create_(const tex_t *t, const vka_fmt *f, uint32_t base, int
     VkFormat alt = f->kind == 0 && srgb_twin(f->vk) != f->vk ? srgb_twin(f->vk) :
                    f->kind == 0 && raw_unorm_twin(f->vk) != f->vk ? raw_unorm_twin(f->vk) : VK_FORMAT_UNDEFINED;
     im->fl = (vkfl){0};
-    if (ubwc && f->kind <= 2) { VkFormat x[VKFL_MAX]; pthread_mutex_lock(&g_vlmu); im->fl.nx = vl_formats(f->vk, im->w, im->h, (d->flags & NVN_TEXTURE_FLAGS_IMAGE) != 0, x, VL_PER_IMAGE); pthread_mutex_unlock(&g_vlmu); for (int k = 0; k < im->fl.nx; k++) im->fl.x[k] = (uint32_t)x[k]; }   // learned view formats
+    if (ubwc && f->kind <= 2) { VkFormat x[VKFL_MAX]; pthread_mutex_lock(&g_vlmu); im->fl.nx = vl_formats(f->vk, im->w, im->h, img_use, x, VL_PER_IMAGE); pthread_mutex_unlock(&g_vlmu); for (int k = 0; k < im->fl.nx; k++) im->fl.x[k] = (uint32_t)x[k]; }   // learned view formats
     if (ubwc) im->fl.alt = (uint32_t)alt; else im->fl.any = f->kind <= 2;
     // tbuf (see above). A buffer texture's integer format takes its float twin in the list, a float one its uint twin: the translator declares a fetched texture float
     // when it has no type answer, and KTGL takes the bits back with as_type<int> (nvn_mtl.m tbuf_view_format), so the view of the shader's class (class_twin) is there without waiting for the pair to be learned
@@ -415,7 +434,7 @@ static vka_img *img_create_(const tex_t *t, const vka_fmt *f, uint32_t base, int
     VkImageCreateFlags fl = nfl || im->fl.any ? VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT : 0;
     // A texture with image intent whose own format has no storage use (RGB9E5, R11G11B10 on some drivers) but a listed view format has (R32_UINT): storage use through
     // that view (EXTENDED_USAGE); views in formats without it leave storage out (vka_view)
-    if (!(u & VK_IMAGE_USAGE_STORAGE_BIT) && (d->flags & NVN_TEXTURE_FLAGS_IMAGE) && ubwc && f->kind <= 2)
+    if (!(u & VK_IMAGE_USAGE_STORAGE_BIT) && img_use && ubwc && f->kind <= 2)
         for (int k = 0; k < im->fl.nx; k++) if (feats((VkFormat)im->fl.x[k]) & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) { u |= VK_IMAGE_USAGE_STORAGE_BIT; fl |= VK_IMAGE_CREATE_EXTENDED_USAGE_BIT; break; }
     if (!res && !is3d && !is1d && im->w == im->h && im->layers >= 6 && im->layers % 6 == 0 && im->samples == 1) fl |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     uint32_t rtw = 0, rth = 0, rtd = 0; int ntl = res ? nvn_tex_sparse_tiles(d, &rtw, &rth, &rtd) : 0;
@@ -532,8 +551,8 @@ static vka_img *img_create_(const tex_t *t, const vka_fmt *f, uint32_t base, int
     { VkBuffer sb; VkDeviceSize so;   // could the image be bound on its storage's own pool memory (HANDOFF "pool-aliased images")? Measured only (vka_tex_alias_stats)
       im->pool_fit = t->mem && V.guest_type < 32 && (mr.memoryTypeBits >> V.guest_type & 1) && mr.size <= t->L.size && vka_addr((uintptr_t)t->mem, t->L.size ? t->L.size : 1, &sb, &so, NULL)
                      && mr.alignment && so % mr.alignment == 0; }
-    if ((u & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)) && im->w >= 1024 && im->levels == 1 && im->layers == 1) { static int n; if (n++ < 6)   // UBWC shows as room for its metadata
-        VLOG("target %ux%u VkFormat %d%s: %llu bytes (%.2f a texel)", im->w, im->h, f->vk, nfl ? " (format list)" : fl ? " (mutable)" : "", (unsigned long long)mr.size, (double)mr.size / ((double)im->w * im->h)); }
+    if ((u & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)) && im->w >= 960 && im->levels == 1 && im->layers == 1) { static int n; if (n++ < 40)   // UBWC shows as room for its metadata
+        VLOG("target serial %llu %ux%u VkFormat %d%s%s%s: %llu bytes (%.2f a texel%s)", (unsigned long long)t->serial, im->w, im->h, f->vk, u & VK_IMAGE_USAGE_STORAGE_BIT ? ", storage use" : "", fam ? ", image family" : "", nfl ? " (format list)" : fl ? " (mutable)" : "", (unsigned long long)mr.size, (double)mr.size / ((double)im->w * im->h), img_comp_name(im->img, im->aspect)); }
     return im;
 }
 
@@ -1679,7 +1698,7 @@ vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb) {
             soft = !base && soft_want(t, &f, mode);
             g_zwant = mode == ST_ZERO && !(t->d.flags & NVN_TEXTURE_FLAGS_IMAGE);   // (size: vkz_candidate)
             im = img_create_gl(t, &f);   // GL interop
-            if (!im) im = img_create(t, &f, soft ? soft_levels(d_levels_of(t)) : base);
+            if (!im) { g_stlate = 1; im = img_create(t, &f, soft ? soft_levels(d_levels_of(t)) : base); g_stlate = 0; }
             g_zwant = 0;
             if (im && soft) soft_note(im, t);   // (a soft texture: from level 1, "Soft textures" above)
         }

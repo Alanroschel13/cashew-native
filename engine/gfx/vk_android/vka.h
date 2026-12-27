@@ -628,6 +628,7 @@ typedef struct vka_shader {
 VkShaderModule vka_shader_layer_module(vka_shader *s, uint32_t layer);
 VkShaderModule vka_shader_lgroup_module(vka_shader *s, uint32_t base, uint32_t cap, int loc, int *bad);
 void vka_rp_lay_stats(char *b, size_t n, double frames);
+void vka_rp_area_stats(char *b, size_t n, double frames);
 static inline int vka_shader_is_variant(const vka_shader *s) { return s && s->e && s->key != s->e->key; }
 vka_shader *vka_inst_variant(vka_shader *s, uint32_t binding);   // the instanced variant of s for that binding (vka_draw.c), for the prewarm threads; NULL with DM_VK_INSTANCE off
 int vka_shader_variant_key(uint64_t key);   // 1 when a key is no library key but an instanced variant's (an older prewarm list's record), without a red line

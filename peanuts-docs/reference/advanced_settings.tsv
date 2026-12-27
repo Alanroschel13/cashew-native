@@ -58,8 +58,10 @@ DM_COOP_ROOM	developer	Game			text			both
 DM_COOP_TCP	developer	Game			text			both						
 DM_CORE_LOCK_SECS	developer	Performance			text			both						
 DM_CORE_PREEMPT	developer	Game			text			both						
+DM_CPU_GAME_NICE	advanced	Performance	Game threads first	long frames while the GPU has time left	choice	Off=0;On=-8	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_CPU_GAME_STRONG	advanced	Performance	Game on every fast core	single long frames while the GPU has time left	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_CPU_NO_LITTLE	developer	Game			text			both						
+DM_CPU_UI_SMALL	advanced	Performance	On-screen buttons on small cores	long frames while the GPU has time left	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_CRA_LIB	developer	Diagnostics			text			both						
 DM_CTL	internal	Diagnostics			text			both						set by the launcher
 DM_DAV1D_FRAME_DELAY	developer	Diagnostics			text			both						
@@ -442,6 +444,7 @@ DM_VK_IMG_PSI	advanced	Memory	Memory pressure guard	textures reload and stutter 
 DM_VK_IMG_RESERVE_MB	developer	Memory			text			both						
 DM_VK_IMG_RETYPE	developer	Memory			text			both						
 DM_VK_IMG_SPV	internal	Diagnostics			text			both						test harness
+DM_VK_IMG_STORAGE_LATE	advanced	Performance	Shader image use when needed	low frame rate in a game that marks its screen textures as shader images	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_VK_IMG_UPGRADE	developer	Memory			text			both						
 DM_VK_INSTANCE	advanced	Performance	Instanced draws		toggle			game		Game settings > Instanced draws				
 DM_VK_IR3_NOPREAMBLE	developer	Graphics			text			both						
@@ -556,6 +559,7 @@ DM_VK_REUP_LOG	developer	Diagnostics			text			both
 DM_VK_REUP_SAME	developer	Graphics			text			both						
 DM_VK_ROWS	developer	Graphics			text			both						
 DM_VK_RP_AREA	developer	Graphics			text			both						
+DM_VK_RP_AREA_MIN	advanced	Performance	Draw only the part in use	low frame rate with the 3D resolution lowered	choice	Off=16777216;On=500000	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_VK_RT_LOG	developer	Diagnostics			text			both						
 DM_VK_RT_LOG_LINES	developer	Diagnostics			text			both						
 DM_VK_SAMP_LOG	developer	Diagnostics			text			both						

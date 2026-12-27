@@ -7,6 +7,7 @@
 #ifndef CPU_PLACE_H
 #define CPU_PLACE_H
 #include <stdint.h>
+#include <string.h>
 typedef struct { long khz, cap; int online; } cpu_fact;   // 0: not known
 // Bits of the cores in *fast and *mid (at most 64); 0 = no clock known at all: leave the scheduler alone. use_cap 0: by clocks alone (DM_CPU_NO_LITTLE=0)
 static inline int cpu_place(const cpu_fact *c, int n, int use_cap, uint64_t *fast, uint64_t *mid) {
@@ -24,4 +25,8 @@ static inline int cpu_place(const cpu_fact *c, int n, int use_cap, uint64_t *fas
 // DM_CPU_GAME_STRONG=1: the replay, the encoder and the game share every strong core, the fastest too. A game whose own threads are what runs late (Pokémon Sword: three busy
 // ones and the encoder on three cores, beside a fastest core the replay used for 6 of 33 ms) gets one core more
 static inline void cpu_place_share(uint64_t *fast, uint64_t *mid) { *fast = *mid = *fast | *mid; }
+// DM_CPU_UI_SMALL=1: the app's own drawing (the on-screen buttons and the counter: the process's first thread, RenderThread and its helpers) goes to the small cores. In Pokémon
+// Sword's city it took 4 to 5 ms a frame of the four strong cores while each of the game's three busy threads waited 3 to 4 ms for one. 0 = no small core: nothing moves
+static inline uint64_t cpu_place_small(int n, uint64_t fast, uint64_t mid) { return (n >= 64 ? ~0ull : (1ull << n) - 1) & ~(fast | mid); }
+static inline int cpu_place_ui(int tid, int pid, const char *name) { return tid == pid || !strcmp(name, "RenderThread") || !strncmp(name, "hwuiTask", 8); }
 #endif

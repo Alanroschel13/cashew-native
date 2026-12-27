@@ -18,6 +18,7 @@ int main(void) {
     int now[3] = {1, 2, 3}, want[2] = {1, 2}, more[2] = {1, 4}, alive[4] = {1, 2, 3, 4};
     CHECK(!gh_changed(now, 3, want, 2, alive, 4));   // 3 is quiet: it stays
     CHECK(gh_changed(now, 3, more, 2, alive, 4) && gh_changed(now, 3, want, 2, alive, 2) && !gh_changed(NULL, 0, NULL, 0, alive, 4));
+    gh_late l = {0}; int said = 0; for (int i = 0; i < 90; i++) said += gh_late_step(&l, i < 30 || i % 3 == 0); CHECK(said == 1 && !l.n);
     printf(g_bad ? "gamehint: %d FAILED\n" : "gamehint: OK\n", g_bad);
     return g_bad != 0;
 }

@@ -22,6 +22,7 @@ static void fbl_pass_begin(void);   // feedback loops (below, beside DY)
 #include "vka_prepass.h"
 #include "vka_layer.h"   // which SET_RT is another layer of the open pass (lay_next)
 #include "vka_psosync.h"   // which draws are not skipped while their pipeline is made in the background (draw_body)
+#include "vka_rparea.h"   // the part of its targets a pass works on (rp_begin)
 #include "vka_tbuf.h"   // how a texel buffer is read: in place, through the CPU's copy or through a copy the GPU makes (tbuf_view)
 #include "../nvn/nvn_dirty.h"   // static texel buffers (tbuf_static): the CPU's writes as the dirty tracker sees them
 #include "vka_wbfollow.h"
@@ -145,7 +146,7 @@ static VkDescriptorSet set_alloc(VkDescriptorSetLayout l) {
 
 // ---------- The render pass ----------
 static struct {
-    int on, classic; VkRect2D area; uint32_t full_w, full_h, layers, samples; int area_cut;   // classic: begun as a VkRenderPass (DM_VK_CLASSIC_RP); area_cut: area narrowed by DM_VK_RP_AREA
+    int on, classic; VkRect2D area; uint32_t full_w, full_h, layers, samples; int area_cut; uint64_t ra_key; uint32_t ra_x, ra_y;   // ra_*: DM_VK_RP_AREA_MIN, the targets' key and the corner drawn on so far. classic: begun as a VkRenderPass (DM_VK_CLASSIC_RP); area_cut: area narrowed by DM_VK_RP_AREA
     uint32_t ncolor; VkFormat cf[8]; uint8_t ckind[8]; VkFormat df, sf;
     uint8_t c_load, c_dc; vka_img *catt[8];              // loaded colour targets & image-only DONT_CARE stores
     vka_img *cim[8]; uint32_t clv[8], cl0[8], cnl_ci[8]; int nci;   // the colour attachments (DM_VK_NANSCAN); cnl_ci for subregion BC alias sync
@@ -491,12 +492,19 @@ void vka_rp_note_ts(void) { if (R.on && R.df) g_zs.nts++; if (g_zlog_pass && zlo
 // Game barriers (OP_BARRIER) that came with a pass open: taken inside it (DM_VK_BAR_KEEP), ended it at once, ended it later at a draw that needed it (bar_hazard)
 static uint64_t g_bar_in, g_bar_kept, g_bar_late;
 int vka_rp_on(void) { return R.on; }
+// DM_VK_RP_AREA_MIN=<pixels> (live; default 16777216, the launcher sets 500000 for Pokémon Sword and Shield): targets of that many pixels and more take the area learned from
+// the passes before (vka_rparea.h). The counts are for the log's line (vka_rp_area_stats), in every game
+#define RA_BIG (16ull << 20)
+static vkra_tab g_ra; static struct { uint64_t n, cut, miss, load, store, whole; } g_ras;
+static int rp_area_min(void) { int v = VKA_ENV("DM_VK_RP_AREA_MIN", (int)RA_BIG); return v > 0 ? v : (int)RA_BIG; }
+static void ra_used(uint32_t x1, uint32_t y1) { if (x1 > R.ra_x) R.ra_x = x1; if (y1 > R.ra_y) R.ra_y = y1; }
 void vka_rp_end(void) {
     vka_rcg_close();   // DM_VK_RC_GPU: a conditional rendering begun in the pass ends in it, before the pending clears (which no render condition covers)
     if (PC.n) pc_flush();
     if (!R.on) return;
     if (g_zlog_pass && zlog_room()) VLOG("zlog pass %llu end", (unsigned long long)vka_n_rp);
     g_zlog_pass = 0;
+    if (R.ra_key) vkra_note(&g_ra, R.ra_key, R.ra_x, R.ra_y);
     vka_oq_pass_end();   // an occlusion query active in the pass ends inside it
     if (R.classic) vk.vkCmdEndRenderPass(g_cb); else vk.vkCmdEndRendering(g_cb);
     lay_end();
@@ -666,6 +674,7 @@ static int rp_area_fits(const p_scissor *sc, int has_sc, const vka_dstate *d, co
     int64_t x0_, y0_, x1, y1; rs_sc(sc, R.rsc, &x0_, &y0_, &x1, &y1);   // in the pass's pixels (DM_RES_SCALE; the game's own at 1x, as before)
     if (x1 > R.full_w) x1 = R.full_w; if (y1 > R.full_h) y1 = R.full_h;
     if (x1 <= (int64_t)R.area.extent.width && y1 <= (int64_t)R.area.extent.height) return 1;
+    g_ras.miss++;
     if (rt && has_rt) { if (g_miss_n && rt_same(rt, 1, &g_miss_rt, 1)) g_miss_n++; else { g_miss_rt = *rt; g_miss_n = 1; } }
     return 0;
 }
@@ -824,6 +833,17 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
             aw = (uint32_t)x1; ah = (uint32_t)y1; R.area_cut = 1;
         }
     }
+    // the same for smaller targets, by what the passes before drew on (DM_VK_RP_AREA_MIN)
+    uint64_t px = (uint64_t)w * h; R.ra_key = 0; R.ra_x = R.ra_y = 0;
+    if (nfb && px < RA_BIG && px >= (uint64_t)rp_area_min() && VKA_ENV("DM_VK_RP_AREA", 1)) {
+        uint64_t k = vkra_mix(layers, px); for (int i = 0; i < nfb; i++) k = vkra_mix(k, fb_im[i]->serial << 5 | fb_lv[i]);
+        R.ra_key = k;
+        if (!PC.n && has_sc && !d->rast_discard) {   // (a pass that begins with a clear keeps the whole target: its load operation clears the render area only)
+            int64_t x0, y0, x1, y1; rs_sc(sc, R.rsc, &x0, &y0, &x1, &y1);
+            if (x1 > w) x1 = w; if (y1 > h) y1 = h;
+            if (x1 > x0 && y1 > y0 && x1 > 0 && y1 > 0) R.area_cut = vkra_pick(&g_ra, k, w, h, (uint32_t)x1, (uint32_t)y1, &aw, &ah);
+        }
+    }
     R.area = (VkRect2D){{0, 0}, {aw, ah}}; R.layers = layers; R.samples = samples ? samples : 1;
     R.bc_full = R.rsc != 0; R.bc_x0 = w; R.bc_y0 = h; R.bc_x1 = 0; R.bc_y1 = 0;   // dirty write box for BC alias sync
     // The pending clears of these targets (PC): loadOp CLEAR when one covers its attachment and the attachment is the render area, else vkCmdClearAttachments once the pass
@@ -865,10 +885,16 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
     #undef WHOLE
     vka_tex_feedback(fb_im, fb_lv, nfb);
     fbl_pass_begin();   // the feedback loop state set again at the pass's first draw: Turnip takes a pass out of tile memory when the state is set inside it
+    if (px >= 500000) {   // the log's line: what the pass loads and stores, before compression
+        g_ras.n++; g_ras.cut += R.area_cut != 0;
+        for (int i = 0; i < 9; i++) if (s_im[i] && (i < 8 ? i < n && ca[i].imageView != VK_NULL_HANDLE : dp || sp)) {
+            uint64_t b = (uint64_t)s_im[i]->f.bpb * layers * R.samples, a = (uint64_t)aw * ah * b; VkAttachmentLoadOp lo = i < 8 ? ca[i].loadOp : (dp ? dp : sp)->loadOp;
+            g_ras.whole += px * b * (lo == VK_ATTACHMENT_LOAD_OP_LOAD ? 2 : 1); g_ras.store += a; if (lo == VK_ATTACHMENT_LOAD_OP_LOAD) g_ras.load += a; }
+    }
     VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = R.area, .layerCount = layers, .colorAttachmentCount = (uint32_t)n, .pColorAttachments = ca,
                           .pDepthAttachment = dp, .pStencilAttachment = sp};
     if (vka_gp_active) {   // DM_VK_GPUPROF: what the pass is, for the step it ends
-        char b[96]; size_t bn = (size_t)snprintf(b, sizeof b, "%ux%ux%u", w, h, layers);
+        char b[96]; size_t bn = (size_t)snprintf(b, sizeof b, "%ux%ux%u", w, h, layers); if (R.area_cut) bn += (size_t)snprintf(b + bn, sizeof b - bn, " area %ux%u", aw, ah);
         for (int i = 0; i < n && bn < sizeof b; i++) if (ca[i].imageView) bn += (size_t)snprintf(b + bn, sizeof b - bn, " c%d:%d%s", i, R.cf[i], ca[i].loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR ? "C" : "");
         if (dp || sp) snprintf(b + bn, bn < sizeof b ? sizeof b - bn : 0, " d:%d%s", R.df ? R.df : R.sf, (dp ? dp : sp)->loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR ? "C" : "");
         vka_gp_pass(b);
@@ -981,6 +1007,15 @@ void vka_rp_bar_stats(char *b, size_t n, double frames) {
              (g_bar_in - i0) / frames, (g_bar_kept - k0) / frames, (g_bar_late - l0) / frames);
     i0 = g_bar_in; k0 = g_bar_kept; l0 = g_bar_late;
 }
+// "pass memory": what the passes on targets of half a million pixels and more load and store a frame (DM_VK_RP_AREA_MIN)
+void vka_rp_area_stats(char *b, size_t n, double frames) {
+    static __typeof__(g_ras) s;
+    if (n) b[0] = 0;
+    if (frames > 0 && g_ras.n > s.n)
+        snprintf(b, n, "pass memory per frame: %.1f passes on large targets, %.1f over a part of them (DM_VK_RP_AREA_MIN=%d), %.1f ended for a draw outside it; loads %.1f MB, stores %.1f MB, whole targets would be %.1f MB (before compression)",
+                 (g_ras.n - s.n) / frames, (g_ras.cut - s.cut) / frames, rp_area_min(), (g_ras.miss - s.miss) / frames, (g_ras.load - s.load) / frames / 1e6, (g_ras.store - s.store) / frames / 1e6, (g_ras.whole - s.whole) / frames / 1e6);
+    s = g_ras;
+}
 int vka_rp_is_open(void) { return R.on; }
 int vka_rp_open_for(const p_set_rt *rt, int has_rt) { return R.on && rt_same(rt, has_rt, &R.rt, R.has_rt); }
 // The open pass has a depth or stencil attachment; *w, *h: its render area (vka_exec.c chunk_check: a pass ended to split a submission is begun again with LOAD)
@@ -1009,6 +1044,7 @@ int vka_rp_clear(const p_set_rt *rt, int has_rt, const vka_dstate *d, const vka_
     int ci = c->ci; uint32_t nl = c->nl; VkRect2D rc = c->rc;
     if (ci >= 0 ? ci >= 8 || !R.cf[ci] || (R.c_dc >> ci & 1) || R.cnl[ci] != nl || nl != R.layers : ((c->asp & VK_IMAGE_ASPECT_DEPTH_BIT) && !R.df) || ((c->asp & VK_IMAGE_ASPECT_STENCIL_BIT) && !R.sf) || R.dnl != nl || nl != R.layers) return 0;   // R.c_dc
     if ((uint32_t)rc.offset.x + rc.extent.width > R.area.extent.width || (uint32_t)rc.offset.y + rc.extent.height > R.area.extent.height) return 0;
+    ra_used((uint32_t)rc.offset.x + rc.extent.width, (uint32_t)rc.offset.y + rc.extent.height);
     VkClearAttachment ca = {c->asp, ci >= 0 ? (uint32_t)ci : 0, c->in}; VkClearRect cr = {rc, 0, nl};
     vka_oq_pass_end();   // a clear adds no samples on NVN: outside any occlusion query (the next draw begins another)
     if (ci >= 0) R.bc_full = 1;   // in-pass colour clear marks pass full for BC alias sync
@@ -3579,6 +3615,7 @@ DRAW_STEP int draw_dyn(draw_st *c) {
         if (x1 <= x0 || y1 <= y0) { if (g_rtl_pass && rtl_room()) VLOG("rt log draw %u: fragment %016llx not drawn: empty scissor %d,%d %dx%d", g_rtl_d++, (unsigned long long)(sh[1] ? sh[1]->key : 0), sc->x, sc->y, sc->w, sc->h); return 0; }   // an empty scissor: nothing drawn
         scr = (VkRect2D){{(int32_t)x0, (int32_t)y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
     }
+    ra_used((uint32_t)scr.offset.x + scr.extent.width, (uint32_t)scr.offset.y + scr.extent.height);   // (DM_VK_RP_AREA_MIN)
     DY_SET(sc, scr, vk.vkCmdSetScissor(g_cb, 0, 1, &scr));
     // track the draw's clipped (viewport ∩ scissor) box in R for subregion BC alias sync at vka_rp_end
     if (R.nci && !R.bc_full && !d->rast_discard) {
