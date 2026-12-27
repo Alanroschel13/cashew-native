@@ -7,7 +7,14 @@
 #include <stdint.h>
 #include <string.h>
 enum { VKDC_ALIGN = 32 };
-typedef struct { uint64_t img; float z; uint32_t s, w, h; uint8_t asp; uint64_t snapshot; } vkdc;   // asp: the aspects known outside (0,0)-(w,h), 0 = nothing known; img: the VkImage it was noted for
+typedef struct {
+    uint64_t img;
+    // Mutually exclusive: a shared snapshot or explicit depth and stencil clear values.
+    union { struct { float z; uint32_t s; }; uint64_t snapshot; };
+    uint32_t w, h;
+    uint8_t asp;
+} vkdc;
+_Static_assert(sizeof(void *) != 8 || sizeof(vkdc) == 32, "depth tracking must fit vka_img");
 
 // Equal snapshot IDs mean identical texels outside the union of the dirty rectangles.
 // Use asp itself as the validity tag so every existing asp=0 invalidation also drops the ID.
