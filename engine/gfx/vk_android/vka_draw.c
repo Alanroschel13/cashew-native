@@ -841,9 +841,15 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
     if (nfb && px < RA_BIG && px >= (uint64_t)rp_area_min() && VKA_ENV("DM_VK_RP_AREA", 1)) {
         uint64_t k = vkra_mix(layers, px); for (int i = 0; i < nfb; i++) k = vkra_mix(k, fb_im[i]->serial << 5 | fb_lv[i]);
         R.ra_key = k;
-        if (!PC.n && has_sc && !d->rast_discard) {   // (a pass that begins with a clear keeps the whole target: its load operation clears the render area only)
+        if (has_sc && !d->rast_discard) {
             int64_t x0, y0, x1, y1; rs_sc(sc, R.rsc, &x0, &y0, &x1, &y1);
             if (x1 > w) x1 = w; if (y1 > h) y1 = h;
+            // A pending scissored clear may share a small pass. Include every clear
+            // in the bounds. A whole, offset-invalid or oversized clear forces full size.
+            for (int j = 0; j < PC.n; j++) {
+                const vka_pclear *pc = &PC.c[j];
+                vkra_clear_bounds(&x1, &y1, w, h, pc->whole, pc->rc.offset.x, pc->rc.offset.y, pc->rc.extent.width, pc->rc.extent.height);
+            }
             if (x1 > x0 && y1 > y0 && x1 > 0 && y1 > 0) R.area_cut = vkra_pick(&g_ra, k, w, h, (uint32_t)x1, (uint32_t)y1, &aw, &ah);
         }
     }
@@ -1048,6 +1054,9 @@ int vka_rp_clear(const p_set_rt *rt, int has_rt, const vka_dstate *d, const vka_
     int ci = c->ci; uint32_t nl = c->nl; VkRect2D rc = c->rc;
     if (ci >= 0 ? ci >= 8 || !R.cf[ci] || (R.c_dc >> ci & 1) || R.cnl[ci] != nl || nl != R.layers : ((c->asp & VK_IMAGE_ASPECT_DEPTH_BIT) && !R.df) || ((c->asp & VK_IMAGE_ASPECT_STENCIL_BIT) && !R.sf) || R.dnl != nl || nl != R.layers) return 0;   // R.c_dc
     if ((uint32_t)rc.offset.x + rc.extent.width > R.area.extent.width || (uint32_t)rc.offset.y + rc.extent.height > R.area.extent.height) return 0;
+    if (ci < 0 && R.dcim == c->im && c->whole && !rc.offset.x && !rc.offset.y &&
+        rc.extent.width == R.dext.width && rc.extent.height == R.dext.height)
+        vkdc_clear(&R.dc, (uint64_t)c->im->img, vka_dc_asp(c->asp), vka_dc_asp(c->im->aspect), c->in.depthStencil.depth, c->in.depthStencil.stencil);
     ra_used((uint32_t)rc.offset.x + rc.extent.width, (uint32_t)rc.offset.y + rc.extent.height);
     VkClearAttachment ca = {c->asp, ci >= 0 ? (uint32_t)ci : 0, c->in}; VkClearRect cr = {rc, 0, nl};
     vka_oq_pass_end();   // a clear adds no samples on NVN: outside any occlusion query (the next draw begins another)

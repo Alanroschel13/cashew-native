@@ -10,6 +10,18 @@ enum { VKRA_N = 64, VKRA_WINDOW = 64, VKRA_ALIGN = 32 };
 typedef struct { uint64_t key, at; uint32_t w, h, nw, nh, n; } vkra_ent;   // w, h: the corner to open; nw, nh: the largest used in this window of n passes
 typedef struct { vkra_ent e[VKRA_N]; uint64_t clock; } vkra_tab;
 
+static inline void vkra_clear_bounds(int64_t *x1, int64_t *y1, uint32_t fw, uint32_t fh,
+                                     int whole, int32_t x, int32_t y, uint32_t w, uint32_t h) {
+    int64_t right = (int64_t)x + w, bottom = (int64_t)y + h;
+    if (whole || x < 0 || y < 0 || right > fw || bottom > fh) {
+        *x1 = fw;
+        *y1 = fh;
+        return;
+    }
+    if (right > *x1) *x1 = right;
+    if (bottom > *y1) *y1 = bottom;
+}
+
 static inline uint64_t vkra_mix(uint64_t h, uint64_t v) { h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2); return h ? h : 1; }
 static inline vkra_ent *vkra_find(vkra_tab *t, uint64_t key) { for (int i = 0; i < VKRA_N; i++) if (t->e[i].key == key) return &t->e[i]; return 0; }
 // A pass over key's targets ended with draws up to (w, h). Grows at once; shrinks after a whole window without a larger use (the scene's size changes, a menu closes)

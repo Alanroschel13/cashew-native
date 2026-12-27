@@ -63,15 +63,26 @@ int vka_state_op(vka_dstate *d, uint32_t op, const void *a) {
         case 5: memcpy(&d->ds, b->bytes, sizeof d->ds); break;
         }
         break; }
-    case OP_BIND_VATTR: { const p_bind_vattr *b = a; d->s_vfmt = vka_stamp();
+    case OP_BIND_VATTR: { const p_bind_vattr *b = a;
         // The bind replaces the attribute state: shader inputs past its count read the default attribute (0, 0, 0, 1) (vin_build).
         // Merging kept the attributes past the count from earlier binds, so such an input read another mesh's format and offset from this mesh's stream.
         if ((unsigned)b->first <= 16 && (unsigned)b->n <= 16u - (unsigned)b->first) {   // bounded draw ranges
+            // Rebinding the exact full prefix leaves the vertex input cache valid.
+            if (b->first == 0 && d->nattr == b->n && !memcmp(d->attr, b->st, sizeof d->attr[0] * (size_t)b->n)) break;
+            d->s_vfmt = vka_stamp();
             if (g_vattr_clear) { memset(d->attr, 0, sizeof d->attr); d->nattr = 0; }
             memcpy(&d->attr[b->first], b->st, 4 * (size_t)b->n); if (b->first + b->n > d->nattr) d->nattr = b->first + b->n;
         }
         break; }
-    case OP_BIND_VSTREAM: { const p_bind_vstream *b = a; d->s_vfmt = vka_stamp(); if ((unsigned)b->first <= 16 && (unsigned)b->n <= 16u - (unsigned)b->first) { memcpy(&d->stream[b->first], b->st, 8 * (size_t)b->n); if (b->first + b->n > d->nstream) d->nstream = b->first + b->n; } break; }   // bounded draw ranges
+    case OP_BIND_VSTREAM: { const p_bind_vstream *b = a;
+        if ((unsigned)b->first <= 16 && (unsigned)b->n <= 16u - (unsigned)b->first) {
+            size_t bytes = sizeof d->stream[0] * (size_t)b->n;
+            if (b->first + b->n <= d->nstream && !memcmp(&d->stream[b->first], b->st, bytes)) break;
+            d->s_vfmt = vka_stamp();
+            memcpy(&d->stream[b->first], b->st, bytes);
+            if (b->first + b->n > d->nstream) d->nstream = b->first + b->n;
+        }
+        break; }   // bounded draw ranges
     case OP_BIND_VBUF: case OP_BIND_VBUF1: { p_bind_vbuf tmp; const p_bind_vbuf *b = vbuf_rec(op, a, &tmp); d->s_vbuf = vka_stamp(); if ((unsigned)b->first <= 16 && (unsigned)b->n <= 16u - (unsigned)b->first) memcpy(&d->vbuf[b->first], b->r, sizeof *b->r * (size_t)b->n); break; }
     case OP_BIND_UBO: case OP_BIND_UBO_SMALL: { p_bind_buf tmp; const p_bind_buf *b = bind_buf_rec(op, a, &tmp); if (b->stage >= 0 && b->stage < VKA_NSTAGE && b->index >= 0 && b->index < 16) { d->ubo_dirty[b->stage] |= 1u << b->index; d->b.ubo[b->stage][b->index] = (vka_range){b->addr, b->size}; } break; }
     case OP_BIND_SSBO: { const p_bind_buf *b = a; if (b->stage >= 0 && b->stage < VKA_NSTAGE && b->index >= 0 && b->index < 16) { d->b.ssbo[b->stage][b->index] = (vka_range){b->addr, b->size}; d->s_ssbo[b->stage] = vka_stamp(); } break; }

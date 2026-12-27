@@ -5,6 +5,16 @@ static int g_bad;
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); g_bad++; } } while (0)
 int main(void) {
     static vkra_tab t; uint32_t w, h; uint64_t k = vkra_mix(vkra_mix(0, 122), 129), k2 = vkra_mix(vkra_mix(0, 129), 122);
+    int64_t x = 960, y = 540;
+    vkra_clear_bounds(&x, &y, 1920, 1080, 0, 80, 40, 960, 500);
+    CHECK(x == 1040 && y == 540);
+    vkra_clear_bounds(&x, &y, 1920, 1080, 0, 0, 200, 480, 520);
+    CHECK(x == 1040 && y == 720);
+    vkra_clear_bounds(&x, &y, 1920, 1080, 0, 1, 1, UINT32_MAX, 10);
+    CHECK(x == 1920 && y == 1080);
+    x = y = 1;
+    vkra_clear_bounds(&x, &y, 1920, 1080, 1, 0, 0, 480, 270);
+    CHECK(x == 1920 && y == 1080);
     CHECK(k && k2 && k != k2);
     CHECK(!vkra_pick(&t, k, 1920, 1080, 960, 540, &w, &h) && w == 1920 && h == 1080);   // nothing known: whole
     vkra_note(&t, k, 960, 540);

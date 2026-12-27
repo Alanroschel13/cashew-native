@@ -97,6 +97,7 @@ static void rep_build(const step *s, int ns, double tot, double pass, int npass,
     for (int r = 0; r < 14 && l < sizeof o; r++) {
         int m = -1; for (int j = 0; j < ng; j++) if (g[j].n && (m < 0 || g[j].ms > g[m].ms)) m = j;
         if (m < 0) break;
+        if (r < 6) VLOG("GPU group: %.3f ms, %d steps, %llu draws: %s", g[m].ms, g[m].n, (unsigned long long)g[m].draws, g[m].name);
         l += (size_t)snprintf(o + l, sizeof o - l, "  %.2f ms %s x%d, %llu draws\n", g[m].ms, g[m].name, g[m].n, (unsigned long long)g[m].draws); g[m].n = 0;
     }
     pthread_mutex_lock(&g_rep_mu); memcpy(g_rep, o, sizeof o); g_rep[sizeof g_rep - 1] = 0; pthread_mutex_unlock(&g_rep_mu);
@@ -128,6 +129,34 @@ static void report(void) {
     VLOG("gpu prof: frame %llu: %d timestamps, %.2f ms GPU: passes %.2f ms (%d), dispatches %.2f ms (%d), clears / copies %.2f ms, steps with nothing recorded (barriers, uploads, writebacks) %.2f ms",
          (unsigned long long)g_frame, g_n, tot, pass, npass, disp, ndisp, xfer, bare);
     rep_build(s, ns, tot, pass, npass, tot - pass);
+    // Only attribute steps containing one pixel shader. The time includes vertex and tile work.
+    if (!g_split) {
+        struct { uint64_t key; double ms; unsigned draws; } pixels[128] = {0};
+        int count = 0;
+        for (int j = 0; j < ns; j++) {
+            const gp_what *w = &g_m[s[j].i].w;
+            if (!w->nk || w->nk >= NK || w->nc || !w->key[0].pkey) continue;
+            uint64_t key = w->key[0].pkey;
+            uint32_t k = 1;
+            while (k < w->nk && w->key[k].pkey == key) k++;
+            if (k != w->nk) continue;
+            int i = 0;
+            while (i < count && pixels[i].key != key) i++;
+            if (i == 128) continue;
+            if (i == count) pixels[count++].key = key;
+            pixels[i].ms += s[j].ms;
+            pixels[i].draws += w->nv + w->nm;
+        }
+        for (int rank = 0; rank < 5; rank++) {
+            int best = -1;
+            for (int i = 0; i < count; i++)
+                if (pixels[i].ms > 0 && (best < 0 || pixels[i].ms > pixels[best].ms)) best = i;
+            if (best < 0) break;
+            VLOG("GPU single pixel shader steps: %016llx %.3f ms including geometry, %u draws",
+                (unsigned long long)pixels[best].key, pixels[best].ms, pixels[best].draws);
+            pixels[best].ms = 0;
+        }
+    }
     if (VKA_ENV("DM_VK_GPUPROF_LIST", 0))   // every step in order
         for (int k = 0; k < ns; k++) { const gp_mark *a = &g_m[s[k].i - 1], *b = &g_m[s[k].i];
             char ws[200]; what_str(&b->w, ws, sizeof ws);

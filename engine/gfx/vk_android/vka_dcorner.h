@@ -7,12 +7,15 @@
 #include <stdint.h>
 #include <string.h>
 enum { VKDC_ALIGN = 32 };
-typedef struct { uint64_t img; float z; uint32_t s, w, h; uint8_t asp; } vkdc;   // asp: the aspects known outside (0,0)-(w,h), 0 = nothing known; img: the VkImage it was noted for
+typedef struct { uint64_t img; float z; uint32_t s, w, h; uint8_t asp; uint64_t snapshot; } vkdc;   // asp: the aspects known outside (0,0)-(w,h), 0 = nothing known; img: the VkImage it was noted for
 
+// Equal snapshot IDs mean identical texels outside the union of the dirty rectangles.
+// Use asp itself as the validity tag so every existing asp=0 invalidation also drops the ID.
+enum { VKDC_SNAPSHOT = 128 };
 static inline int vkdc_known(const vkdc *d, uint64_t img, uint8_t all) { return all && d->asp == all && d->img == img; }
 // A clear of the whole texture, of aspects asp (1 = depth, 2 = stencil, as `all` names them). A depth of 0 or 1 only: any other could round differently on another clear path
 static inline void vkdc_clear(vkdc *d, uint64_t img, uint8_t asp, uint8_t all, float z, uint32_t s) {
-    if (d->img != img) { memset(d, 0, sizeof *d); d->img = img; }
+    if (d->img != img || d->asp == VKDC_SNAPSHOT) { memset(d, 0, sizeof *d); d->img = img; }
     if (!d->asp || (asp & all) == all) d->w = d->h = 0;
     d->asp = (uint8_t)((d->asp | asp) & all);
     if (asp & 1) { d->z = z; if (z != 0 && z != 1) d->asp &= (uint8_t)~1u; }
@@ -23,8 +26,10 @@ static inline void vkdc_grow(vkdc *d, uint32_t x1, uint32_t y1) { if (x1 > d->w)
 static inline int vkdc_copy(const vkdc *src, uint64_t simg, vkdc *dst, uint64_t dimg, uint8_t all, uint32_t fw, uint32_t fh, uint32_t *w, uint32_t *h) {
     *w = fw; *h = fh;
     int part = 0;
-    if (!vkdc_known(src, simg, all)) { memset(dst, 0, sizeof *dst); return 0; }
-    if (vkdc_known(dst, dimg, all) && (!(all & 1) || dst->z == src->z) && (!(all & 2) || dst->s == src->s)) {
+    int shared = all && src->asp == VKDC_SNAPSHOT && src->img == simg && src->snapshot;
+    int same = shared && dst->asp == VKDC_SNAPSHOT && dst->img == dimg && src->snapshot == dst->snapshot;
+    if (!shared && !vkdc_known(src, simg, all)) { memset(dst, 0, sizeof *dst); return 0; }
+    if (same || (!shared && vkdc_known(dst, dimg, all) && (!(all & 1) || dst->z == src->z) && (!(all & 2) || dst->s == src->s))) {
         uint32_t cw = src->w > dst->w ? src->w : dst->w, ch = src->h > dst->h ? src->h : dst->h;
         cw = cw >= fw ? fw : (cw / VKDC_ALIGN + 1) * VKDC_ALIGN; ch = ch >= fh ? fh : (ch / VKDC_ALIGN + 1) * VKDC_ALIGN;   // whole tiles, never empty
         if (cw > fw) cw = fw; if (ch > fh) ch = fh;
@@ -32,5 +37,13 @@ static inline int vkdc_copy(const vkdc *src, uint64_t simg, vkdc *dst, uint64_t 
     }
     *dst = *src; dst->img = dimg;
     return part;
+}
+// Called only for a verified full-level, all-aspect copy. Preserve a useful clear
+// value for fan-out copies. Otherwise start tracking the identical pair after a full copy.
+static inline void vkdc_snapshot(vkdc *src, uint64_t si, vkdc *dst, uint64_t di, uint64_t *seq) {
+    if (dst->asp || !si || !di || si == di || *seq == UINT64_MAX) return;
+    *src = (vkdc){.img = si, .asp = VKDC_SNAPSHOT, .snapshot = ++*seq};
+    *dst = *src;
+    dst->img = di;
 }
 #endif

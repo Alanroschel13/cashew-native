@@ -1569,8 +1569,13 @@ static void copy_t2t(const p_copy_t2t *c) {
         VkImageCopy r = {ss, {c->sr.xoffset, c->sr.yoffset, s3 ? c->sr.zoffset : 0}, ds, {c->dr.xoffset, c->dr.yoffset, d3 ? c->dr.zoffset : 0}, {rw, rh, (uint32_t)rz}};
         uint8_t all = sa == s->aspect && sa == d->aspect && s->f.vk == d->f.vk && s != d ? (uint8_t)(vka_dc_all(s) & vka_dc_all(d)) : 0;
         if (all && !c->sr.xoffset && !c->sr.yoffset && !c->dr.xoffset && !c->dr.yoffset && rw == sw && rh == sh && rw == dw && rh == dh) {   // the drawn corner alone when the rest is equal already (vka_dcorner.h)
+            static uint64_t snapshot;   // replay thread, never reused across images
             dca = d->dc; dcs = 1;
             if (vkdc_copy(&s->dc, (uint64_t)s->img, &dca, (uint64_t)d->img, all, rw, rh, &r.extent.width, &r.extent.height)) { g_dcn++; g_dcb += ((uint64_t)rw * rh - (uint64_t)r.extent.width * r.extent.height) * d->f.bpb; }
+            else if (!sl && !dl && !ss.baseArrayLayer && !ds.baseArrayLayer && nz == 1 && !s3 && !d3)
+                vkdc_snapshot(&s->dc, (uint64_t)s->img, &dca, (uint64_t)d->img, &snapshot);
+            if (vka_gp_active) VLOG("depth copy #%llu -> #%llu: %ux%u of %ux%u, source state %u, old destination %u",
+                (unsigned long long)s->serial, (unsigned long long)d->serial, r.extent.width, r.extent.height, rw, rh, s->dc.asp, d->dc.asp);
         }
         vk.vkCmdCopyImage(g_cb, s->img, VK_IMAGE_LAYOUT_GENERAL, d->img, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
         d->dc = dcs ? dca : (vkdc){0};
