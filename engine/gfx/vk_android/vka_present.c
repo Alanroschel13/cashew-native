@@ -107,7 +107,8 @@ static struct { uint64_t n; double t; } g_pres[PRING];
 static VkSurfaceTransformFlagBitsKHR g_pre = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;   // the swapchain's preTransform
 static VkImageView g_sview[MAXIMG];   // the swapchain images as colour attachments (pre-rotation, FSR, the overlay)
 static int g_sview_fsr;   // this swapchain made its views for FSR: a missing view then failed, and a new swapchain would not have it either
-static int g_fps_set; static unsigned g_refresh_n;
+#include "vka_rate.h"
+static vka_rate g_rate; static unsigned g_refresh_n;
 static _Atomic int g_place_x = 5000, g_place_y = 5000;   // nxhost_picture_place, in 1/10000 of the free space
 void nxhost_picture_place(float x, float y) {
     x = x < 0 ? 0 : x > 1 ? 1 : x; y = y < 0 ? 0 : y > 1 ? 1 : y;
@@ -823,7 +824,7 @@ static void window_take(void) {   // g_pmu held
     pthread_mutex_unlock(&g_pmu);
     swap_destroy(1);
     if (g_win) ANativeWindow_release(g_win);
-    g_win = w; g_fps_set = 0;
+    g_win = w; g_rate = (vka_rate){0};
     if (w && V.has_android_surface) {
         VkAndroidSurfaceCreateInfoKHR si = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, .window = w};
         VkResult r = vk.vkCreateAndroidSurfaceKHR(V.inst, &si, NULL, &g_surf); VkBool32 ok = VK_FALSE;
@@ -892,14 +893,21 @@ static void frame_rate(double period) {
         if (fps >= top || !hold || now - top_t > hold) { top = fps; top_t = now; }
         fps = top;
     }
-    if (fps == g_fps_set) return;
+    uint64_t vote_time = now_ns();
+    if (!rate_due(&g_rate, fps, vote_time)) return;
     static int (*set_rate)(ANativeWindow *, float, int8_t); static int looked;   // libnativewindow (API 30), not linked: -landroid does not carry it
     if (!looked) { looked = 1; void *h = dlopen("libnativewindow.so", RTLD_NOW); if (h) set_rate = (int (*)(ANativeWindow *, float, int8_t))dlsym(h, "ANativeWindow_setFrameRate"); }
-    int r = set_rate ? set_rate(g_win, (float)fps, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) : -1;
+    if (!set_rate) {
+        if (!g_rate.failures) VRED("window frame rate API unavailable");
+        g_rate.failures = 4;
+        return;
+    }
+    int r = set_rate(g_win, (float)fps, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+    rate_result(&g_rate, r, vote_time);
     VLOG("window frame rate %d fps%s", fps, r ? " (not taken)" : "");
-    g_fps_set = fps; g_refresh_n = 1;   // the panel may switch within a few frames
+    if (!r) g_refresh_n = 1;   // the panel may switch within a few frames
 }
-void vka_present_rates(int *fps, double *hz) { if (fps) *fps = g_fps_set; if (hz) *hz = g_refresh_ns ? 1e9 / (double)g_refresh_ns : 0; }   // the pace line (vka_perf.c)
+void vka_present_rates(int *fps, double *hz, int *request) { if (request) *request = g_rate.requested; if (fps) *fps = g_rate.accepted; if (hz) *hz = g_refresh_ns ? 1e9 / (double)g_refresh_ns : 0; }   // the pace line (vka_perf.c)
 static int g_fg_on;   // frame generation on (present thread): its generated frames follow the panel's refresh (vka_framegen.c), so the refresh is read on while it runs
 static void refresh_poll(void) {
     if (!V.display_timing || !vk.vkGetRefreshCycleDurationGOOGLE) return;

@@ -9,6 +9,11 @@
 // Fixed addresses: only on the two builds they were found in.
 #include "hle.h"
 #include <stdatomic.h>
+#include <time.h>
+#include "scene_clock.h"
+uint64_t vka_frame(void) __attribute__((weak));
+int vka_scene_thermal(void) __attribute__((weak));
+float vka_scene_samples(uint64_t, uint64_t, uint64_t *) __attribute__((weak));
 
 // The graphics object's pointer (a global in main's bss), the requested factor in it; the controller's object, its mode and the override that wins while it is 3 or less
 static const struct { const char *build, *what; uint64_t ptr, req, dyn_ptr, dyn_ctl, mode, ovr; } k_scene[] = {
@@ -48,6 +53,8 @@ float dm_scene_scale(void) { uint32_t b = atomic_load(&g_drawn); float f; memcpy
 static float ss_want(float game, int mode, float cap) { return (mode == 1 || mode == 2) && game >= 0.05f && game > cap ? cap : game; }
 
 void dm_scene_scale_tick(void) {
+    static scene_clock timer;
+    static int timed, margin, thermal;
     static int state = -1, k, automatic, was = -2, nlog; static float cap = 1, game = -1, wrote = -1; static uint8_t *base; static ss_auto A = {SS_START, 0, 0}; static uint32_t n;
     if (!state) return;
     if (state < 0) {
@@ -57,6 +64,11 @@ void dm_scene_scale_tick(void) {
         if (v < 0.35f || v > 1) { LOG("[RED] DM_CASHEW_SCENE_SCALE=%s: must be 0, 1 or 0.35 to 0.99; off", e); return; }
         for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) for (k = 0; k < 2; k++) if (!strcmp(g_mod[i].build_id, k_scene[k].build)) { base = g_mod[i].base; break; }
         if (!base) { LOG("scene scale: not a build it knows (DM_CASHEW_SCENE_SCALE); the game's own"); return; }
+        const char *policy = getenv("DM_CASHEW_SCENE_POLICY");
+        int level = policy && policy[0] >= '1' && policy[0] <= '3' && !policy[1] ? policy[0] - '0' : 0;
+        timed = level && vka_frame && vka_scene_samples;
+        margin = level >= 2;
+        thermal = level >= 3 && vka_scene_thermal;
         automatic = v == 1; cap = automatic ? k_step[SS_START] : v; state = 1;
         LOG("main: %s: %s, from %.0f %% (DM_CASHEW_SCENE_SCALE)", k_scene[k].what, automatic ? "automatic" : "held", cap * 100);
     }
@@ -67,9 +79,30 @@ void dm_scene_scale_tick(void) {
     if (cur != wrote) game = cur;   // the game wrote it since
     if (!(game > 0 && game <= 1.0f)) { wrote = cur; return; }   // an unexpected value: left alone
     int other = vka_scene_is_scaled && vka_scene_is_scaled();
-    if (automatic && ++n % 60 == 0 && (mode == 1 || mode == 2) && !other && vka_gpu_frame_ms) {
+    int eligible = (mode == 1 || mode == 2) && !other;
+    if (automatic && (timed || (++n % 60 == 0 && eligible && vka_gpu_frame_ms))) {
         int fps = dm_fps_target ? dm_fps_target() : 30;
-        float c = ss_check(&A, vka_gpu_frame_ms(), fps > 0 ? fps : 60);
+        if (fps <= 0) fps = 60;
+        float c = cap;
+        if (!timed) c = ss_check(&A, vka_gpu_frame_ms(), fps);
+        else {
+            struct timespec ts;
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            uint64_t now = (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000, frame = vka_frame();
+            if (scene_due(&timer, now, frame, fps, eligible)) {
+                float ms = vka_scene_samples(timer.since, frame, &timer.since);
+                float budget = fps <= 30 ? SS_BUSY_30 : (margin ? 840.0f : 930.0f) / fps;
+                float ratio = A.i ? k_step[A.i] / k_step[A.i - 1] : 0;
+                int warm = thermal && vka_scene_thermal() >= 2;
+                int change = scene_decide(&timer, now, ms, budget, ratio, warm);
+                if ((change > 0 && A.i > 0) || (change < 0 && A.i < SS_STEPS - 1)) {
+                    A.i -= change;
+                    c = k_step[A.i];
+                    timer.since = frame;
+                    LOG("scene: %.2f ms GPU, budget %.2f ms, warm %d", ms, budget, warm);
+                }
+            }
+        }
         if (c != cap) { if (nlog < 60) { nlog++; LOG("scene scale: %.0f %% → %.0f %%", cap * 100, c * 100); } cap = c; }
     }
     if (mode != was) { if (nlog < 60) { nlog++; LOG("scene scale: the game's mode %d → %d, it asks %.2f%s", was, mode, game, other ? "; DM_RES_SCALE holds the scene" : mode == 1 || mode == 2 ? "" : ": full size kept"); } was = mode; }

@@ -62,6 +62,17 @@ static float gpu_ms(void) {
     for (uint64_t i = f > 41 ? f - 41 : 0; i + 9 <= f; i++) { double g = gpb_gpu_ms(i); if (g >= 0) { sum += g; n++; } }
     return n ? (float)(sum / n) : -1;
 }
+// Only completed samples after the last scale change. Do not reuse a window.
+float vka_scene_samples(uint64_t first, uint64_t end, uint64_t *next) {
+    double sum = 0;
+    int count = 0;
+    if (end > 41 && first < end - 41) first = end - 41;
+    for (uint64_t i = first; i + 9 <= end; i++) {
+        double ms = gpb_gpu_ms(i);
+        if (ms > 0) { sum += ms; count++; *next = i + 1; }
+    }
+    return count ? (float)(sum / count) : -1;
+}
 float vka_gpu_frame_ms(void) { return gpu_ms(); }   // (hle_scenescale.c)
 
 // The session report's GPU lines (dev.peanuts.ingame.Session): what the overlay's rows say, averaged over the last seconds of play (kept while the game is paused for the
