@@ -95,7 +95,7 @@ static int tbuf_rows_copy(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint3
             if (n < pitch) memset(s.ptr + (size_t)(y - y0) * pitch + n, 0, pitch - n);
         }
         VkBufferImageCopy c = {s.off, im->w, y1 - y0, {im->aspect, 0, 0, 1}, {0, (int32_t)y0, 0}, {im->w, y1 - y0, 1}};
-        vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        vk.vkCmdCopyBufferToImage(cb, s.buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, 1, &c);
         if (nbytes) *nbytes += piece;
         if (!(cb = vka_up_point(cb))) return 0;
     }
@@ -119,7 +119,7 @@ int upload_rows_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb, size_t 
     up_stage_done(f, bx, r1 - r0, &s, g);
     uint32_t y0 = r0 * f->bh, y1 = r1 * f->bh > im->h ? im->h : r1 * f->bh;
     VkBufferImageCopy c = {s.off, bx * f->bw, (r1 - r0) * f->bh, {im->aspect, 0, 0, 1}, {0, (int32_t)y0, 0}, {im->w, y1 - y0, 1}};
-    vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+    vk.vkCmdCopyBufferToImage(cb, s.buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, 1, &c);
     g_rows_up += pitch * (r1 - r0);
     return 1;
 }
@@ -172,7 +172,7 @@ int upload_bands_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb, size_t
                 up_stage_done(f, bx, y1 - y0, &s, g);
                 uint32_t py0 = y0 * f->bh, py1 = y1 * f->bh > h ? h : y1 * f->bh;
                 VkBufferImageCopy cp = {s.off, bx * f->bw, (y1 - y0) * f->bh, {im->aspect, lv, ly, 1}, {0, (int32_t)py0, 0}, {w, py1 - py0, 1}};
-                vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
+                vk.vkCmdCopyBufferToImage(cb, s.buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
                 up += sz;
                 if (!(cb = vka_up_point(cb))) { free(bst); return 0; }
             }
@@ -218,9 +218,9 @@ static int zero_rows(vka_img *im, VkCommandBuffer cb, uint32_t i, uint32_t ly, u
     for (uint32_t y = y0; y < y1; y += per) {
         uint32_t ye = y + per < y1 ? y + per : y1, py0 = y * f->bh, py1 = ye * f->bh > h ? h : ye * f->bh;
         rg[n++] = (VkBufferImageCopy){is_astc(f->vk) ? ZHALF : 0, bx * f->bw, 0, {im->aspect, i, ly, 1}, {0, (int32_t)py0, 0}, {w, py1 - py0, 1}};
-        if (n == 64) { vk.vkCmdCopyBufferToImage(cb, g_zbuf, im->img, VK_IMAGE_LAYOUT_GENERAL, n, rg); n = 0; }
+        if (n == 64) { vk.vkCmdCopyBufferToImage(cb, g_zbuf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, n, rg); n = 0; }
     }
-    if (n) vk.vkCmdCopyBufferToImage(cb, g_zbuf, im->img, VK_IMAGE_LAYOUT_GENERAL, n, rg);
+    if (n) vk.vkCmdCopyBufferToImage(cb, g_zbuf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, n, rg);
     return 1;
 }
 // Tiles across image level i of a sparse residency image (its tile width in texels from the format's granularity)
@@ -249,10 +249,10 @@ static void copy_bound(vka_img *im, VkCommandBuffer cb, const vka_span *s, uint3
             uint32_t px0 = tx * im->rs_tw, px1 = t1 * im->rs_tw > w ? w : t1 * im->rs_tw;
             rg[n++] = (VkBufferImageCopy){s->off + (VkDeviceSize)(r0 - y0) * pitch + (VkDeviceSize)(px0 / f->bw) * f->bpb, bx * f->bw, (py1 - py0 + f->bh - 1) / f->bh * f->bh,
                                           {im->aspect, i, ly, 1}, {(int32_t)px0, (int32_t)py0, 0}, {px1 - px0, py1 - py0, 1}};
-            if (n == 32) { vk.vkCmdCopyBufferToImage(cb, s->buf, im->img, VK_IMAGE_LAYOUT_GENERAL, n, rg); n = 0; }
+            if (n == 32) { vk.vkCmdCopyBufferToImage(cb, s->buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, n, rg); n = 0; }
         }
     }
-    if (n) vk.vkCmdCopyBufferToImage(cb, s->buf, im->img, VK_IMAGE_LAYOUT_GENERAL, n, rg);
+    if (n) vk.vkCmdCopyBufferToImage(cb, s->buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, n, rg);
 }
 // Levels and layers of a sparse texture's image whose pages or mappings changed since (gen, stamp), or all of them, gathered from the page table and deswizzled by bands:
 // a band is one row of GOB blocks (8 << block height block rows), which is one range of the storage. Bands with nothing mapped are zero texels from the zero buffer, bands that
@@ -327,7 +327,7 @@ static void upload_sparse_parts(vka_img *im, VkCommandBuffer cb, uint64_t gen, u
                 uint32_t dz = is3d ? (im->depth >> i ? im->depth >> i : 1) : 1;
                 VkBufferImageCopy c = {s.off, bx * f->bw, (y1 - y0) * f->bh, {im->aspect, i, ly, 1}, {0, (int32_t)py0, 0}, {w, py1 - py0, dz}};
                 if (rt) copy_bound(im, cb, &s, i, ly, w, h, pitch, band_rows, k, k1, y0);   // only the bound tiles (an unbound one takes no write)
-                else vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+                else vk.vkCmdCopyBufferToImage(cb, s.buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, 1, &c);
                 cb = vka_up_point(cb);
             }
             #undef BAND_STATE
@@ -501,7 +501,7 @@ cut:;
         piece_t *q = &pc[i];
         if (atomic_load(&q->bad)) break;
         VkBufferImageCopy c = {q->s.off, q->bx * f->bw, q->by * f->bh, {im->aspect, q->lv, q->ly, 1}, {0, 0, 0}, {q->w, q->h, q->z}};
-        vk.vkCmdCopyBufferToImage(cb, q->s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        vk.vkCmdCopyBufferToImage(cb, q->s.buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, 1, &c);
         bytes += q->pitch * q->by * q->z;
     }
     free(pc);
@@ -553,7 +553,7 @@ static void upload_(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *n
             }
             up_stage_done(f, bx, by * z, &s, g);
             VkBufferImageCopy c = {s.off, bx * f->bw, by * f->bh, {im->aspect, lv, ly, 1}, {0, 0, 0}, {w, h, z}};
-            vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+            vk.vkCmdCopyBufferToImage(cb, s.buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, 1, &c);
             bytes += piece;
             if (!(cb = vka_up_point(cb))) { free(part); *nbytes = bytes; return; }
         }

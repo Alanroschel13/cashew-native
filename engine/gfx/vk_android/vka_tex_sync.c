@@ -665,7 +665,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // image retirement
                     .imageOffset = {w->x, w->y, w->z},
                     .imageExtent = {w->w, w->h, 1},
                 };
-                vk.vkCmdCopyBufferToImage(cb, s.buf, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+                vk.vkCmdCopyBufferToImage(cb, s.buf, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, 1, &c);
                 w->copied = 1;
                 rw_note(i);   // (rw_overlaps)
                 any_rw = 1;

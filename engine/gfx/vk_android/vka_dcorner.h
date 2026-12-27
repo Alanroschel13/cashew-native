@@ -1,0 +1,36 @@
+// What a depth texture holds outside its drawn corner (DM_VK_DEPTH_PART, vka_exec.c copy_t2t). Pure rules, header only; engine/host/tests/t_android_dcorner.c tests them.
+// Pokémon Sword copies its 1920x1080 depth texture five times a frame, 0.5 to 0.7 ms each on a Mali-G615, with the scene drawn into 960x540 of it. After a whole clear every
+// texel outside what was drawn since is the clear value, so a copy between two textures with the same value outside needs only the larger of the two corners.
+// Nothing is assumed: a write that does not come through these rules drops the state (vka_img_written, the uploads), and the next copy is whole
+#ifndef VKA_DCORNER_H
+#define VKA_DCORNER_H
+#include <stdint.h>
+#include <string.h>
+enum { VKDC_ALIGN = 32 };
+typedef struct { uint64_t img; float z; uint32_t s, w, h; uint8_t asp; } vkdc;   // asp: the aspects known outside (0,0)-(w,h), 0 = nothing known; img: the VkImage it was noted for
+
+static inline int vkdc_known(const vkdc *d, uint64_t img, uint8_t all) { return all && d->asp == all && d->img == img; }
+// A clear of the whole texture, of aspects asp (1 = depth, 2 = stencil, as `all` names them). A depth of 0 or 1 only: any other could round differently on another clear path
+static inline void vkdc_clear(vkdc *d, uint64_t img, uint8_t asp, uint8_t all, float z, uint32_t s) {
+    if (d->img != img) { memset(d, 0, sizeof *d); d->img = img; }
+    if (!d->asp || (asp & all) == all) d->w = d->h = 0;
+    d->asp = (uint8_t)((d->asp | asp) & all);
+    if (asp & 1) { d->z = z; if (z != 0 && z != 1) d->asp &= (uint8_t)~1u; }
+    if (asp & 2) d->s = s;
+}
+static inline void vkdc_grow(vkdc *d, uint32_t x1, uint32_t y1) { if (x1 > d->w) d->w = x1; if (y1 > d->h) d->h = y1; }
+// A copy of the whole of src over dst (both fw x fh): 1 = the corner (*w, *h) is enough, 0 = all of it. dst then holds what src does
+static inline int vkdc_copy(const vkdc *src, uint64_t simg, vkdc *dst, uint64_t dimg, uint8_t all, uint32_t fw, uint32_t fh, uint32_t *w, uint32_t *h) {
+    *w = fw; *h = fh;
+    int part = 0;
+    if (!vkdc_known(src, simg, all)) { memset(dst, 0, sizeof *dst); return 0; }
+    if (vkdc_known(dst, dimg, all) && (!(all & 1) || dst->z == src->z) && (!(all & 2) || dst->s == src->s)) {
+        uint32_t cw = src->w > dst->w ? src->w : dst->w, ch = src->h > dst->h ? src->h : dst->h;
+        cw = cw >= fw ? fw : (cw / VKDC_ALIGN + 1) * VKDC_ALIGN; ch = ch >= fh ? fh : (ch / VKDC_ALIGN + 1) * VKDC_ALIGN;   // whole tiles, never empty
+        if (cw > fw) cw = fw; if (ch > fh) ch = fh;
+        if ((uint64_t)cw * ch * 4 <= (uint64_t)fw * fh * 3) { *w = cw; *h = ch; part = 1; }
+    }
+    *dst = *src; dst->img = dimg;
+    return part;
+}
+#endif

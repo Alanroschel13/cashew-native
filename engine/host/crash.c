@@ -122,6 +122,24 @@ static void crash_code_before(uint64_t ra) {
     for (int i = -40; i < 4; i++) { uint32_t c; if (plat_mem_read(ra + (uint64_t)(int64_t)(i * 4), &c, 4)) fputs(" ?", stderr); else fprintf(stderr, " %08x", c); }
     fputc('\n', stderr);
 }
+// A thread of the app or a driver that crashed: the instructions round the pc and the calls found on its stack. The system's and the GPU driver's code keeps no frame pointer chain (the
+// backtrace of Sword's crash in libGLES_mali.so on the app's RenderThread was empty), so each word that points behind a call instruction counts. Read through the kernel, as above
+static void crash_host_calls(uint64_t pc, uint64_t sp) {
+    fprintf(stderr, "[dm] code at pc-0x40:");
+    for (int i = -16; i < 8; i++) { uint32_t c; if (plat_mem_read(pc + (uint64_t)(int64_t)(i * 4), &c, 4)) fputs(" ?", stderr); else fprintf(stderr, " %08x", c); }
+    fprintf(stderr, "\n[dm] calls on the stack:");
+    int n = 0;
+    for (int i = 0; i < 1536 && n < 48 && sp && !(sp & 7); i++) {
+        uint64_t v; uint32_t c; Dl_info di;
+        if (plat_mem_read(sp + (uint64_t)i * 8, &v, 8)) break;
+        if (v >> 48) v &= 0x7fffffffffull;   // a signed return address (39-bit addresses)
+        if (v < 0x100000000ull || (v & 3) || !dladdr((void *)(uintptr_t)v, &di) || !di.dli_fbase || plat_mem_read(v - 4, &c, 4)) continue;
+        if ((c & 0xfc000000u) != 0x94000000u && (c & 0xfffffc1fu) != 0xd63f0000u) continue;   // BL, BLR
+        const char *s = di.dli_fname ? strrchr(di.dli_fname, '/') : NULL;
+        fprintf(stderr, " [+%#x]%s+%#llx", i * 8, s ? s + 1 : "?", (unsigned long long)(v - (uint64_t)(uintptr_t)di.dli_fbase)); n++;
+    }
+    fputc('\n', stderr);
+}
 static void crash_null_detail(uint64_t addr, uint64_t pc, uint64_t fp, const uint64_t *x, int n) {
     if (addr >= 0x1000 || !in_mod(pc)) return;
     crash_objects(x, n);
@@ -297,8 +315,9 @@ static void on_crash(int sig, siginfo_t *si, void *uc_) {
     // which guest thread crashed and the game code it came from (a pc in the host or a driver names none), and the main module's build ID, which the game's
     // offsets belong to. One line, read by the log digest (packer/log_digest.py, LogDigest) for the error's technical line
     // A thread of the host, the app or a driver is told by its name: the host thread list below leaves the crashing one out (the app's RenderThread, in the GPU driver it shares with the game)
+    int host_thread = 0;
     {   char tb[200]; const char *mb = dm_main_build();
-        if (!g_thread_line || !g_thread_line(tb, sizeof tb)) { char nm[32] = ""; pthread_getname_np(pthread_self(), nm, sizeof nm); snprintf(tb, sizeof tb, "not a guest thread, '%s'", nm); }
+        if (!g_thread_line || !g_thread_line(tb, sizeof tb)) { host_thread = 1; char nm[32] = ""; pthread_getname_np(pthread_self(), nm, sizeof nm); snprintf(tb, sizeof tb, "not a guest thread, '%s'", nm); }
         fprintf(stderr, "[dm] crash thread: %s; main build %s\n", tb, *mb ? mb : "-"); }
     // What the registers point at: the first six words of each readable target (read with vm_read_overwrite, which fails instead of faulting); a word inside a module prints as a module offset, so an object's vtable names its class
     for (int i = 0; i < 29; i++) {
@@ -309,6 +328,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc_) {
         fputc('\n', stderr);
     }
     dm_backtrace(PLAT_UC_FP(uc));
+    if (host_thread) crash_host_calls(PLAT_UC_PC(uc), PLAT_UC_SP(uc));
     if (sig == SIGSEGV) { uint64_t x[29]; for (int i = 0; i < 29; i++) x[i] = PLAT_UC_X(uc, i); crash_null_detail((uint64_t)si->si_addr, PLAT_UC_PC(uc), PLAT_UC_FP(uc), x, 29); }
     // Both read the stack through the kernel, a word at a time: a stack overflow's sp lies at the end of its mapping, and a fault here would end the report before the thread dump
     // Stack scan: when the frame chain is broken (a return address was overwritten, pc = lr lands on garbage) the backtrace prints nothing; scan 512 words up from sp and list everything that resolves to a module / host symbol (nearest callers first)

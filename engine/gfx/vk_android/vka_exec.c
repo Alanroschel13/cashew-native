@@ -140,6 +140,7 @@ static void warm_frame(uint64_t f) {
 }
 __attribute__((visibility("default"))) int nxhost_warm_status(void) { return atomic_load_explicit(&g_warm_n, memory_order_acquire); }
 
+static uint64_t g_dcn, g_dcb;   // depth copies over the drawn corner alone, and the bytes left out (DM_VK_DEPTH_PART)
 static uint64_t g_opw[4];   // texture clears: count, bytes; texture copies: count, bytes (gp_op)
 void gpb_set_frame(uint64_t f) {
     g_frame = f; vka_ctl_frame(f);
@@ -164,9 +165,9 @@ void gpb_set_frame(uint64_t f) {
           vka_tf_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_rp_lay_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           vka_rp_area_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
-          { static uint64_t cn, cb, pn, pp;   // whole-texture work outside the passes (gp_op)
-            if (g_opw[0] != cn || g_opw[2] != pn) VLOG("clears and copies outside the passes per frame: %.1f texture clears, %.1f MB; %.1f texture copies, %.1f MB (before compression)", (g_opw[0] - cn) / n, (g_opw[1] - cb) / n / 1e6, (g_opw[2] - pn) / n, (g_opw[3] - pp) / n / 1e6);
-            cn = g_opw[0]; cb = g_opw[1]; pn = g_opw[2]; pp = g_opw[3]; }
+          { static uint64_t cn, cb, pn, pp, dn, db;   // whole-texture work outside the passes (gp_op)
+            if (g_opw[0] != cn || g_opw[2] != pn) VLOG("clears and copies outside the passes per frame: %.1f texture clears, %.1f MB; %.1f texture copies, %.1f MB (before compression), %.1f of them over the drawn part, which left out %.1f MB (DM_VK_DEPTH_PART)", (g_opw[0] - cn) / n, (g_opw[1] - cb) / n / 1e6, (g_opw[2] - pn) / n, (g_opw[3] - pp) / n / 1e6, (g_dcn - dn) / n, (g_dcb - db) / n / 1e6);
+            cn = g_opw[0]; cb = g_opw[1]; pn = g_opw[2]; pp = g_opw[3]; dn = g_dcn; db = g_dcb; }
           oq_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
           { char rb[1400]; vka_rs_stats(rb, sizeof rb, n); if (rb[0]) VLOG("%s", rb); }   // DM_RES_SCALE (vka_resscale.inc)
           { void vka_drv_memo_stats(char *b, size_t n); vka_drv_memo_stats(pb, sizeof pb); if (pb[0]) VLOG("%s", pb); }
@@ -995,6 +996,7 @@ void vka_clear_outside(const vka_pclear *c) {
         float d = c->out.color.float32[0]; VkClearValue z; memset(&z, 0, sizeof z); z.depthStencil.depth = d > 0 ? (d < 1 ? d : 1) : 0;
         if (c->whole) { VkImageSubresourceRange rg = {VK_IMAGE_ASPECT_DEPTH_BIT, c->lv, 1, c->l0, c->nl}; vk.vkCmdClearDepthStencilImage(g_cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &z.depthStencil, 1, &rg); }
         else clear_rect(im, im->f.vk, VK_IMAGE_ASPECT_DEPTH_BIT, c->lv, c->l0, c->nl, c->rc, &z);
+        im->dc.asp = 0;
         if (c->whole) vka_barrier_stages(g_cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
         else vka_barrier_stages(g_cb, VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
                                 VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
@@ -1012,6 +1014,9 @@ void vka_clear_outside(const vka_pclear *c) {
     } else {
         if (c->whole) { VkImageSubresourceRange rg = {c->asp, c->lv, 1, c->l0, c->nl}; vk.vkCmdClearDepthStencilImage(g_cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &val.depthStencil, 1, &rg); }
         else clear_rect(im, im->f.vk, c->asp, c->lv, c->l0, c->nl, c->rc, &val);
+        uint8_t all = vka_dc_all(im);   // (vka_dcorner.h)
+        if (all && c->whole) vkdc_clear(&im->dc, (uint64_t)im->img, vka_dc_asp(c->asp), all, val.depthStencil.depth, val.depthStencil.stencil);
+        else vkdc_grow(&im->dc, (uint32_t)c->rc.offset.x + c->rc.extent.width, (uint32_t)c->rc.offset.y + c->rc.extent.height);
     }
     // scope clear-outside barrier to transfer or attachment writes
     int whole = c->ci >= 0 ? (c->whole && c->fmt == im->f.vk && !(im->d.target == NVN_TEXTURE_TARGET_3D && (c->l0 || c->nl < vka_img_slices(im, c->lv)))) : c->whole;
@@ -1193,8 +1198,8 @@ static void clear_ds(const p_clear_ds *c) {
     if (!masked && asp && clear_in_pass(&pc)) { vka_img_written(im); g_stat_ops++; return; }
     vka_rp_end();
     if (masked) { stencil_masked(im, lv, l0, nl, rc, sm, (uint32_t)c->stencil & 0xff); vka_img_written(im); g_stat_ops++; vka_barrier(g_cb); if (!asp) return; }
+    vka_img_written(im); g_stat_ops++;   // (before the clear, which tells vka_dcorner.h what the texture holds after it)
     vka_clear_outside(&pc);
-    vka_img_written(im); g_stat_ops++;
 }
 // DM_VK_GPUPROF: what a clear or a copy outside the passes worked on, for its line in the report (a barrier's site alone names no texture)
 static void gp_op(const char *what, const vka_img *a, uint32_t al, const vka_img *b, uint32_t bl) {
@@ -1463,6 +1468,7 @@ static int t2t_depth_draw(vka_img *s, vka_img *d, VkImageSubresourceLayers ss, V
 }
 static void copy_t2t(const p_copy_t2t *c) {
     if (!c->src || !c->dst) return;
+    vkdc dca = {0}; int dcs = 0;   // what the destination holds after a plain copy, when that is known
     vka_img *s = vka_tex_get_src(c->src, g_cb), *d = vka_tex_get(c->dst, g_cb);   // the source is read (vka_tex_get_src)
     if (!s || !d) return;
     vka_tex_own(d, g_cb);
@@ -1561,7 +1567,13 @@ static void copy_t2t(const p_copy_t2t *c) {
                      c->sr.width, c->sr.height, rw, rh, (unsigned long long)s->serial, sw, sh, (unsigned long long)d->serial, dw, dh);
         }
         VkImageCopy r = {ss, {c->sr.xoffset, c->sr.yoffset, s3 ? c->sr.zoffset : 0}, ds, {c->dr.xoffset, c->dr.yoffset, d3 ? c->dr.zoffset : 0}, {rw, rh, (uint32_t)rz}};
+        uint8_t all = sa == s->aspect && sa == d->aspect && s->f.vk == d->f.vk && s != d ? (uint8_t)(vka_dc_all(s) & vka_dc_all(d)) : 0;
+        if (all && !c->sr.xoffset && !c->sr.yoffset && !c->dr.xoffset && !c->dr.yoffset && rw == sw && rh == sh && rw == dw && rh == dh) {   // the drawn corner alone when the rest is equal already (vka_dcorner.h)
+            dca = d->dc; dcs = 1;
+            if (vkdc_copy(&s->dc, (uint64_t)s->img, &dca, (uint64_t)d->img, all, rw, rh, &r.extent.width, &r.extent.height)) { g_dcn++; g_dcb += ((uint64_t)rw * rh - (uint64_t)r.extent.width * r.extent.height) * d->f.bpb; }
+        }
         vk.vkCmdCopyImage(g_cb, s->img, VK_IMAGE_LAYOUT_GENERAL, d->img, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
+        d->dc = dcs ? dca : (vkdc){0};
         p_copy_t2t c_cl = *c; c_cl.sr.width = c_cl.dr.width = (int)rw; c_cl.sr.height = c_cl.dr.height = (int)rh;
         // a copy mirrored into storage is not a GPU-only write to the destination.
         if (vka_tex_mirror_mip(&c_cl, s, d)) { g_stat_ops++; vka_barrier(g_cb); return; }
@@ -1663,6 +1675,7 @@ done:
     if (!d3 && c->dr.xoffset >= 0 && c->dr.yoffset >= 0 && c->dr.width > 0 && c->dr.height > 0)
         vka_img_written_rect(d, dl, ds.baseArrayLayer, ds.layerCount, (uint32_t)c->dr.xoffset, (uint32_t)c->dr.yoffset, (uint32_t)c->dr.width, (uint32_t)c->dr.height);
     else vka_img_written(d);
+    if (dcs) d->dc = dca;
     g_stat_ops++;
     gp_op("copy", s, sl, d, dl);
     vka_barrier(g_cb);

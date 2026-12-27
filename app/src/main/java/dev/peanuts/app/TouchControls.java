@@ -1509,13 +1509,21 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
             note(String.format(java.util.Locale.ROOT, "on-screen controls: %s stick (%s) tilted %.2f %.2f", s == 1 ? "right" : "left", StickFloat.MODES[smode[s]], sticks[2 * s], sticks[2 * s + 1]));
         }
         for (int i = 0; i < n; i++) {
-            if (pressed[i] != prev[i]) changed = true;
+            if (pressed[i] != prev[i]) { changed = true; damage(i); }
             if ((pressed[i] & ~prev[i]) != 0) tick = true;
             prev[i] = pressed[i];
         }
         if (tick && haptics) pressFeel.play();
-        if (changed || moved && !host) invalidate();
+        if (!host) { if (changed || moved) invalidate(); }
         else if (moved) stickMoved();
+    }
+
+    /** Draws one control again. Only a window drawn by the processor (DM_UI_CPU) goes by the rectangle: there the whole view is 3 million pixels a touch; Android's GPU drawing redraws the view */
+    @SuppressWarnings("deprecation")
+    private void damage(int i) {
+        float m = 12 * getResources().getDisplayMetrics().density, rx = r[i] * Math.max(1.3f, padWide[i]) + m, ry = r[i] * Math.max(1.3f, padTall[i]) + m;   // the knob past its base, the shadow
+        invalidate((int) (cx[i] - rx), (int) (cy[i] - ry), (int) (cx[i] + rx) + 1, (int) (cy[i] + ry) + 1);
+        if (kind[i] == STICK && floatId[stick[i]] >= 0) { float x = waitX[stick[i]], y = waitY[stick[i]]; invalidate((int) (x - rx), (int) (y - ry), (int) (x + rx) + 1, (int) (y + ry) + 1); }
     }
 
     /** A stick that only moved is drawn again at most 30 times a second: the panel gives a touch 120 times a second, and each redraw of this view took the game's cores. The game
@@ -1523,7 +1531,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
     private static final long STICK_DRAW_MS = 33;
     private long stickDrawn;
     private boolean stickQueued;
-    private final Runnable stickDraw = () -> { stickQueued = false; stickDrawn = android.os.SystemClock.uptimeMillis(); invalidate(); };
+    private final Runnable stickDraw = () -> { stickQueued = false; stickDrawn = android.os.SystemClock.uptimeMillis(); for (int i = 0; i < n; i++) if (kind[i] == STICK) damage(i); };
     private void stickMoved() {
         if (stickQueued) return;
         long wait = stickDrawn + STICK_DRAW_MS - android.os.SystemClock.uptimeMillis();
@@ -1548,6 +1556,8 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         c.drawBitmap(backdrop, null, rect, backdropPaint);   // the game's own frame has the picture's shape; a picture of your own is fitted to it
     }
 
+    private boolean drawnSaid;
+
     @Override protected void onDraw(Canvas c) {
         if (sample != null && editing) {   // Settings' full-screen editor: a dark grid of Grid size, and the picture's place outlined (drawEditor)
             c.drawColor(Color.rgb(16, 17, 20));
@@ -1567,6 +1577,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
             }
         }
         if (!available || !visible() && !editing) return;
+        if (host && !drawnSaid) { drawnSaid = true; note("on-screen controls: drawn by " + (c.isHardwareAccelerated() ? "the GPU (RenderThread)" : "the processor")); }
         float dp = getResources().getDisplayMetrics().density;
         line.setStrokeWidth(Math.max(1.5f, 1.6f * dp));
         if (editing) { drawControls(c); drawEditor(c, dp); return; }

@@ -1208,7 +1208,7 @@ void bc_sync_flush_locked(VkCommandBuffer cb, const int *ids, int nids, vka_img 
                         reg[nreg++] = (VkImageCopy){ {src->aspect, l, 0, src->layers}, {0, 0, 0}, {dst->aspect, l, 0, dst->layers}, {0, 0, 0}, {sw, sh, 1} };
                     }
                 }
-                if (nreg) vk.vkCmdCopyImage(cb, src->img, VK_IMAGE_LAYOUT_GENERAL, dst->img, VK_IMAGE_LAYOUT_GENERAL, nreg, reg);
+                if (nreg) vk.vkCmdCopyImage(cb, src->img, VK_IMAGE_LAYOUT_GENERAL, vka_dc_drop(dst), VK_IMAGE_LAYOUT_GENERAL, nreg, reg);
                 dst->gpu_owned = 1; vktl_gpu_wrote(&dst->wr_last, &dst->wr_run, vka_frame()); tf_gpu_wrote_locked(dst);   // (vktl_gpu_redrawn)
                 static _Atomic int n_bc;
                 if (atomic_fetch_add(&n_bc, 1) < 8)
@@ -1291,7 +1291,7 @@ static void img_first_use(vka_img *im, const tex_t *t, VkCommandBuffer cb, int m
     if (mode == ST_FILL) { upload_fill(im, t, cb); g_st_up[mode]++; if ((cb = vka_up_cur(cb))) vka_barrier(cb); return; }   // the copy before the draw or copy that reads it
     g_st_up[ST_ZERO]++;
     VkImageSubresourceRange rg = {im->aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
-    if (im->f.kind >= 3) { VkClearDepthStencilValue z = {0, 0}; vk.vkCmdClearDepthStencilImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
+    if (im->f.kind >= 3) { VkClearDepthStencilValue z = {0, 0}; vk.vkCmdClearDepthStencilImage(cb, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
     else if (!compressed(&im->f)) { VkClearColorValue z = {{0}}; vk.vkCmdClearColorImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
     else if (t->mem) { im->from_mem = 1; upload_fill(im, t, cb); cb = vka_up_cur(cb); }   // a compressed texture with no data yet: its storage (zeros) is a valid block pattern; Vulkan cannot clear it
     if (cb) vka_barrier(cb);
@@ -1920,6 +1920,12 @@ static void img_dead_sweep_locked(uint64_t cur_frame) {
              n2, b2 / 1048576.0, n1, b1 / 1048576.0, on ? ", evicted" : ", kept", g_nlive, after / 1048576.0, on);
 }
 
+// DM_VK_DEPTH_PART=1 (live, default 0; the launcher sets 1 for Pokémon Sword and Shield alone on the POCO X6 Pro's chip). Not with image families: another image could write the memory
+uint8_t vka_dc_all(const vka_img *im) {
+    if (im->f.kind < 3 || im->levels != 1 || im->layers != 1 || im->depth > 1 || im->samples != 1 || im->par || im->rsc || im->is_video || im->m.z || !VKA_ENV("DM_VK_DEPTH_PART", 0) || ifam_on()
+        || (im->usage & VK_IMAGE_USAGE_STORAGE_BIT)) return 0;
+    return vka_dc_asp(im->aspect);
+}
 static void img_written_core(vka_img *im, int color_level, int bc_mode, const bc_rect *rc, const char *file, int line) {   // bc_mode 0=full, 1=rect, 2=deferred
     if (!im) return;
     if (im->par) {
@@ -1937,7 +1943,7 @@ static void img_written_core(vka_img *im, int color_level, int bc_mode, const bc
     im->gpu_owned = 1;
     if (!t_no_wr_stamp) vktl_gpu_wrote(&im->wr_last, &im->wr_run, vka_frame());   // drawn once or redrawn (vktl_gpu_redrawn, the pressure prune)
     tf_gpu_wrote_locked(im);   // (texture follow: the GPU-written ranges)
-    im->last_fence = vka_fence_last();
+    im->last_fence = vka_fence_last(); im->dc.asp = 0;   // (vka_dcorner.h: a site that knows more says so after this)
     if (bc_mode == 0) bc_sync_queue_locked(im); // (PR #167)
     else if (bc_mode == 1) bc_sync_queue_rect_locked(im, rc);   // subregion BC alias sync
     if (atomic_load_explicit(&vka_rb_track, memory_order_relaxed)) rb_written_locked(im);   // texture readback: the write, its batch and (from the site's vka_rb_color) a colour target's use are noted, once a companion has asked for a texture

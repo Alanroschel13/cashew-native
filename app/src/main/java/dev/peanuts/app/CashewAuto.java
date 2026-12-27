@@ -18,10 +18,17 @@ public final class CashewAuto {
     /** What Auto decides for a game: the launcher's own keys, and the switches of the Mali rows (MaliRows) */
     private static final String[] KEYS = {ResScale.KEY, ScreenMode.KEY, "fps_cap", "vk_pso_async", "render_pct", "opt_DM_CASHEW_SCENE_SCALE", "opt_DM_CASHEW_LIGHT_SHADOWS", "opt_DM_CASHEW_NEAR_SPAWN"};
     private static final String[] SWITCHES = {"DM_VK_PSO_SLOTS", "PN_LOCK_SPIN", "DM_CORE_PREEMPT", "DM_VK_NAN_FIX", "DM_VK_BC_DECODE", "DM_VK_CHUNK_PASS", "DM_VK_BAR_PASS",
-            "DM_VK_COPY_DEFER", "DM_VK_LAYERED", "DM_VK_LAYER_CAP", "DM_VK_TF_JOIN", "DM_NVN_CMD_SHADOW", "DM_VK_COPY_RUN", "DM_VK_TEX_BULK", "DM_VK_IMG_AHEAD", "DM_VK_ADPF_GAME", "DM_CPU_GAME_STRONG", "DM_CPU_UI_SMALL", "DM_CPU_GAME_NICE", "DM_VK_IMG_FAMILY", "DM_VK_IMG_STORAGE_LATE", "DM_VK_RP_AREA_MIN", "DM_CASHEW_SCENE_SCALE", "DM_CASHEW_NEAR_SPAWN", "DM_CASHEW_LIGHT_SHADOWS", "DM_RES_SCALE"};
+            "DM_VK_COPY_DEFER", "DM_VK_LAYERED", "DM_VK_LAYER_CAP", "DM_VK_TF_JOIN", "DM_NVN_CMD_SHADOW", "DM_VK_COPY_RUN", "DM_VK_TEX_BULK", "DM_VK_IMG_AHEAD", "DM_VK_ADPF_GAME", "DM_CPU_GAME_STRONG", "DM_CPU_UI_SMALL", "DM_UI_CPU", "DM_VK_DEPTH_PART", "DM_CPU_GAME_NICE", "DM_VK_IMG_FAMILY", "DM_VK_IMG_STORAGE_LATE", "DM_VK_RP_AREA_MIN", "DM_CASHEW_SCENE_SCALE", "DM_CASHEW_NEAR_SPAWN", "DM_CASHEW_LIGHT_SHADOWS", "DM_RES_SCALE"};
 
     /** Whether this phone and this game have a profile */
     public static boolean here(String id) { return Prefs.strongByDefault() && CashewProfile.supported(id); }
+
+    /** Whether the game's window is drawn by the processor, so the app's RenderThread never enters the GPU driver the game draws with (DM_UI_CPU, CashewProfile) */
+    static boolean cpuWindow(Context c, String id) {
+        String v = AdvancedSettings.effective(c, "DM_UI_CPU", id);
+        if (v == null) { java.util.Map<String, String> d = new java.util.HashMap<>(); CashewProfile.defaults(d, id, Prefs.strongByDefault()); v = d.get("DM_UI_CPU"); }
+        return "1".equals(v);
+    }
 
     /** How many of the game's settings the player holds away from Auto */
     public static int held(Context c, String id) {

@@ -69,6 +69,7 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_android_cpuplace
 	$(B)/t_android_gamehint
 	$(B)/t_android_rparea
+	$(B)/t_android_dcorner
 	$(B)/t_android_psogate
 # the preparing step guard (vka_psoguard.h)
 	$(B)/t_android_psoguard
@@ -616,6 +617,8 @@ $(B)/t_android_nanfix: t_android_nanfix.c $(VKA)/vka_nanfix.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ t_android_nanfix.c
 $(B)/t_android_cpuplace: t_android_cpuplace.c ../../../app/src/main/cpp/cpu_place.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ t_android_cpuplace.c
+$(B)/t_android_dcorner: t_android_dcorner.c $(VKA)/vka_dcorner.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-misleading-indentation -fsanitize=address,undefined -o $@ t_android_dcorner.c
 $(B)/t_android_rparea: t_android_rparea.c $(VKA)/vka_rparea.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-misleading-indentation -fsanitize=address,undefined -o $@ t_android_rparea.c
 $(B)/t_android_gamehint: t_android_gamehint.c $(VKA)/vka_gamehint.h | $(B)

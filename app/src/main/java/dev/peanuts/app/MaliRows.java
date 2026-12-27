@@ -53,6 +53,10 @@ final class MaliRows {
                     "Shares the fastest core with the game. Needs Use fast cores. From the next start."));
             add.accept(row(a, g, done, "🪶", "On-screen buttons on small cores", "DM_CPU_UI_SMALL", new String[] {"Off", "On"}, new String[] {"0", "1"},
                     "Leaves the fast cores to the game. Needs Use fast cores. From the next start."));
+            add.accept(row(a, g, done, "🛟", "Buttons drawn without the GPU", "DM_UI_CPU", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Keeps the on-screen buttons and menus out of the graphics driver, where the game closed by itself. Menus lose shadows and some round corners. From the next start."));
+            add.accept(row(a, g, done, "🧊", "Copy only the depth in use", "DM_VK_DEPTH_PART", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Less GPU work when the 3D resolution is lowered. Needs Compressed screen textures. Turn off if shadows, water or fog look wrong. From the next start."));
             add.accept(row(a, g, done, "⏫", "Game threads first", "DM_CPU_GAME_NICE", new String[] {"Off", "On"}, new String[] {"0", "-8"},
                     "The game waits less for a processor core. Needs Processor speed for the game. From the next start."));
             add.accept(row(a, g, done, "🗜️", "Compressed screen textures", "DM_VK_IMG_FAMILY", new String[] {"Off", "On"}, new String[] {"1", "0"},

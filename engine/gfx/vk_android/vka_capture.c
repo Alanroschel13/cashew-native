@@ -106,7 +106,7 @@ void vcap_img_copy(VkCommandBuffer cb, vka_img *im, const cap_tsub *subs, uint32
     }
     if (to_image) vka_tex_own(im, cb);   // (a zero-shared image gets memory of its own first)
     vka_barrier(cb);
-    if (to_image) vk.vkCmdCopyBufferToImage(cb, b, im->img, VK_IMAGE_LAYOUT_GENERAL, nsub, c);
+    if (to_image) vk.vkCmdCopyBufferToImage(cb, b, vka_dc_drop(im), VK_IMAGE_LAYOUT_GENERAL, nsub, c);
     else vk.vkCmdCopyImageToBuffer(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, b, nsub, c);
     vka_barrier(cb);
     free(c);

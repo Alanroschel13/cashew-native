@@ -146,7 +146,7 @@ static VkDescriptorSet set_alloc(VkDescriptorSetLayout l) {
 
 // ---------- The render pass ----------
 static struct {
-    int on, classic; VkRect2D area; uint32_t full_w, full_h, layers, samples; int area_cut; uint64_t ra_key; uint32_t ra_x, ra_y;   // ra_*: DM_VK_RP_AREA_MIN, the targets' key and the corner drawn on so far. classic: begun as a VkRenderPass (DM_VK_CLASSIC_RP); area_cut: area narrowed by DM_VK_RP_AREA
+    int on, classic; VkRect2D area; uint32_t full_w, full_h, layers, samples; int area_cut; uint64_t ra_key; uint32_t ra_x, ra_y; vka_img *dcim; vkdc dc;   // ra_*: DM_VK_RP_AREA_MIN, the targets' key and the corner drawn on so far. classic: begun as a VkRenderPass (DM_VK_CLASSIC_RP); area_cut: area narrowed by DM_VK_RP_AREA
     uint32_t ncolor; VkFormat cf[8]; uint8_t ckind[8]; VkFormat df, sf;
     uint8_t c_load, c_dc; vka_img *catt[8];              // loaded colour targets & image-only DONT_CARE stores
     vka_img *cim[8]; uint32_t clv[8], cl0[8], cnl_ci[8]; int nci;   // the colour attachments (DM_VK_NANSCAN); cnl_ci for subregion BC alias sync
@@ -507,6 +507,7 @@ void vka_rp_end(void) {
     if (R.ra_key) vkra_note(&g_ra, R.ra_key, R.ra_x, R.ra_y);
     vka_oq_pass_end();   // an occlusion query active in the pass ends inside it
     if (R.classic) vk.vkCmdEndRenderPass(g_cb); else vk.vkCmdEndRendering(g_cb);
+    if (R.dcim) { vkdc_grow(&R.dc, R.ra_x, R.ra_y); R.dcim->dc = R.dc; R.dcim = NULL; }   // the pass drew on that corner of its depth texture (vka_dcorner.h)
     lay_end();
     // scope pass-end barrier to the stages that wrote in this pass
     VkPipelineStageFlags src = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -746,6 +747,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
     if (rs < 0) { vka_rs_st.skip++; return 0; }
     if (vka_rs_on()) { if (rs) vka_rs_st.pass_s++; else vka_rs_st.pass_1++; if (g_rs_forced) vka_rs_st.pass_forced++; }
 
+    R.dcim = NULL;   // (a begin that returned before its pass opened leaves nothing to give back)
     VkRenderingAttachmentInfo ca[8], da = {0}, sa; uint32_t w = UINT32_MAX, h = UINT32_MAX, layers = UINT32_MAX, samples = 0;
     vka_img *fb_im[9]; uint32_t fb_lv[9]; int nfb = 0;   // the attachments' images and levels (vka_tex_feedback)
     vka_img *s_im[9] = {0}; uint32_t s_lv[9] = {0}, s_nl[9] = {0};   // per colour slot and the depth / stencil target (8): for a classic pass's framebuffer
@@ -814,6 +816,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
                 R.dnl = nl; R.dext = (VkExtent2D){lw, lh};
                 rt_peek("depth", 0, rt->depth, im, lv, l0, nl);
                 if (lw < w) w = lw; if (lh < h) h = lh; if (nl < layers) layers = nl;
+                if (vka_dc_all(im)) { R.dcim = im; R.dc = im->dc; if (R.dc.img != (uint64_t)im->img) { memset(&R.dc, 0, sizeof R.dc); R.dc.img = (uint64_t)im->img; } }   // given back at the pass's end
                 vka_img_written(im);
             }
         } else if (im) VRED_ONCE("depth target (format %#x) cannot be a Vulkan depth attachment: drawn without depth", rt->depth->d.format);
@@ -860,9 +863,10 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
         if (whole && !nlate) {   // (after a late one it would come first: late too)
             if (ci >= 0) { ca[ci].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; ca[ci].clearValue = c->in; R.bc_full = 1; }
             else { if (c->asp & VK_IMAGE_ASPECT_DEPTH_BIT) { da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; da.clearValue.depthStencil.depth = c->in.depthStencil.depth; }
-                   if (c->asp & VK_IMAGE_ASPECT_STENCIL_BIT) { sa.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; sa.clearValue.depthStencil.stencil = c->in.depthStencil.stencil; } }
-        } else if (inarea) { if (ci >= 0) { R.bc_full = 1; late_c |= (uint8_t)(1u << ci); } late[nlate++] = c; }
-        else vka_clear_outside(c);
+                   if (c->asp & VK_IMAGE_ASPECT_STENCIL_BIT) { sa.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; sa.clearValue.depthStencil.stencil = c->in.depthStencil.stencil; }
+                   if (R.dcim) vkdc_clear(&R.dc, (uint64_t)R.dcim->img, vka_dc_asp(c->asp), vka_dc_asp(R.dcim->aspect), c->in.depthStencil.depth, c->in.depthStencil.stencil); }
+        } else if (inarea) { if (ci < 0) vkdc_grow(&R.dc, (uint32_t)c->rc.offset.x + c->rc.extent.width, (uint32_t)c->rc.offset.y + c->rc.extent.height); if (ci >= 0) { R.bc_full = 1; late_c |= (uint8_t)(1u << ci); } late[nlate++] = c; }
+        else { vka_clear_outside(c); if (ci < 0) R.dc.asp = 0; }
     }
     if (sp) sp = &sa;
     // loaded color attachment written only by shader imageStore uses DONT_CARE store

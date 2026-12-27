@@ -2477,7 +2477,22 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Cause:** measured in the log: all of the game's 1920x1080 scene targets were made `uncompressed` by the image families (`DM_VK_IMG_FAMILY`), and every pass, clear and copy worked on the whole 1920x1080 although the scene was 960x540. The scene's 320 draws were cut in three passes, each with a load and a store of all targets. A tile-based GPU pays for each of those in memory traffic. The game also marks these targets as shader images and never binds one (no dispatch in the log); Arm lists storage use among the things that keep its framebuffer compression (AFBC) off. On the processor, each of the game's three busy threads waited 3 to 4 ms a frame for a strong core, and the app's own drawing took 4 to 5 ms a frame on the same cores.
 - **Fix:** off by default, turned on by the launcher for Sword and Shield on the POCO X6 Pro (`CashewProfile`): each image its own memory (`DM_VK_IMG_FAMILY=0`), storage use only at the first shader image binding (`DM_VK_IMG_STORAGE_LATE`), passes over the part of their targets the ones before drew on (`DM_VK_RP_AREA_MIN`, `vka_rparea.h`), one pass for the scene (`DM_VK_CHUNK_PASS=400`), the app's drawing on the small cores (`DM_CPU_UI_SMALL`) and the game's threads at the replay's priority (`DM_CPU_GAME_NICE`). A minimum clock by thread (`sched_setattr` utilization clamps) was looked at and left out: the Android 14 6.1 kernel refuses it to apps.
 - **Log lines:** `target serial ... compressed` or `not compressed`, `pass memory per frame`, `clears and copies outside the passes per frame`, `ADPF: more work announced`.
-- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. None of the fixes is measured on the phone yet.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Measured there together (0.2.3.25, automatic 3D scale): the city at 44 to 51 fps (37 to 40 before), GPU p50 15 to 18 ms (20 before), the game's work 14 to 16 ms (19 to 21 before), 57 to 60 fps in the places after it; targets `compressed`, and a pass's memory a quarter to 40 % of the whole targets'.
+
+### Whole depth copies in Sword and Shield with the scene in a corner (Android)
+
+- **Symptom:** Pokémon Sword's city at 44 to 51 fps at a 60 fps cap on a Mali-G615, GPU p50 15 to 18 ms with the scene at 50 %.
+- **Cause:** measured: seven texture copies outside the passes take 3.0 ms of GPU time a frame, five of them the 1920x1080 depth texture (0.4 to 0.7 ms each), although the scene is drawn on 960x540 of it.
+- **Fix:** `DM_VK_DEPTH_PART=1`, off by default, on for Sword and Shield on the POCO X6 Pro (`CashewProfile`). After a whole clear the texels outside what was drawn since are the clear value; a copy between two depth textures with the same value outside copies the larger of their drawn corners (`vka_dcorner.h`). Any other write drops what is known and the next copy is whole. Not with image families, whose images share memory.
+- **Log line:** `clears and copies outside the passes per frame`, its last part.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not measured on the phone yet.
+
+### Sword closes by itself inside the Mali driver on the app's RenderThread (Android)
+
+- **Symptom:** Pokémon Sword ends after 1 to 10 minutes on a Mali-G615 (driver r44p1); the crash report names `libGLES_mali.so+0xa177bc`.
+- **Cause:** not proven. Two crashes (0.2.3.23 and 0.2.3.25) stopped at the same instruction, on `RenderThread` (named by 0.2.3.25), Android's drawing of the on-screen buttons and menus, which uses the same driver in the same process as the game. The pointer read was in reserved memory of the system's allocator. Layered passes, suspected first, were off the second time.
+- **Fix:** `DM_UI_CPU=1`, off by default, on for Sword and Shield on the POCO X6 Pro (`CashewProfile`): the game's window has no hardware acceleration, so `RenderThread` does not draw it and does not enter the driver; the buttons are drawn by the processor, only the ones that changed (`TouchControls.damage`). Menus over the game lose shadows, blur and clipped round corners. Another crash report from the app's or the driver's threads now lists the calls on its stack and the instructions round the pc.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not confirmed on the phone yet.
 
 ### A render pass and two waits for every transform feedback capture (Android)
 

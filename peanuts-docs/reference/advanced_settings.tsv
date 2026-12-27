@@ -313,6 +313,7 @@ DM_UE_MODULES	developer	Diagnostics			text			both
 DM_UE_SHADERS	developer	Diagnostics			text			both						
 DM_UE_TEXTURE_POOL	developer	Memory			text			both						
 DM_UID	internal	Game			text			both						set by Play together
+DM_UI_CPU	advanced	Performance	Buttons drawn without the GPU	the game closes by itself in the graphics driver	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_USER	developer	Game			text			both						
 DM_USERS	developer	Game			text			both						
 DM_USER_IMAGES	developer	Game			text			both						
@@ -355,6 +356,7 @@ DM_VK_CUBE_VIEW_FIX	developer	Diagnostics			text			both
 DM_VK_DEFER_FREE	developer	Graphics			text			both						
 DM_VK_DEPTH_FEEDBACK_SPLIT	developer	Diagnostics			text			both						
 DM_VK_DEPTH_ONLY_BLEND	developer	Graphics			text		On with Qualcomm's driver before 512.800, off elsewhere	both						
+DM_VK_DEPTH_PART	advanced	Performance	Copy only the depth in use	low frame rate with the 3D resolution lowered	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_VK_DESC_LOCK	developer	Diagnostics			text		On with Qualcomm's driver before 512.800, off elsewhere	both						
 DM_VK_DEVICE_FAULT	developer	Graphics			text			both						
 DM_VK_DISPATCH_LOG	developer	Diagnostics			text			both						

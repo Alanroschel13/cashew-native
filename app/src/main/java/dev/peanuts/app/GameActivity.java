@@ -114,6 +114,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (Prefs.sustained(this, id) && Prefs.sustainedHere(this)) getWindow().setSustainedPerformanceMode(true);   // Game settings › Speed › Steady clocks
         // The run's exit record and the uncaught-exception handler (ExitWatch): first, so even a failure below reaches the launcher's notice. A new record only for a new run
         ExitWatch.game(this, id, getIntent().getStringExtra("name"), saved == null && !hostRunning);
+        // The buttons and menus over the game drawn by Android's GPU drawing, as any app's, or by the processor (DM_UI_CPU): before the window's first view
+        if (!CashewAuto.cpuWindow(this, id)) getWindow().setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         try {
             Native.load(id);
         } catch (IllegalStateException e) {

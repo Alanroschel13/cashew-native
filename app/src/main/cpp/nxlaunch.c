@@ -718,6 +718,7 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_pinThreads(JNIEnv *env, jclas
         const char *us = getenv("DM_CPU_UI_SMALL"); uint64_t sb = us && atoi(us) == 1 ? cpu_place_small(n, fb, mb) : 0; CPU_ZERO(&small);
         for (int c = 0; c < n; c++) if (sb >> c & 1) CPU_SET(c, &small);
         ui_small = CPU_COUNT(&small) > 0; if (ui_small) fprintf(stderr, "[nxlaunch] thread placement: the app's own drawing on the %d small cores (DM_CPU_UI_SMALL)\n", CPU_COUNT(&small));
+        const char *uc = getenv("DM_UI_CPU"); if (uc && atoi(uc) == 1) fprintf(stderr, "[nxlaunch] the game's window (buttons, menus) is asked to be drawn by the processor, outside the GPU driver (DM_UI_CPU)\n");   // GameActivity.onCreate
         ready = 1;
         fprintf(stderr, "[nxlaunch] thread placement: the replay thread on %d core(s) at %ld MHz, the encoder and the game on %d%s\n",
                 CPU_COUNT(&fast), top / 1000, CPU_COUNT(&mid), share ? " (the same: every strong core, DM_CPU_GAME_STRONG)" : CPU_EQUAL(&mid, &fast) ? " (the same: no middle cluster)" : "");
