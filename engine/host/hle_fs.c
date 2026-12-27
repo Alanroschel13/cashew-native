@@ -1397,8 +1397,10 @@ static int64_t img_serve(romfs_img *img, int64_t k, const char *path) {
 static int labels_open(const char *path, int mode);
 // use detached image slot (si, gen) and img_get_handle_ref without g_path_lock
 static void img_ref_cleanup(int *si) { if (*si >= 0) img_put_ref(*si); }
+void dm_gym_file(const char *path) __attribute__((weak));   // the unit tests link this file alone
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
     int mi, si = -1; uint16_t gen = 0; int64_t k; uint64_t fst0 = now_ns();
+    if (dm_gym_file) dm_gym_file(path);   // hle_fpslock.c (DM_CASHEW_GYM_30)
     { int lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); return RES_OK; } }
     if (img_path_ref(path, &mi, &k, &si, &gen)) {
         if (k < 0) return err_res("open", path);

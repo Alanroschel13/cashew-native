@@ -61,7 +61,7 @@ static uint8_t *frostbite(uint8_t *base, uint8_t *inst) {
                   "a48c0de3bc353efa0e4d359bde05ef24,fps_f64,0xda20e38/0x8,2,0,FIFA frame regulator;" \
                   "464512b32a94dd3b6517a5b5d711d0d0,fps_f64,0xda5d0f8/0x8,2,0,FIFA frame regulator;" \
                   "e25c90c1c136638885659fd55bf8a03b,min_vsyncs_i32,0x26cc208/0x0/0x218/0x0,1,0,sead frame-rate controller minimum interval"
-static void check(int which) {
+static void check(int which) { setenv("DM_CASHEW_GYM_30", which == 6 ? "1" : "0", 1);
     setenv("DM_FPS_LOCK_ROWS", LOCK_ROWS, 1);
     size_t len = 0x27000000;   // up to the floor row's global (main+0x26cc208)
     uint8_t *base = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
@@ -133,6 +133,15 @@ static void check(int which) {
         assert(dm_fps_lock_rates() == 63);   // a rate the engine paces itself: any cap
         dm_fps_target_set(45, "test"); dm_fps_lock_tick(); assert(*f == 45 && writes == 2);   // set while the game runs
         dm_fps_target_set(0, "test"); dm_fps_lock_tick(); assert(*f == 30 && writes == 3);   // back to the game's own
+        // Sword and Shield's gyms at 30 (DM_CASHEW_GYM_30, galar_gym.h)
+        static const char *gym = "rom:/bin/archive/field/area/shader/a_t0301_g0110.gfpak", *town = "rom:/bin/archive/field/area/shader/a_t0301.gfpak";
+        dm_gym_file(gym); dm_fps_lock_tick(); assert(dm_fps_target() == 0 && *f == 30);   // the game's own rate: nothing to hold
+        dm_fps_target_set(60, "test"); assert(dm_fps_target() == 60); dm_fps_lock_tick(); assert(dm_fps_target() == 30 && *f == 30);
+        dm_gym_file(town); dm_fps_lock_tick(); assert(*f == 30); g_gym.leave = 1; dm_fps_lock_tick(); assert(dm_fps_target() == 60 && *f == 60);   // left
+        dm_gym_file(gym); dm_fps_lock_tick(); assert(*f == 30); dm_fps_target_set(60, "the player"); dm_fps_lock_tick(); assert(dm_fps_target() == 60 && *f == 60);   // the player's choice wins
+        dm_gym_file(gym); dm_fps_lock_tick(); assert(*f == 60);
+        dm_gym_file(town); g_gym.leave = 1; dm_fps_lock_tick(); dm_gym_file(gym); dm_fps_lock_tick(); assert(*f == 30);   // the next gym is held again
+        dm_fps_target_set(30, "test"); dm_fps_lock_tick(); assert(dm_fps_target() == 30 && *f == 30);
     }
     else if (which == 7) assert(fabsf(*f - (1000.0f / 60 - 0.5f)) < 0.001f && writes == 1);
     else if (which == 8) assert(f[0] == 60 && f[1] == 60 && sync[0] == 1 && sync[1] == 1 && writes == 4);

@@ -9,6 +9,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <time.h>
+#include <pthread.h>
 #include <sys/mman.h>
 #include <errno.h>
 
@@ -338,19 +339,45 @@ static _Atomic int g_target = -1, g_target_gen; static const char *g_target_src;
 __attribute__((weak)) uint8_t *dm_fps_state;   // loader.c: the frame step state page (NULL without a frame step); the unit tests have no loader
 __attribute__((weak)) uint32_t *dm_fps_limit_state;   // independent of the engine clock and vsync pacing
 void dm_fps_step_fold(void);   // below: the frame limit folded into the frame step's cap
+// Sword and Shield's gyms at 30 (galar_gym.h). The files are opened on the game's loading threads, the hold is judged at each present; the player's own choice in the panel wins
+// until the gym is left
+#include "galar_gym.h"
+static pthread_mutex_t g_gym_mu = PTHREAD_MUTEX_INITIALIZER; static gg_state g_gym; static _Atomic int g_gym_hold, g_gym_player;
+static uint64_t gym_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
+static int gym_on(void) { static _Atomic int on = -1; int v = atomic_load(&on); if (v < 0) { const char *e = getenv("DM_CASHEW_GYM_30"); v = e && !strcmp(e, "1"); atomic_store(&on, v); } return v; }
+void dm_gym_file(const char *path) {
+    if (!gym_on()) return;
+    int k = gg_kind(path); if (!k) return;
+    pthread_mutex_lock(&g_gym_mu); gg_file(&g_gym, k, gym_now()); pthread_mutex_unlock(&g_gym_mu);
+    // the places by name, and the first file of each battle: what the next report needs if a gym was missed
+    static _Atomic int n, last; int was = atomic_exchange(&last, k);
+    if ((k != GG_BATTLE || was != k) && atomic_fetch_add(&n, 1) < 300) LOG("place: %s (%s)", path, k == GG_GYM ? "gym or stadium" : k == GG_BATTLE ? "battle" : "area");
+}
+static void gym_tick(void);
 int dm_fps_target(void) {
     int t = atomic_load(&g_target);
-    if (t >= 0) return t;
+    if (t >= 0) return t > 30 && atomic_load(&g_gym_hold) ? 30 : t;
     const char *e = getenv("DM_FPS_TARGET"); t = e ? atoi(e) : DM_GAME_FPS_TARGET;
     if (!target_ok(t)) { LOG("[RED] DM_FPS_TARGET=%s: must be 0, 15, 20, 30, 40, 45 or 60; leaving the game's frame limit", e); t = 0; }
     int was = -1;
     if (atomic_compare_exchange_strong(&g_target, &was, t)) g_target_src = e ? "DM_FPS_TARGET" : "game profile fps_target";
     return atomic_load(&g_target);
 }
+static void gym_tick(void) {
+    static const char *own;   // who set the player's cap, given back after the hold
+    if (!gym_on()) return;
+    pthread_mutex_lock(&g_gym_mu); int in = gg_held(&g_gym, gym_now()); pthread_mutex_unlock(&g_gym_mu);
+    dm_fps_target(); if (!in) atomic_store(&g_gym_player, 0);
+    int h = in && !atomic_load(&g_gym_player) && atomic_load(&g_target) > 30;
+    if (h == atomic_load(&g_gym_hold)) return;
+    if (h) { own = g_target_src; g_target_src = "gyms at 30, DM_CASHEW_GYM_30"; } else if (!atomic_load(&g_gym_player)) g_target_src = own;
+    atomic_store(&g_gym_hold, h); atomic_fetch_add(&g_target_gen, 1);
+    LOG("main: %s (DM_CASHEW_GYM_30)", h ? "gym or stadium: 30 fps until it is left" : "the gym's 30 fps hold is over");
+}
 int dm_fps_target_gen(void) { return atomic_load(&g_target_gen); }
 void dm_fps_target_set(int t, const char *src) {
     if (!target_ok(t)) { LOG("[RED] frame rate cap %d (%s): must be 0, 15, 20, 30, 40, 45 or 60; unchanged", t, src); return; }
-    dm_fps_target(); g_target_src = src; atomic_store(&g_target, t); atomic_fetch_add(&g_target_gen, 1);
+    dm_fps_target(); g_target_src = src; if (atomic_load(&g_gym_hold)) atomic_store(&g_gym_player, 1); atomic_store(&g_target, t); atomic_fetch_add(&g_target_gen, 1);
     LOG("frame rate cap %d%s (%s)", t, t ? " fps" : " (the game's own)", src);
     // A frame step (loader.c dm_fps_state_apply) reads its cap from the state page at every frame: 0, 30 and 60 go there too (with the frame limit folded in, dm_fps_step_fold)
     if (dm_fps_state) {
@@ -717,6 +744,7 @@ static void steps_tick(const lock_t *L, int r, int target, const char *src) {
 
 void dm_scene_scale_tick(void) __attribute__((weak));   // hle_scenescale.c; the unit tests link this file alone
 void dm_fps_lock_tick(void) {
+    gym_tick();
     if (dm_scene_scale_tick) dm_scene_scale_tick();
     fps_limit_wait();
     atomic_fetch_add_explicit(&g_presents, 1, memory_order_relaxed);   // sead_rate's frame count

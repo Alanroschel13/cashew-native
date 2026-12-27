@@ -39,6 +39,8 @@ final class MaliRows {
         if (CashewProfile.captures(g.titleId)) add.accept(row(a, g, done, "🧍", "Join character skinning", "DM_VK_TF_JOIN", new String[] {"Off", "On"}, new String[] {"0", "1"},
                 "Less waiting on the GPU in Legends: Arceus, Scarlet and Violet. Turn off if characters or grass look broken. From the next start."));
         if (CashewProfile.galar(g.titleId)) {
+            add.accept(row(a, g, done, "🏟️", "Gyms at 30 fps", "DM_CASHEW_GYM_30", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                    "Gym battles stop for good at 60 fps. Goes back to your frame rate outside. From the next start."));
             add.accept(row(a, g, done, "⏱", "3D scale response", "DM_CASHEW_SCENE_POLICY",
                     new String[] {"Original", "Timed", "Timed + margin", "Timed + margin + thermal"}, new String[] {"0", "1", "2", "3"},
                     "Experimental. Requires automatic 3D scale on 1.3.2. Restart the game. Auto keeps the original response."));
