@@ -45,10 +45,13 @@ static inline int vkdc_copy(const vkdc *src, uint64_t simg, vkdc *dst, uint64_t 
     *dst = *src; dst->img = dimg;
     return part;
 }
-// Called only for a verified full-level, all-aspect copy. Preserve a useful clear
-// value for fan-out copies. Otherwise start tracking the identical pair after a full copy.
-static inline void vkdc_snapshot(vkdc *src, uint64_t si, vkdc *dst, uint64_t di, uint64_t *seq) {
-    if (dst->asp || !si || !di || si == di || *seq == UINT64_MAX) return;
+// After a verified copy of all of src over dst (whole, or the corner vkdc_copy gave): the two are equal texel by texel, so they may start a new snapshot with nothing drawn since.
+// They do when nothing was known, when the corner grew too large to be of use (one full-screen draw would keep every later copy whole), and when the snapshot is from before
+// `floor` (a corner only grows: the scene at 70 % once, then at 50 %). Else they keep what they have: other copies of the same source still compare with it
+static inline void vkdc_snapshot(vkdc *src, uint64_t si, vkdc *dst, uint64_t di, uint32_t fw, uint32_t fh, uint64_t floor, uint64_t *seq) {
+    if (!si || !di || si == di || *seq == UINT64_MAX) return;
+    int large = (uint64_t)src->w * src->h * 4 > (uint64_t)fw * fh * 3, old = src->asp == VKDC_SNAPSHOT && src->snapshot <= floor;
+    if (dst->asp && !large && !old) return;
     *src = (vkdc){.img = si, .asp = VKDC_SNAPSHOT, .snapshot = ++*seq};
     *dst = *src;
     dst->img = di;

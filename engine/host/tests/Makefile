@@ -70,6 +70,7 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_android_gamehint
 	$(B)/t_android_rparea
 	$(B)/t_android_dcorner
+	$(B)/t_scene_policy
 	$(B)/t_android_psogate
 # the preparing step guard (vka_psoguard.h)
 	$(B)/t_android_psoguard
@@ -565,6 +566,7 @@ coverage:
 	@$(call cov_export,$(B)/cov)
 # t_android_texcontent joins the list below
 # The Android host's pure parts (engine/host/android): resampler, channel map, SPS size, MediaCodec picture layouts; gamepad / touch / sensor mapping
+run: $(B)/t_android_gamehint $(B)/t_android_rparea $(B)/t_android_dcorner $(B)/t_scene_policy
 run: $(B)/t_android_av $(B)/t_android_input $(B)/t_android_shlib $(B)/t_android_spvpatch $(B)/t_android_imgmem $(B)/t_android_zshare $(B)/t_android_texlimit $(B)/t_android_livemap $(B)/t_android_smap $(B)/t_android_mapbudget $(B)/t_android_fdheap $(B)/t_android_bcdec $(B)/t_android_nanfix $(B)/t_android_cpuplace $(B)/t_android_psogate $(B)/t_android_psoguard $(B)/t_android_ppcover $(B)/t_android_wbfollow $(B)/t_android_pckeep $(B)/t_android_pwlist $(B)/t_android_fmtlist $(B)/t_android_place $(B)/t_android_ovl $(B)/t_android_pace $(B)/t_android_skipwarn $(B)/t_android_gmem $(B)/t_android_fpenv $(B)/t_android_soft $(B)/t_android_qsched $(B)/t_android_poolslot $(B)/t_android_prepass $(B)/t_android_tlsig $(B)/t_android_texown $(B)/t_android_texcontent $(B)/t_android_gbar $(B)/t_android_memu $(B)/t_android_auto $(B)/t_android_dgate $(B)/t_android_presentpin $(B)/t_android_glattr $(B)/t_android_imgdecl $(B)/t_android_dynsrc $(B)/t_android_compwake   # t_android_glattr, t_android_imgdecl, t_android_compwake
 $(B)/t_android_av: t_android_av.c ../android/av_android.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. $(WEAK_HOST) -o $@ t_android_av.c
@@ -617,6 +619,8 @@ $(B)/t_android_nanfix: t_android_nanfix.c $(VKA)/vka_nanfix.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ t_android_nanfix.c
 $(B)/t_android_cpuplace: t_android_cpuplace.c ../../../app/src/main/cpp/cpu_place.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ t_android_cpuplace.c
+$(B)/t_scene_policy: t_scene_policy.c ../scene_clock.h $(VKA)/vka_rate.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ t_scene_policy.c
 $(B)/t_android_dcorner: t_android_dcorner.c $(VKA)/vka_dcorner.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-misleading-indentation -fsanitize=address,undefined -o $@ t_android_dcorner.c
 $(B)/t_android_rparea: t_android_rparea.c $(VKA)/vka_rparea.h | $(B)

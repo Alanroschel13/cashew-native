@@ -2483,16 +2483,16 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 
 - **Symptom:** Pokémon Sword's city at 44 to 51 fps at a 60 fps cap on a Mali-G615, GPU p50 15 to 18 ms with the scene at 50 %.
 - **Cause:** measured: seven texture copies outside the passes take 3.0 ms of GPU time a frame, five of them the 1920x1080 depth texture (0.4 to 0.7 ms each), although the scene is drawn on 960x540 of it.
-- **Fix:** `DM_VK_DEPTH_PART=1`, off by default, on for Sword and Shield on the POCO X6 Pro (`CashewProfile`). After a whole clear the texels outside what was drawn since are the clear value; a copy between two depth textures with the same value outside copies the larger of their drawn corners (`vka_dcorner.h`). Any other write drops what is known and the next copy is whole. Not with image families, whose images share memory.
+- **Fix:** `DM_VK_DEPTH_PART=1`, off by default, on for Sword and Shield on the POCO X6 Pro (`CashewProfile`). After a whole clear the texels outside what was drawn since are the clear value, and after a whole copy the two textures are equal (a snapshot): a copy between two depth textures that hold the same outside copies the larger of their drawn corners (`vka_dcorner.h`). A clear of a part keeps what is known; any other write drops it and the next copy is whole. A corner that grew too large, or a snapshot over 512 frames old, starts again. Not with image families, whose images share memory.
 - **Log line:** `clears and copies outside the passes per frame`, its last part.
-- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not measured on the phone yet.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. The first version (0.2.3.26) knew whole clears only and took part copies almost never: no gain measured. Snapshots came in 0.2.3.27 to 29, kept across the scene's own clear after 0.2.3.29; not measured on the phone yet.
 
 ### Sword closes by itself inside the Mali driver on the app's RenderThread (Android)
 
 - **Symptom:** Pokémon Sword ends after 1 to 10 minutes on a Mali-G615 (driver r44p1); the crash report names `libGLES_mali.so+0xa177bc`.
 - **Cause:** not proven. Two crashes (0.2.3.23 and 0.2.3.25) stopped at the same instruction, on `RenderThread` (named by 0.2.3.25), Android's drawing of the on-screen buttons and menus, which uses the same driver in the same process as the game. The pointer read was in reserved memory of the system's allocator. Layered passes, suspected first, were off the second time.
 - **Fix:** `DM_UI_CPU=1`, off by default, on for Sword and Shield on the POCO X6 Pro (`CashewProfile`): the game's window has no hardware acceleration, so `RenderThread` does not draw it and does not enter the driver; the buttons are drawn by the processor, only the ones that changed (`TouchControls.damage`). Menus over the game lose shadows, blur and clipped round corners. Another crash report from the app's or the driver's threads now lists the calls on its stack and the instructions round the pc.
-- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Not confirmed on the phone yet.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. First session with it (0.2.3.26): 18 minutes at a 60 cap, 57.4 fps on average, no crash. One session does not prove it.
 
 ### A render pass and two waits for every transform feedback capture (Android)
 
