@@ -296,8 +296,10 @@ static void on_crash(int sig, siginfo_t *si, void *uc_) {
     crash_fault_where(sig, si, (sig == SIGSEGV || sig == SIGBUS) ? (int)((PLAT_UC_ESR(uc) >> 6) & 1) : 0);
     // which guest thread crashed and the game code it came from (a pc in the host or a driver names none), and the main module's build ID, which the game's
     // offsets belong to. One line, read by the log digest (packer/log_digest.py, LogDigest) for the error's technical line
+    // A thread of the host, the app or a driver is told by its name: the host thread list below leaves the crashing one out (the app's RenderThread, in the GPU driver it shares with the game)
     {   char tb[200]; const char *mb = dm_main_build();
-        fprintf(stderr, "[dm] crash thread: %s; main build %s\n", g_thread_line && g_thread_line(tb, sizeof tb) ? tb : "not a guest thread", *mb ? mb : "-"); }
+        if (!g_thread_line || !g_thread_line(tb, sizeof tb)) { char nm[32] = ""; pthread_getname_np(pthread_self(), nm, sizeof nm); snprintf(tb, sizeof tb, "not a guest thread, '%s'", nm); }
+        fprintf(stderr, "[dm] crash thread: %s; main build %s\n", tb, *mb ? mb : "-"); }
     // What the registers point at: the first six words of each readable target (read with vm_read_overwrite, which fails instead of faulting); a word inside a module prints as a module offset, so an object's vtable names its class
     for (int i = 0; i < 29; i++) {
         uint64_t a = PLAT_UC_X(uc, i), w[6];

@@ -2454,8 +2454,15 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 
 - **Symptom:** Pokémon Sword at a 60 fps cap on a Mali-G615: 57 to 59 fps in small places (about 40 passes a frame), 37 in the open ones (about 260), with the scene already at 50 %. The log has `layered passes per frame: 0.2, 0.0 more layers drawn in them`.
 - **Cause:** about 217 of the 260 passes are cube map faces of one draw each. `DM_VK_LAYERED` was made to draw a level's six faces in one pass, but it told the image by the pointer of the texture object, and each `SetRenderTargets` record holds its own copy of that object (`tex_snap` in `engine/gfx/nvn/nvn_record.c`). No face was ever taken into the open pass, and each cube was given up after 8 tries.
-- **Fix:** the texture's Initialize serial is compared (`engine/gfx/vk_android/vka_layer.h`). `DM_VK_LAYERED` is off by default now: the launcher turns it on for Sword and Shield on this chip (`CashewProfile`). The statistics line also counts passes ended by a draw that samples the image, and images left to ordinary passes.
-- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. The fix is not yet measured on the phone. In that recording the passes the GPU profile does not list one by one, most of them these faces, took about 10 of 25 ms.
+- **Fix:** the texture's Initialize serial is compared (`engine/gfx/vk_android/vka_layer.h`). `DM_VK_LAYERED` is off by default, in every game (see the next section). The statistics line also counts passes ended by a draw that samples the image, and images left to ordinary passes.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Measured there with 0.2.3.23: 65 to 68 passes a frame, 90 faces joined, but still 37 to 40 fps in the crowded city with the scene at 50 % (GPU p50 20 ms, a bigger scene than in the first recording, so not a comparison).
+
+### The game ends in the Arm driver on the app's RenderThread (Android)
+
+- **Symptom:** Pokémon Sword ends about 40 s into play: `SIGSEGV` (`SEGV_ACCERR`, a read in `scudo:primary_reserve`) in `libGLES_mali.so+0xa177bc`, `crash thread: not a guest thread`.
+- **Cause:** not known. The thread is the app's `RenderThread`, which draws the on-screen controls with the same driver in the same process: it is the one missing from the crash report's host thread list, and the busiest thread of the frame that ended. It was the first run in which `DM_VK_LAYERED` joined cube faces, and the first crash of this kind in 12 recordings, so the switch is suspected and not proven.
+- **Fix:** `DM_VK_LAYERED` is off by default for Sword and Shield again (`CashewProfile`). The crash report names a thread that is not the game's (`crash.c`).
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro (0.2.3.23, Arm r44p1). Not yet confirmed there that the game stays open without the switch.
 
 ### Sword and Shield at a 60 fps cap stay at 40 to 50 fps with the scene at full size (Android)
 

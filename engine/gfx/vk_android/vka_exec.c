@@ -1191,6 +1191,14 @@ static void clear_ds(const p_clear_ds *c) {
     vka_clear_outside(&pc);
     vka_img_written(im); g_stat_ops++;
 }
+// DM_VK_GPUPROF: what a clear or a copy outside the passes worked on, for its line in the report (a barrier's site alone names no texture)
+static void gp_op(const char *what, const vka_img *a, uint32_t al, const vka_img *b, uint32_t bl) {
+    if (!vka_gp_active) return;
+    char s[120]; uint32_t w, h, x = 0, y = 0; level_size(a, al, &w, &h); if (b) level_size(b, bl, &x, &y);
+    if (b) snprintf(s, sizeof s, "%s #%llu %ux%u f:%d -> #%llu %ux%u f:%d", what, (unsigned long long)a->serial, w, h, (int)a->f.vk, (unsigned long long)b->serial, x, y, (int)b->f.vk);
+    else snprintf(s, sizeof s, "%s #%llu %ux%u f:%d", what, (unsigned long long)a->serial, w, h, (int)a->f.vk);
+    vka_gp_pass(s);
+}
 static void clear_tex(const p_clear_tex *c) {
     if (S.rc_skip || !c->tex) return;
     vka_img *im = vka_tex_get(c->tex, g_cb); vka_fmt f;
@@ -1227,6 +1235,7 @@ static void clear_tex(const p_clear_tex *c) {
     if (g_rcl > 0 && is3d) { g_rcl--; VLOG("rc 3d cleartexture: frame %llu serial %llu %ux%ux%u fmt %#x level %u slices %u+%u of %u, rect %d,%d %dx%d, %s, value %08x %08x %08x %08x", (unsigned long long)g_frame, (unsigned long long)im->serial,
         im->w, im->h, vka_img_slices(im, 0), c->tex->d.format, lv, l0, nl, all, c->r.xoffset, c->r.yoffset, c->r.width, c->r.height, f.vk == im->f.vk ? "own format" : "view format", val.color.uint32[0], val.color.uint32[1], val.color.uint32[2], val.color.uint32[3]); }   // DM_VK_RC_LOG
     vka_img_written(im); g_stat_ops++;
+    gp_op("clear texture", im, lv, NULL, 0);
     vka_barrier(g_cb);
 }
 
@@ -1648,6 +1657,7 @@ done:
         vka_img_written_rect(d, dl, ds.baseArrayLayer, ds.layerCount, (uint32_t)c->dr.xoffset, (uint32_t)c->dr.yoffset, (uint32_t)c->dr.width, (uint32_t)c->dr.height);
     else vka_img_written(d);
     g_stat_ops++;
+    gp_op("copy", s, sl, d, dl);
     vka_barrier(g_cb);
 }
 
