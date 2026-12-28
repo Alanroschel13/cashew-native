@@ -55,6 +55,12 @@ public final class UpdateFoundJvmTest {
         check(UpdateFound.takesWhatItNamed(addonOnBase, -1, -1), "an add-on for a base-only .nup");
         check(!UpdateFound.takesWhatItNamed(addonOnBase, -1, 327680), "an add-on for a base-only .nup, and an update file beside it");
         check(!UpdateFound.takesWhatItNamed(update, 196608, 0) && !UpdateFound.takesWhatItNamed(null, 196608, 262144), "an update of no version; no question");
+
+        // a game not built yet: the .nup's version is not the profile's and the update beside it is
+        check(UpdateFound.neededToBuild(0, 131072, Collections.singletonList(131072L)), "1.0.0 in the .nup, 1.0.2 beside it");
+        check(!UpdateFound.neededToBuild(0, 65536, Collections.singletonList(131072L)), "an update the profile does not know");
+        check(!UpdateFound.neededToBuild(0, 131072, Arrays.asList(0L, 131072L)), "the .nup's version builds as it is");
+        check(!UpdateFound.neededToBuild(131072, 131072, Collections.singletonList(131072L)) && !UpdateFound.neededToBuild(-1, 131072, Collections.singletonList(131072L)), "the same version, or one not read");
         System.out.println("ok");
     }
 }

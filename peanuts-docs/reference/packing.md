@@ -712,6 +712,13 @@
 - **Check:** `tests/test_companion_offline.py` (the real `Companions.java` with a catalog that has no network: an installed companion gives its version, an absent one the list's own error; the step's wiring). Not run on a device.
 - **Found on:** The Legend of Zelda: Tears of the Kingdom and Pokémon Brilliant Diamond in a queue of builds on 0.2.0 (GitHub issue #2812). Applies to every game with a dual-screen companion.
 
+### Build stops at an untested version though the right update is beside the .nup (Android)
+
+- **Symptom:** the game page shows the update the app is tested with, and the build stops at once with "This game version is untested"; its log has `takes in: the update v131072` and then `The game files hold the base`.
+- **Cause:** the base was a `.nup` made earlier without the update. Build uses a `.nup` as it is, and imported again first only when the player had picked a version on the page, not when the page showed the newest update by itself.
+- **Fix:** a game not built yet whose `.nup` holds a version the profile does not list, with an update beside it that it does, imports again first, with its question (`UpdateFound.neededToBuild`, `GameSheet.updateDiffers`). Import again needs the original base file (NSP, NSZ, XCI or XCZ) in the library's folders and says so when it is gone.
+- **Found on:** Pokémon: Let's Go, Eevee! (`0100187003A36000`), POCO X6 Pro, 0.2.3.33.
+
 ### DLC and update files beside a dump folder were left out without a word (Android)
 
 - **Symptom:** a game whose base is a dump folder, with its DLC (or an update) as `.nsp` files of their own, plays without the DLC: the run log says `DLC files: none; the pack names no DLC` and `aoc: reporting 0 add-on contents`, although the game's page lists the DLC files and the build log names them (`dlc: ... holds dlc <DLC title ID>`). Building again changes nothing (GitHub issue #2494).

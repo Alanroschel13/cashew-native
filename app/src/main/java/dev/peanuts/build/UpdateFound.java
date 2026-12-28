@@ -54,6 +54,14 @@ public final class UpdateFound {
         return planned == (f.update > 0 ? f.update : had);
     }
 
+    /**
+     * Whether a game not built yet has to take the update beside its .nup in before it can build: the .nup's version (has) is none of the profile's builds and
+     * the update's is one. Let's Go, Eevee! 1.0.0 in a .nup with the 1.0.2 update beside it: the page said 1.0.2, and the build stopped at 1.0.0
+     */
+    public static boolean neededToBuild(long has, long update, Collection<Long> supported) {
+        return has >= 0 && update > has && supported.contains(update) && !supported.contains(has);
+    }
+
     /** The cover's question: "Update 3.0.4 and 2 add-ons found" (updateName: the update's name as the game's page shows it) */
     public static String what(Found f, String updateName) {
         String d = f.dlcs.isEmpty() ? "" : f.dlcs.size() == 1 ? "1 add-on" : f.dlcs.size() + " add-ons";

@@ -888,11 +888,14 @@ public final class GameSheet {
         return v;
     }
 
-    /** The .nup the game has holds another update than the player chose: only an import makes it so */
+    /** The .nup the game has holds another update than the player chose, or (nothing chosen, not built yet) a version this app does not know while the update the
+     *  page shows is one it does: a build of the .nup as it is would stop at the version. Only an import makes it so */
     private static boolean updateDiffers(Activity a, LibraryScanner.Title t) {
         if (t.base == null || !t.base.canReimport()) return false;
-        long want = choice(a, t).update;
-        return want != FileChoice.ANY && want != inside(t);
+        long want = choice(a, t).update, in = inside(t);
+        if (want != FileChoice.ANY) return want != in;
+        LibraryScanner.Source up = t.status == LibraryScanner.Status.READY ? null : LibraryScanner.update(a, t);
+        return up != null && up.needsImport() && UpdateFound.neededToBuild(in > 0 ? in : LibraryScanner.baseVersion(t), up.version, t.supportedBuilds.keySet());
     }
 
     /** The same, or it holds DLC the player left out. Build then imports again first, with its question; what cannot ask (Build all, the control interface) leaves
