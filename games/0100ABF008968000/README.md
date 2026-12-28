@@ -89,7 +89,7 @@ presentation follow the cap instead of the game's interval 2 (`nvn_present.c` `f
 
 ## Open: gym battles stop at 60 fps
 
-On a POCO X6 Pro (Cashew Native 0.2.3.30, 1.3.2) a gym battle stopped for good at a 60 fps cap: from about 149 s the game went on at 60 fps with the same 295 draws a frame and no new texture for 25 s, and a cap of 30 set by then did not free it. With the cap at 30 the same battle played. What in the battle depends on the frame time is not known. `DM_CASHEW_GYM_30=1` (`engine/host/galar_gym.h`) holds 30 fps from the moment a gym's area file (`a_<town>_g<number>`) or a stadium's crowd is opened until another area is, and logs the places as `place:` lines.
+On a POCO X6 Pro (Cashew Native 0.2.3.30, 1.3.2) a gym battle stopped for good at a 60 fps cap: from about 149 s the game went on at 60 fps with the same 295 draws a frame and no new texture for 25 s, and a cap of 30 set by then did not free it. With the cap at 30 the same battle played. What in the battle depends on the frame time is not known. `DM_CASHEW_GYM_30=1` (`engine/host/galar_gym.h`) holds 30 fps from the moment a gym's area file (`a_<town>_g<number>`) or a stadium's crowd is opened until another area is, and logs the places as `place:` lines. In 0.2.3.31 it held 30 from the entry of `a_t0401_g0101` (its files come from `data:/`) and a gym battle there played to its end.
 
 ## Open: a null buffer for a battle effect
 

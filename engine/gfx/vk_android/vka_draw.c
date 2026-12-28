@@ -507,7 +507,7 @@ void vka_rp_end(void) {
     if (R.ra_key) vkra_note(&g_ra, R.ra_key, R.ra_x, R.ra_y);
     vka_oq_pass_end();   // an occlusion query active in the pass ends inside it
     if (R.classic) vk.vkCmdEndRenderPass(g_cb); else vk.vkCmdEndRendering(g_cb);
-    if (R.dcim) { vkdc_grow(&R.dc, R.ra_x, R.ra_y); R.dcim->dc = R.dc; R.dcim = NULL; }   // the pass drew on that corner of its depth texture (vka_dcorner.h)
+    if (R.dcim) { R.dcim->dc = R.dc; R.dcim = NULL; }   // what its depth writes and clears left known of the depth texture (vka_dcorner.h)
     lay_end();
     // scope pass-end barrier to the stages that wrote in this pass
     VkPipelineStageFlags src = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -1054,9 +1054,11 @@ int vka_rp_clear(const p_set_rt *rt, int has_rt, const vka_dstate *d, const vka_
     int ci = c->ci; uint32_t nl = c->nl; VkRect2D rc = c->rc;
     if (ci >= 0 ? ci >= 8 || !R.cf[ci] || (R.c_dc >> ci & 1) || R.cnl[ci] != nl || nl != R.layers : ((c->asp & VK_IMAGE_ASPECT_DEPTH_BIT) && !R.df) || ((c->asp & VK_IMAGE_ASPECT_STENCIL_BIT) && !R.sf) || R.dnl != nl || nl != R.layers) return 0;   // R.c_dc
     if ((uint32_t)rc.offset.x + rc.extent.width > R.area.extent.width || (uint32_t)rc.offset.y + rc.extent.height > R.area.extent.height) return 0;
-    if (ci < 0 && R.dcim == c->im && c->whole && !rc.offset.x && !rc.offset.y &&
-        rc.extent.width == R.dext.width && rc.extent.height == R.dext.height)
-        vkdc_clear(&R.dc, (uint64_t)c->im->img, vka_dc_asp(c->asp), vka_dc_asp(c->im->aspect), c->in.depthStencil.depth, c->in.depthStencil.stencil);
+    if (ci < 0 && R.dcim) {
+        if (R.dcim == c->im && c->whole && !rc.offset.x && !rc.offset.y && rc.extent.width == R.dext.width && rc.extent.height == R.dext.height)
+            vkdc_clear(&R.dc, (uint64_t)c->im->img, vka_dc_asp(c->asp), vka_dc_asp(c->im->aspect), c->in.depthStencil.depth, c->in.depthStencil.stencil);
+        else vkdc_grow(&R.dc, (uint32_t)rc.offset.x + rc.extent.width, (uint32_t)rc.offset.y + rc.extent.height);
+    }
     ra_used((uint32_t)rc.offset.x + rc.extent.width, (uint32_t)rc.offset.y + rc.extent.height);
     VkClearAttachment ca = {c->asp, ci >= 0 ? (uint32_t)ci : 0, c->in}; VkClearRect cr = {rc, 0, nl};
     vka_oq_pass_end();   // a clear adds no samples on NVN: outside any occlusion query (the next draw begins another)
@@ -3629,6 +3631,8 @@ DRAW_STEP int draw_dyn(draw_st *c) {
         scr = (VkRect2D){{(int32_t)x0, (int32_t)y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
     }
     ra_used((uint32_t)scr.offset.x + scr.extent.width, (uint32_t)scr.offset.y + scr.extent.height);   // (DM_VK_RP_AREA_MIN)
+    // Only what writes depth or stencil changes the depth texture: the full-screen effects and the menus have it attached and only test it (or not even that)
+    if (R.dcim && depth_writes(d)) vkdc_grow(&R.dc, (uint32_t)scr.offset.x + scr.extent.width, (uint32_t)scr.offset.y + scr.extent.height);   // (DM_VK_DEPTH_PART)
     DY_SET(sc, scr, vk.vkCmdSetScissor(g_cb, 0, 1, &scr));
     // track the draw's clipped (viewport ∩ scissor) box in R for subregion BC alias sync at vka_rp_end
     if (R.nci && !R.bc_full && !d->rast_discard) {

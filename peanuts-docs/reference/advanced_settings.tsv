@@ -40,7 +40,7 @@ DM_AVC_REORDER_AUTO	developer	Diagnostics			text			both
 DM_BOOTPROF	developer	Diagnostics			text			both						
 DM_BUILD_COMMIT	developer	Diagnostics			text			both						
 DM_CAMERA_SENS	advanced	Input	Camera stick speed		toggle			game		Game settings > Camera stick speed				
-DM_CASHEW_GYM_30	advanced	Performance	Gyms at 30 fps	a gym battle stops and never goes on	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	Not confirmed on a phone yet.					
+DM_CASHEW_GYM_30	advanced	Performance	Gyms at 30 fps	a gym battle stops and never goes on	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both	One gym battle played to its end with it.					
 DM_CASHEW_NEAR_SPAWN	developer	Performance			text			both						
 DM_CASHEW_SCENE_POLICY	developer	Performance			text			both						
 DM_CASHEW_SCENE_SCALE	developer	Performance			text			both						
