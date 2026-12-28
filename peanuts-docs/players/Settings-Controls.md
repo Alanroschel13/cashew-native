@@ -156,6 +156,14 @@ Each connected gamepad is a player of its own. The quick menu's **Controllers > 
 
 **A wired controller Android does not recognise.** Some controllers in their Xbox mode on a cable (GameSir's, for one) are not a gamepad to Android on every phone. In a game Peanuts reads such a controller itself, its rumble too: Android first asks whether Peanuts may use it; tick **Always open Peanuts Native** and it is not asked again (plugging it in during a game then pauses the game for a moment). The launcher's screens and the **Controllers** page do not see it yet. Over Bluetooth, pick the controller's DS4 (PlayStation) mode if it has one: Android drives that mode with rumble, which its Android mode lacks.
 
+## PC keyboard
+
+**Settings > Controls > PC keyboard** plays every game with a keyboard connected by Bluetooth, or by USB with an OTG adapter. It is on by default and does nothing without a keyboard. The page draws the keyboard with what each key is; tap a line and press a key to change it, **Reset** brings the usual keys back.
+
+- **Usual keys:** W A S D move, P L ; ' (P L Ç ~ on a Brazilian keyboard) are X Y B A, the arrows turn the camera, Q E are L R, left Shift and Space are ZL ZR, Enter and Backspace are + and −, T F G H is the D-pad, C and V press the sticks.
+- **Menus:** Esc opens the game menu; there the arrows move and Enter confirms.
+- **With a controller too:** the keyboard is the next player, unless **Controllers > Player 1** in the quick menu says otherwise.
+
 ## Invert the right stick
 - **What it does:** **Controllers > Sticks**, on the **Right stick** card: **Invert up / down** and **Invert left / right** turn that direction over in games, for a camera that moves the wrong way for you.
 - **What to expect:** kept for this controller model and used in every game. Opened from a running game, it applies when you return to it. The circle on the page keeps showing the stick as you push it. The on-screen right stick has its own switches: **On-screen controller > Feel**.

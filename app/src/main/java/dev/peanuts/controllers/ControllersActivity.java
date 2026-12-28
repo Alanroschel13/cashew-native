@@ -54,7 +54,7 @@ public final class ControllersActivity extends Activity implements InputManager.
     private static final long SETTLE_MS = 700;   // after a step, the next waits this long: one press never fills two steps
     private static final long HELD_MS = 1000;    // a press held longer is no answer in the set-up
     private static final long QUIT_MS = 2000;    // B held this long leaves the set-up (or its end), + and − held together Test every button, with the controller alone
-    private static final int PAGE = 0, BUTTONS = 1, STICKS = 2, WIZARD = 3, DONE = 4, TEST = 5;
+    private static final int PAGE = 0, BUTTONS = 1, STICKS = 2, WIZARD = 3, DONE = 4, TEST = 5, KEYS = 6;
 
     private static final class DeviceCaps {
         final String descriptor;
@@ -117,6 +117,9 @@ public final class ControllersActivity extends Activity implements InputManager.
 
     public static void open(Context c) { open(c, null, null); }
 
+    /** Settings' own row for the PC keyboard: that page at once, and Back leaves it */
+    public static void openKeyboard(Context c) { c.startActivity(new Intent(c, ControllersActivity.class).putExtra("keyboard", true)); }
+
     /** Over a game: players, each player's device id (-1 for none), so the tabs are the game's players; titleId, whose own Button mapping is the base */
     public static void open(Context c, int[] players, String titleId) {
         Intent i = new Intent(c, ControllersActivity.class);
@@ -137,7 +140,8 @@ public final class ControllersActivity extends Activity implements InputManager.
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         gamePlayers = getIntent().getIntArrayExtra("players");
-        if (saved != null) { player = saved.getInt("player"); int m = saved.getInt("mode"); mode = m == BUTTONS || m == STICKS || m == TEST ? m : PAGE; }
+        if (saved != null) { player = saved.getInt("player"); int m = saved.getInt("mode"); mode = m == BUTTONS || m == STICKS || m == TEST || m == KEYS ? m : PAGE; }
+        else if (getIntent().getBooleanExtra("keyboard", false)) mode = KEYS;
         LinearLayout root = new LinearLayout(this);
         root.setBackgroundColor(PUi.col(this, R.color.pn_bg));
         frame = new FrameLayout(this);
@@ -350,6 +354,8 @@ public final class ControllersActivity extends Activity implements InputManager.
         views.clear();
         hints.clear();
         doneCapValues.clear();
+        keyboard = null;
+        asked = -1;
         stickViews = null;
         wizardPrompt = null;
         testLine = null;
@@ -365,6 +371,7 @@ public final class ControllersActivity extends Activity implements InputManager.
             case BUTTONS: renderButtons(); break;
             case STICKS: renderSticks(); break;
             case TEST: renderTest(); break;
+            case KEYS: renderKeys(); break;
             case WIZARD: renderWizard(); break;
             case DONE: renderDone(); break;
             default: renderPage(); break;
@@ -494,6 +501,7 @@ public final class ControllersActivity extends Activity implements InputManager.
         r.view.removeViewAt(0);
         r.toggle(this, ControllersBridge.rumble(this), (b, on) -> { ControllersBridge.rumble(this, on); Feel.toggled(b, on); }).value("For every controller, and the phone without one. A game can turn it off for itself.");
         all.addView(r.view);
+        all.addView(item("PC keyboard", PcKeyboard.summary(this), v -> { mode = KEYS; render(); }));
         // the mapping every game starts from (DM_PAD_MAP), under each controller's own buttons: one saved before stays visible and can be reset
         all.addView(item("Button mapping for every game", ControllersBridge.ownPadMap(this) ? "Custom. Each controller's own buttons go over it" : "Default. Each controller's own buttons go over it",
                 v -> ControllersBridge.editPadMap(this, this::render)));
@@ -910,6 +918,80 @@ public final class ControllersActivity extends Activity implements InputManager.
 
     // ---- Sticks: each stick's dead zone and range, the stick shown live ----
 
+    // ---- The PC keyboard: which key is which part of the controller ----
+
+    private KeyboardView keyboard;   // its drawing, while the page shows
+    private KeyMap keys;
+    private int asked = -1;          // the target waiting for a key, -1 for none
+    private int eaten;               // the key just taken: its release and repeats do nothing
+    private TextView keysLine;
+    private final PUi.Setting[] keyRows = new PUi.Setting[KeyMap.TARGETS.length];
+    private static final int[][] KEY_GROUPS = {{0, 4}, {4, 8}, {8, 14}, {14, 18}, {18, 24}};   // KeyMap.TARGETS from, to
+    private static final String[] KEY_GROUP_NAMES = {"Move", "Buttons", "Shoulders, + and \u2212", "Camera", "D-pad and stick presses"};
+
+    private void renderKeys() {
+        keys = PcKeyboard.map(this);
+        boolean on = PcKeyboard.on(this);
+        content.addView(PUi.header(this, PUi.back(this, v -> leaveKeys()), "PC keyboard", "Plays as a controller, in every game",
+                PUi.button(this, "Reset", PUi.Kind.QUIET, v -> { keys = KeyMap.parse(""); PcKeyboard.map(this, keys); Feel.accepted(this); ask(-1); })));
+        LinearLayout first = PUi.add(content, PUi.listCard(this), 8);
+        PUi.Setting r = new PUi.Setting(this, "", "Play with a PC keyboard", null);
+        r.view.removeViewAt(0);
+        r.toggle(this, on, (b, x) -> { PcKeyboard.on(this, x); Feel.toggled(b, x); });
+        first.addView(r.view);
+        String name = PcKeyboard.connected();
+        first.addView(item(name == null ? "No keyboard connected" : "Connected", name == null ? "Connect one by Bluetooth, or by USB with an OTG adapter" : name, null));
+        LinearLayout card = PUi.card(this);
+        keyboard = new KeyboardView(this, keys, PcKeyboard.brazil());
+        card.addView(keyboard, PUi.fill());
+        keysLine = PUi.small(this, "");
+        keysLine.setGravity(Gravity.CENTER);
+        keysLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        PUi.add(card, keysLine, 8);
+        PUi.add(content, card, 12);
+        for (int g = 0; g < KEY_GROUPS.length; g++) {
+            PUi.add(content, PUi.section(this, KEY_GROUP_NAMES[g]), 14);
+            LinearLayout list = PUi.add(content, PUi.listCard(this), 6);
+            for (int t = KEY_GROUPS[g][0]; t < KEY_GROUPS[g][1]; t++) {
+                final int target = t;
+                keyRows[t] = setting(KeyMap.name(t), "", v -> ask(asked == target ? -1 : target));
+                list.addView(keyRows[t].view);
+            }
+        }
+        PUi.add(content, PUi.small(this, "Esc opens the game menu. In the menus the arrows move and Enter confirms. With a controller connected too, the keyboard is the next player; "
+                + "Player 1 in the game's quick menu changes that."), 12);
+        ask(-1);
+    }
+
+    /** The target that waits for a key now (-1 for none), and every row and the drawing as the keys are. The page is not built again, so it stays where it is scrolled */
+    private void ask(int target) {
+        asked = target;
+        for (int t = 0; t < keyRows.length; t++) keyRows[t].value(t == asked ? "Press the key you want" : KeyMap.label(keys.key(t), PcKeyboard.brazil()));
+        keyboard.show(keys, asked);
+        keysLine.setText(asked < 0 ? "Press a key to see it light up. Tap a line below to change its key." : "Press the key you want for " + KeyMap.name(asked) + ". The key it replaces changes places with it.");
+    }
+
+    private void leaveKeys() { if (getIntent().getBooleanExtra("keyboard", false)) finish(); else { mode = PAGE; render(); } }
+
+    /** A key event on the keyboard's page; true when the page took it */
+    private boolean keyboardKey(KeyEvent e) {
+        int k = PcKeyboard.key(e);
+        if (k == 0) return false;
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        keyboard.press(k, down);
+        if (k == eaten) { if (!down) eaten = 0; return true; }
+        if (k == KeyMap.ESC) { if (!down) { if (asked >= 0) ask(-1); else leaveKeys(); } return true; }
+        if (asked < 0) return false;   // the arrows and Enter still move over the page
+        if (down && e.getRepeatCount() == 0) {
+            eaten = k;
+            keys.assign(asked, k);
+            PcKeyboard.map(this, keys);
+            Feel.accepted(this);
+            ask(-1);
+        }
+        return true;
+    }
+
     private void renderSticks() {
         InputDevice d = shown();
         PadSetup s = PadPrefs.get(this, d);
@@ -1270,6 +1352,7 @@ public final class ControllersActivity extends Activity implements InputManager.
     // ---- Input: the shown controller lights its drawing; during the set-up every press is an answer ----
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (mode == KEYS && keyboard != null && keyboardKey(e)) return true;
         InputDevice d = active();
         boolean mine = d != null && e.getDeviceId() == d.getId();
         KeyEvent pad = mine ? minus.key(e, true) : e;   // a controller without a Select button has its − on Back (#2983)
@@ -1308,7 +1391,7 @@ public final class ControllersActivity extends Activity implements InputManager.
             return true;
         }
         if (code == KeyEvent.KEYCODE_BUTTON_B) {   // B is Back, as on Settings; a sub-page goes back to the page
-            if (!down && pageDown.remove(code)) { if (mode == PAGE) finish(); else { capture = null; mode = PAGE; render(); } }
+            if (!down && pageDown.remove(code)) { if (mode == PAGE) finish(); else if (mode == KEYS) leaveKeys(); else { capture = null; mode = PAGE; render(); } }
             return true;
         }
         return super.dispatchKeyEvent(e);
@@ -1317,6 +1400,7 @@ public final class ControllersActivity extends Activity implements InputManager.
     @Override public void onBackPressed() {
         if (mode == PAGE) { super.onBackPressed(); return; }
         if (mode == WIZARD || mode == DONE) { quitWizard(); return; }
+        if (mode == KEYS) { if (asked >= 0) ask(-1); else leaveKeys(); return; }
         capture = null; mode = PAGE; render();
     }
 

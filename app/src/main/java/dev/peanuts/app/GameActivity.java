@@ -84,6 +84,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private volatile Rumble rumble;   // the game's vibration on the controller's or the phone's vibrator
     private boolean input, started;
     private InputManager inputManager;
+    private KeyboardPad keyboard;   // a PC keyboard as a controller (Settings › Controls › PC keyboard)
     private UsbPad usbPads;   // wired Xbox 360 kind of controllers Android makes no gamepad of (UsbPad)
     private AudioManager audio;
     private AudioFocusRequest focus;
@@ -1704,6 +1705,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             @Override public void gone(int id) { onInputDeviceRemoved(id); }
         });
         usbPads.start();
+        keyboard = new KeyboardPad(new KeyboardPad.Host() {   // its events come from dispatchKeyEvent, on the UI thread
+            @Override public void key(KeyEvent e) { dispatchKeyEvent(e); }
+            @Override public void motion(MotionEvent e) { dispatchGenericMotionEvent(e); }
+            @Override public void gone() { onInputDeviceRemoved(KeyboardPad.ID); }
+        });
+        keyboard.load(this);
         if (resumedNow) { Native.lifecycle(3); rotationWatch.resume(); } else rotationWatch.now();   // resumed before the start, onResume did not follow the turns (#811) or set host g_resumed
         if (resumedNow && !paused) { Native.motionStart(); padMotion.resume(); }   // the screen was resumed before the game started (onResume then did nothing): the sensors start here
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -1905,6 +1912,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         gameKeys.clear();
         for (Map.Entry<Integer, int[]> d : deviceAxes.entrySet())
             if (order != null && order.plays(d.getKey()) && d.getValue().length > 0) Native.axes(d.getKey(), d.getValue(), new float[d.getValue().length]);
+        if (order != null && order.plays(KeyboardPad.ID)) Native.axes(KeyboardPad.ID, Xbox360Report.AXES, new float[Xbox360Report.AXES.length]);   // W A S D held
     }
 
     /** The in-game panel's Pause */
@@ -1966,7 +1974,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (usbPads != null) usbPads.focus(resumedNow && (hasFocus || dev.peanuts.ingame.Pop.showing()));   // the menu's own dialogs take its buttons too (Pop.feed)
         if (hasFocus && controls != null) controls.refreshPrefs();   // back from Settings (on-screen controller page): its changes
         if (hasFocus) immersive();   // the bars come back after a dialog, the keyboard or the notification shade
-        else { combo.reset(); if (controls != null) controls.releaseTimed(); }   // a dialog or the background: the combination's keys may come up elsewhere
+        else { if (keyboard != null) keyboard.release(); combo.reset(); if (controls != null) controls.releaseTimed(); }   // a dialog or the background: the combination's keys may come up elsewhere
         // Gamepad sticks, triggers and a DualShock's d-pad (hat axes) come as joystick motion events, which Android batches by default and hands over at the window's next
         // frame (Choreographer): up to one display refresh late (16.7 ms at 60 Hz), later when the main thread is busy then. Unbuffered, each reaches onGenericMotionEvent
         // and the host (Native.axes) as it arrives; the game reads it at its next input read. Button presses (key events) were never batched. Asked of the window's root
@@ -2005,6 +2013,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (usbPads != null) usbPads.focus(hasWindowFocus() || dev.peanuts.ingame.Pop.showing());
         Native.lifecycle(3);
         rotationWatch.resume();   // told again, then every turn while resumed (#811: a half turn between the landscape sides changes no configuration)
+        if (keyboard != null) keyboard.load(this);
         for (int id : pads) padSetup(id);   // the Controllers page may have changed a controller's setup while this screen was away
         if (rumble != null) rumble.reroute(pads);
         if (!paused) { Native.motionStart(); if (padMotion != null) padMotion.resume(); }   // paused: the sensors stay off (they would wake the host at their rate for a frozen game); unpause starts them
@@ -2023,6 +2032,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
     /** A controller's own setup (the Controllers page, per model) to the host: its button map and sticks, at once on its player */
     private void padSetup(int id) {
+        if (id == KeyboardPad.ID) { Native.deviceSetup(id, dev.peanuts.controllers.KeyMap.HOST_MAP, 0, 0, 1, 1, 0); return; }   // its keys are what the page says, whatever Button mapping controllers have
         InputDevice d = InputDevice.getDevice(id);
         if (d == null) return;
         dev.peanuts.controllers.PadSetup s = dev.peanuts.controllers.PadPrefs.get(this, d);
@@ -2099,6 +2109,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         deviceAxes.remove(id);
     }
     @Override public void onInputDeviceRemoved(int id) {
+        if (keyboard != null) keyboard.removed(id);
         Native.deviceRemoved(id); deviceAxes.remove(id);
         if (padMotion != null) padMotion.detach(id);
         if (order != null) order.removed(id);
@@ -2121,6 +2132,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (prewarmCover != null && gamepad(e.getSource())) return super.dispatchKeyEvent(e);   // Preparing shaders: the pad moves over its buttons; nothing goes to the game or the panel under it
         if (dev.peanuts.ui.StartCover.takesPad() && gamepad(e.getSource())) return super.dispatchKeyEvent(e);   // the start screen's failure card: the pad moves over Share log and Close
         if (panel == null) return super.dispatchKeyEvent(e);   // no host for this game (onCreate): only the message is shown
+        // A PC keyboard's keys come back here as a controller's (KeyboardPad). Not under a cover, whose buttons Android's own arrows and Enter move over
+        if (keyboard != null && prewarmCover == null && !dev.peanuts.build.ShaderCapture.active(this) && !dev.peanuts.ui.StartCover.takesPad()
+                && keyboard.key(e, getCurrentFocus() != null && getCurrentFocus().onCheckIsTextEditor(), InGamePanel.anyOpen(this), this::onBackPressed)) return true;
         e = InGamePanel.minusKey(this, e, prewarmCover != null || paused || !input || dev.peanuts.ui.StartCover.takesPad());   // a controller without a Select button has its − on Back (#2983)
         // A controller opens and closes the in-game panel (PadPanel.Combo: Home, or − and + held; Settings › Controller: in-game panel); while it is open the pad moves
         // through it and the game gets no pad keys. A key the panel took a press of stays the panel's until it comes up
@@ -2150,7 +2164,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         }
         // Back from the phone and keyboard keys stay with the launcher: the host takes only pad buttons
         // A device without a player gets one from its first pad key (PadOrder.active: a phone's own gamepad-like device that never sends one takes none)
-        PadOrder.Pad usb = usbPads == null ? null : usbPads.pad(e.getDeviceId());   // a controller Peanuts reads over USB (UsbPad): no Android device
+        PadOrder.Pad usb = ownPad(e.getDeviceId());   // a controller Peanuts reads over USB (UsbPad) or the PC keyboard: no Android device
         if (input && gamepad(e.getSource()) && (usb != null || e.getDevice() != null && !e.getDevice().isVirtual())
                 && (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP)
                 && (order.plays(e.getDeviceId()) || e.getAction() == KeyEvent.ACTION_DOWN && padKey(e.getKeyCode()) && order.active(usb != null ? usb : pad(e.getDevice())))
@@ -2163,6 +2177,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         }
         return super.dispatchKeyEvent(e);
     }
+
+    /** The controllers that are no Android device: the PC keyboard, and those read over USB; null for any other id */
+    private PadOrder.Pad ownPad(int id) { return id == KeyboardPad.ID ? KeyboardPad.PAD : usbPads == null ? null : usbPads.pad(id); }
 
     // The axes the host reads (input_map.h), and per device the ones it has (InputDevice.getMotionRange): absent axes would read 0 and pull a stick or trigger back
     private static final int[] AXES = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_RX, MotionEvent.AXIS_RY,
@@ -2185,7 +2202,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (dev.peanuts.build.ShaderCapture.active(this)) return true;   // no gameplay input during preparation
         if (InGamePanel.menuMotion(this, e)) return true;   // the stick moves the game menu's selection
         if (panel != null && panel.isOpen() && (e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) return panel.padMotion(e);   // the panel's, never the game's
-        PadOrder.Pad usb = usbPads == null ? null : usbPads.pad(e.getDeviceId());   // a controller Peanuts reads over USB (UsbPad): no Android device, its axes are its reports'
+        PadOrder.Pad usb = ownPad(e.getDeviceId());   // a controller Peanuts reads over USB (UsbPad) or the PC keyboard: no Android device, the axes are Xbox360Report's
         if (!input || panel.isOpen() || paused || (e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE || e.getDevice() == null && usb == null)
             return super.onGenericMotionEvent(e);
         int[] have = usb != null ? Xbox360Report.AXES : axesOf(e.getDevice(), e.getSource());

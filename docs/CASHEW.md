@@ -76,6 +76,23 @@ Todas funcionam com o driver de fábrica, valem para todos os jogos e podem ser 
 **No painel de fps (Pill, e Table no Full), só com o driver da Arm:** `Scene` é o tamanho da cena 3D; `Passes` e `Barriers` são por quadro; `Copies` é `dentro do passe/total`. Um print da
 Wild Area mostra o que está agindo. Referência do X6 antes do build-21: 268 passes, cerca de 540 barreiras completas e 220 cópias por quadro, com 46 ms de GPU.
 
+### Teclado de PC
+
+Settings › Controls › **PC keyboard** (também em Controllers, no menu do jogo). Vale em todos os jogos, com teclado USB (adaptador OTG) ou Bluetooth, e vem ligado; sem teclado não muda nada.
+
+| Teclas | No jogo |
+|---|---|
+| W A S D | Analógico esquerdo |
+| P, L, Ç, ~ | X, Y, B, A (a posição do losango) |
+| Setas | Analógico direito (câmera) |
+| Q, E, Shift esquerdo, Espaço | L, R, ZL, ZR |
+| Enter, Backspace | +, − |
+| T, F, G, H | Direcional para cima, esquerda, baixo, direita |
+| C, V | Apertar o analógico esquerdo, o direito |
+| Esc | Menu do jogo |
+
+Cada tecla pode ser trocada na página. Com um controle ligado junto, o teclado é o próximo jogador. Falta testar no celular com um teclado.
+
 ### Já existia no Peanuts
 
 | Do registro | No Peanuts |

@@ -308,6 +308,9 @@ public final class InGamePanel {
     // The player's own button for the quick menu (dev.peanuts.ui.QuickButton, set up in the launcher): read at the game's start
     private static int quickKey = -1;
 
+    /** The game menu, the quick menu or the one menu is open */
+    static boolean anyOpen(Activity a) { SidePanel p = panel(a); return one() != null || p != null && p.isOpen() || menu != null && menu.isOpen(); }
+
     /** GameActivity.dispatchKeyEvent: the player's own button opens the quick menu (one menu: on the tab shown last), or closes whichever menu is open */
     static boolean quickKey(Activity a, KeyEvent e) {
         if (quickKey < 0) quickKey = dev.peanuts.PeanutsPrefs.quickKey(a);
@@ -526,6 +529,7 @@ public final class InGamePanel {
 
     /** The same for one controller (device id, -1 for none): its own map (the Controllers page) over the game's, as the host lays them */
     static int[] keys(Activity a, int device) {
+        if (device == KeyboardPad.ID) return PadPanel.confirmBack(dev.peanuts.controllers.KeyMap.HOST_MAP, 0);   // its A is A, whatever Button mapping controllers have
         String id = String.valueOf(a.getIntent().getStringExtra("title_id"));
         String spec = Prefs.padMap(a, id);
         InputDevice d = device < 0 ? null : InputDevice.getDevice(device);

@@ -70,6 +70,7 @@ public final class SettingsSections {
                     new Group("Speed", r("Frame rate cap", "gauge"), r("Frame generation", "frame-gen"), r("Frame generation options", "frame-gen"), r("Use fast cores", "cores"), r("Learn shaders while playing", "shader-learn"), r("Overlay", "overlay"))),
             new Section("controls", "Controls", "controller", DEFAULTS,
                     new Group("Controllers", r("Controllers", "controller")),
+                    new Group("Keyboard", r("PC keyboard", "controller")),
                     new Group("Touch", r("On-screen controller", "touch-controls")),
                     new Group("In game", r("Controller: in-game panel", "controller"), r("Quick menu button", "menu"))),
             // Screens: a device without a second screen builds no row of Second screen (LibrarySettings), so the group is not there (ScreensCard names its rows)
