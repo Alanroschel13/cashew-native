@@ -16,6 +16,17 @@ int main(void) {
     CHECK(vkps_put(&t, 5, NULL, 0, &old) == 0 && t.e[5].v == vb, "no view: nothing written, the slot keeps what it holds");
     CHECK(vkps_put(&t, 3000000, va, 1, &old) == 1 && t.n > 3000000 && t.e[5].v == vb && t.e[5].serial == 11, "a high ID: the table grows, earlier slots kept");
     CHECK(vkps_put(&t, 4096, va, 1, NULL) == 1 && vkps_put(&t, 4096, va, 1, NULL) == 0, "without old");
+    {   // the slots that still name a view of an image that went
+        vkps u = {0}; vkps_dead d = {0}; static char h[1000];
+        for (int i = 0; i < 1000; i++) vkps_put(&u, (uint32_t)i + 1, &h[i], (uint64_t)i, NULL);
+        CHECK(vkps_dead_next(&u, &d, 0) == u.n && !vkps_dead_has(&d, &h[3]), "nothing went: no slot");
+        for (int i = 0; i < 1000; i += 3) CHECK(vkps_dead_add(&d, &h[i]) && vkps_dead_add(&d, &h[i]), "added, twice the same");
+        CHECK(d.n == 334, "each view once (%u)", d.n);
+        int n = 0, bad = 0; for (uint32_t id = 0; (id = vkps_dead_next(&u, &d, id)) < u.n; id++) { n++; bad += (id - 1) % 3 != 0; }
+        CHECK(n == 334 && !bad, "the slots of those views and no other (%d, %d wrong)", n, bad);
+        vkps_dead_clear(&d); CHECK(vkps_dead_next(&u, &d, 0) == u.n && vkps_dead_add(&d, &h[1]) && vkps_dead_next(&u, &d, 0) == 2, "cleared and used again");
+        free(d.v); vkps_free(&u);
+    }
     vkps_free(&t);
     if (g_fail) { printf("t_android_poolslot: %d FAILED\n", g_fail); return 1; }
     printf("PASS: pool table slots (vka_poolslot.h): written only when their view changes, changes counted\n");

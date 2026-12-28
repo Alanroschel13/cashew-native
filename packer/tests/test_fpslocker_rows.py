@@ -179,6 +179,30 @@ int main(void) {
     assert(!fpw_apply_context_width(&r,base,0,120,0,read_guest,write_guest,write_guest16));
     bind(0x100,0x801); // odd field, no atomic halfword store
     assert(!fpw_apply_context_width(&r,base,0,120,0,read_guest,write_guest,write_guest16));
+    // whole-refresh steps: at any frame time below the longest step they add up to the time that passed, and at a cap of 30 or less there are none
+    { struct fpw_vsync v = {0}; const double ms[] = {16.9, 22.2, 25, 28, 32, 33.4, 41, 55, 70};
+      for (unsigned c = 0; c < sizeof ms / sizeof *ms; c++) for (int cap = 45; cap <= 120; cap += 15) {
+          if (cap == 75 || cap == 105) continue;
+          double real = 0, game = 0; int swings = 0, last = 0; v = (struct fpw_vsync){0};
+          for (int i = 0; i < 3000; i++) { double dt = ms[c] / 1000 * (1 + ((i + 1) % 3 - 1) * 0.12); int n = fpw_vsync_step(&v, cap, dt); assert(n >= 1 && n <= FPW_VSYNC_MAX); real += dt; game += n / 60.0; swings += last && n != last; last = n; }
+          assert(fabs(game / real - 1) < 0.002);
+          if (ms[c] == 32) assert(swings < 3000 / 4);   // 31 fps: two refreshes nearly always
+      }
+      v = (struct fpw_vsync){0};
+      for (int i = 0; i < 100; i++) assert(fpw_vsync_step(&v, 30, .040) == 0 && fpw_vsync_step(&v, 20, .040) == 0);
+      for (int i = 0; i < 100; i++) assert(fpw_vsync_step(&v, 120, .0084) == 0);   // shorter than a refresh: the time itself, as without this
+      assert(fpw_vsync_step(&v, 60, 3) == FPW_VSYNC_MAX && fpw_vsync_step(&v, 60, 1 / 60.) == 1);   // after a load: nothing owed
+      assert(fpw_vsync_step(&v, 60, 0) == 0 && fpw_vsync_step(&v, 60, NAN) == 0);
+      const char *step = "9fe60a212cff9b9a3656ab63d4f882e5,step_ticks_u32,%0x0,1,1000000000:83333334";
+      const uint32_t table[] = {0, 16666667, 33333334, 50000000, 66666667, 83333334};   // the game's own
+      uint64_t aux = (uintptr_t)(mem + 0x900); uint32_t ns;
+      assert(fpw_parse(step, bid, &r) == 1);
+      for (int n = 1; n <= 5; n++) {
+          fpw_apply_context_vsync(&r, base, aux, 60, .032, .032, n, read_guest, write_guest, NULL, NULL);
+          memcpy(&ns, mem + 0x900, 4); assert(ns == table[n]);
+      }
+      fpw_apply_context_vsync(&r, base, aux, 30, .032, .032, 0, read_guest, write_guest, NULL, NULL);   // the cap of 30: the row's own step at a cap of 30, never whole refreshes
+      memcpy(&ns, mem + 0x900, 4); assert(ns == 33333333); }
     // PEANUTS: a zero_u8 row clears one byte at any address and leaves its neighbours; the word kinds' writer never takes it
     assert(fpw_parse("9fe60a212cff9b9a3656ab63d4f882e5,zero_u8,@0xa17,1,0",bid,&r)==1 && r.row[0].kind==22);
     memset(mem+0xa14,0x5a,8);unsigned old8=writes8,oldw=writes32;

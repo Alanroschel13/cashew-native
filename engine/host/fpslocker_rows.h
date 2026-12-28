@@ -165,6 +165,43 @@ static inline int fpw_parse(const char *spec, const char *build,
   return (int)result.n;
 }
 typedef int (*fpw_read_fn)(uint64_t, void *, size_t);
+// The step in whole refreshes of 60 Hz (DM_FPS_STEP_VSYNC), for a step_ticks_u32 row with a maximum: Scarlet and Violet. Their own frame periods are whole refreshes (16.67,
+// 33.33, 50 ms ...); above a cap of 30 the row gives the time each frame took, any value: 28 ms at 36 fps. Both were reported slow at 60, with frames of 25 to 40 ms, and
+// a part of the engine that takes whole refreshes out of the period would lose the rest at every frame (inferred, not seen in their code). So a frame gets 1 to
+// FPW_VSYNC_MAX refreshes and what is left is carried to the next one: the steps add up to the time that passed. The count changes only once the carry is FPW_VSYNC_HOLD
+// refreshes off, so it does not swing at each frame. 0 = none: a cap of 30 or less, or a cap above 60 with frames shorter than a refresh
+#define FPW_VSYNC_MAX 5
+#define FPW_VSYNC_HOLD 0.8
+struct fpw_vsync {
+  double carry, mean; // refreshes not yet stepped; the frame time's running mean in seconds
+  int held;
+};
+static inline int fpw_vsync_step(struct fpw_vsync *v, int fps, double elapsed) {
+  if (fps <= 30 || !isfinite(elapsed) || elapsed <= 0) {
+    v->carry = v->mean = 0;
+    v->held = 0;
+    return 0;
+  }
+  if (elapsed * 60 >= FPW_VSYNC_MAX) { // a load or a pause: the longest step, nothing owed after it
+    v->carry = 0;
+    return v->held = FPW_VSYNC_MAX;
+  }
+  v->mean = v->mean > 0 ? v->mean + (elapsed - v->mean) / 8 : elapsed;
+  if (fps > 60 && v->mean < 0.95 / 60) {
+    v->carry = 0;
+    v->held = 0;
+    return 0;
+  }
+  double want = elapsed * 60 + v->carry;
+  if (!v->held || fabs(want - v->held) > FPW_VSYNC_HOLD) {
+    int n = (int)floor(want + 0.5);
+    v->held = n < 1 ? 1 : n > FPW_VSYNC_MAX ? FPW_VSYNC_MAX : n;
+  }
+  v->carry = want - v->held;
+  if (v->carry > 1) v->carry = 1;
+  if (v->carry < -1) v->carry = -1;
+  return v->held;
+}
 typedef void (*fpw_write_fn)(uint64_t, uint32_t);
 typedef void (*fpw_write16_fn)(uint64_t, uint16_t);
 typedef void (*fpw_write64_fn)(uint64_t, uint64_t);
@@ -291,9 +328,9 @@ static inline int fpw_effective_cap(const struct fpw_rows *rows, uint64_t base,
   }
   return fps;
 }
-static inline unsigned fpw_apply_context_storage(const struct fpw_rows *rows,
+static inline unsigned fpw_apply_context_vsync(const struct fpw_rows *rows,
                                          uint64_t base, uint64_t aux, int fps,
-                                         double elapsed, double pair_elapsed,
+                                         double elapsed, double pair_elapsed, int vsyncs, // fpw_vsync_step
                                          fpw_read_fn read, fpw_write_fn write,
                                          fpw_write16_fn write16, fpw_write64_fn write64) {
   if (!fpw_rate_ok(rows, fps))
@@ -341,6 +378,10 @@ static inline unsigned fpw_apply_context_storage(const struct fpw_rows *rows,
         double measured = elapsed * r->ticks;
         if (measured > value)
           value = measured >= r->ticks_max ? r->ticks_max : (uint32_t)(measured + 0.5);
+        if (vsyncs > 0) { // rounded up, as the games' own tables have them (33333334, 16666667)
+          uint64_t whole = ((uint64_t)r->ticks * (unsigned)vsyncs + 59) / 60;
+          value = whole > r->ticks_max ? r->ticks_max : (uint32_t)whole;
+        }
       }
     }
     else if (r->kind == 11)
@@ -383,6 +424,13 @@ static inline unsigned fpw_apply_context_storage(const struct fpw_rows *rows,
       }
   }
   return applied;
+}
+static inline unsigned fpw_apply_context_storage(const struct fpw_rows *rows,
+                                         uint64_t base, uint64_t aux, int fps,
+                                         double elapsed, double pair_elapsed,
+                                         fpw_read_fn read, fpw_write_fn write,
+                                         fpw_write16_fn write16, fpw_write64_fn write64) {
+  return fpw_apply_context_vsync(rows, base, aux, fps, elapsed, pair_elapsed, 0, read, write, write16, write64);
 }
 // the zero_u8 rows, a byte each cleared through write8 (an atomic byte store: the neighbouring bytes are the game's), at any address; the
 // other kinds are fpw_apply_context_storage's. Returns how many bytes were written

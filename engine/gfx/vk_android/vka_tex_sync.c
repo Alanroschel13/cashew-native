@@ -821,6 +821,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // image retirement
     { void nvn_dirty_fault_sites_tick(void); nvn_dirty_fault_sites_tick(); }   // DM_DIRTY_FAULT_SITES (nvn_dirty.c)
     nvn_pool_use(0);   // (write_tex takes it again for each ID, after letting g_tmu go: never twice on one thread)
     if (!g_set) { g_ntd = g_nsd = 0; if (g_tdflag) memset(g_tdflag, 0, 1 << 20); if (g_sdflag) memset(g_sdflag, 0, 4096 * 8); pthread_mutex_unlock(&g_tmu); return; }   // the 32,768 sampler dirty flags
+    slots_dead_locked();
     enum { BATCH = 64 }; VkWriteDescriptorSet w[BATCH]; VkDescriptorImageInfo ii[BATCH]; int nw = 0;
     for (int k = 0; k < g_ntd; k++) {
         int id = g_tdirty[k]; g_tdflag[id] = 0;

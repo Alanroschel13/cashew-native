@@ -111,6 +111,7 @@ DM_FPS_HOLD	developer	Performance			text			both
 DM_FPS_HOLD60	developer	Performance			text			both						
 DM_FPS_LIMIT	advanced	Performance	Frame rate cap		toggle			game		Game settings > Frame rate cap				
 DM_FPS_LOCK_ROWS	developer	Performance			text			both						
+DM_FPS_STEP_VSYNC	advanced	Performance	Real speed above 30 fps	Scarlet or Violet runs in slow motion with a frame rate cap above 30	toggle	Off=0;On=1	Off; on in Scarlet and Violet on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_FPS_TARGET	advanced	Performance	Frame rate cap		toggle			game		Game settings > Frame rate cap				
 DM_FS	developer	Diagnostics			text			both						
 DM_FSLOG	developer	Diagnostics			text			both						
@@ -583,6 +584,7 @@ DM_VK_SHPOOL_LOG	developer	Diagnostics			text			both
 DM_VK_SHUFFLE_LDS	developer	Graphics			text		1 (shuffles through workgroup memory) with Turnip, 0 with other drivers	both						
 DM_VK_SKIP_FS	developer	Graphics			text			both						
 DM_VK_SKIP_WARN	developer	Diagnostics			number	0..100 %|0,5,10,25		both						
+DM_VK_SLOT_DEAD	advanced	Performance	Clear finished textures	a game closes on a lost GPU while its textures stream in and out	toggle	Off=0;On=1	Off; on in Scarlet and Violet on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_VK_SPARSE_PLAIN_ALL	developer	Graphics			text			both						
 DM_VK_SPARSE_PLAIN_TRACK	developer	Graphics			text			both						
 DM_VK_SPARSE_RES	developer	Graphics			text			both						

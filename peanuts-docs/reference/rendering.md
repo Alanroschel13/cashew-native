@@ -2494,6 +2494,14 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Fix:** `DM_UI_CPU=1`, off by default, on for Sword and Shield on the POCO X6 Pro (`CashewProfile`): the game's window has no hardware acceleration, so `RenderThread` does not draw it and does not enter the driver; the buttons are drawn by the processor, only the ones that changed (`TouchControls.damage`). Menus over the game lose shadows, blur and clipped round corners. Another crash report from the app's or the driver's threads now lists the calls on its stack and the instructions round the pc.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. First session with it (0.2.3.26): 18 minutes at a 60 cap, 57.4 fps on average, no crash. One session does not prove it.
 
+### Scarlet ends on a GPU fault while its textures stream (Android)
+
+- **Symptom:** Pokémon Scarlet closes by itself on a Mali-G615 (driver r44p1); the log has `VK_ERROR_DEVICE_LOST` and `TRANSLATION_FAULT at level 2`, a read by a shader core at a page-aligned address.
+- **Cause:** not proven. The fault is a read of memory that is not mapped. One way to it was found in the code: an image that went with its texture object (`nvnTextureFinalize`) or its pool left its slot in the pool table naming the destroyed view, and shaders of this game read the table at IDs from their own records. Evicted images did not have this (`redirty_ids`).
+- **Fix:** `DM_VK_SLOT_DEAD=1`, off by default, on for Scarlet and Violet on the POCO X6 Pro (`CashewProfile`): the next submission writes those slots again before the memory is given back.
+- **Log line:** `pool table: N slots named images that were gone`. After a fault, `GPU hang: fault address ... pool memory` says whether the address is in the game's memory, and `image memory given back N ms before` lists the last frees.
+- **Found on:** Pokémon Scarlet (`0100A3D008C5C000`) 4.0.0, POCO X6 Pro, 0.2.3.32. Not yet run on the phone.
+
 ### A render pass and two waits for every transform feedback capture (Android)
 
 - **Symptom:** Pokémon Legends: Arceus at 10 to 15 fps in Jubilife Village on a Mali-G615, the GPU busy for 65 to 82 ms of a frame of 1,370 draws in 208 passes.

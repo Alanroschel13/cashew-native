@@ -107,6 +107,20 @@ static int g_fpw_pair; static struct fpw_step_filter g_fpw_filter;
 static _Atomic uint64_t g_fpw_pair_ns; static _Atomic int g_fpw_pair_on;
 int dm_fps_plan_step_take(uint64_t *ns) { *ns=atomic_exchange(&g_fpw_pair_ns,0); return atomic_load(&g_fpw_pair_on); }
 static int fpslocker_effective(int fps) { return g_fpw_main ? fpw_effective_cap(&g_fpw,(uint64_t)(uintptr_t)g_fpw_main,(uint64_t)(uintptr_t)g_fpw_aux,fps,rd) : fps; }
+// DM_FPS_STEP_VSYNC=1 (live; the launcher sets it for Scarlet and Violet on the POCO X6 Pro's chip, CashewProfile.paldea): the step in whole refreshes
+// (fpslocker_rows.h fpw_vsync_step). Every 10 s the game time handed out is logged against the time that passed. With it, no limit (0) steps as a cap of 120
+static int step_vsync_on(void) { const char *e=getenv("DM_FPS_STEP_VSYNC"); return e && !strcmp(e,"1"); }
+static int step_vsync(int fps,double elapsed) {
+    static struct fpw_vsync v;static double real,game;static unsigned n[FPW_VSYNC_MAX+1],nlog;
+    int k=fpw_vsync_step(&v,fps,elapsed);
+    if (k) { n[k]++;if (elapsed*60<FPW_VSYNC_MAX) { real+=elapsed;game+=k/60.0; } }
+    else if (real==0) return 0;
+    if (real>=10 || !k) {
+        if (real>=1 && nlog++<200) LOG("main: whole-refresh steps at a cap of %d: %.2f s of game time in %.2f s; steps of 1 / 2 / 3 / 4 / 5 refreshes: %u / %u / %u / %u / %u (DM_FPS_STEP_VSYNC)",fps,game,real,n[1],n[2],n[3],n[4],n[5]);
+        real=game=0;memset(n,0,sizeof n);
+    }
+    return k;
+}
 static int fpslocker_tick(void) {
     static int state,logged;
     if (!state) {
@@ -124,7 +138,8 @@ static int fpslocker_tick(void) {
     }
     if (state<0) return dm_fpslocker_plan_active();
     int fps=limit_raw();uint64_t now=now_ns();double elapsed=g_fpw_last?(double)(now-g_fpw_last)/1e9:0;g_fpw_last=now;
-    double pair_elapsed=elapsed;
+    double pair_elapsed=elapsed;int vsyncs=0;
+    if (step_vsync_on()) { if (!fps) fps=120;vsyncs=step_vsync(fps,elapsed); }
     if (g_fpw_pair) {
         if (fpw_step_filter_push(&g_fpw_filter,elapsed,&pair_elapsed))
             fpw_step_whole(&g_fpw_filter,fps,&pair_elapsed);
@@ -137,7 +152,7 @@ static int fpslocker_tick(void) {
         atomic_store(&g_fpw_pair_on,on);
     }
     unsigned wrote_bytes=fpw_apply_bytes(&g_fpw,(uint64_t)(uintptr_t)g_fpw_main,(uint64_t)(uintptr_t)g_fpw_aux,fps,rd,fpslocker_store8);   // zero_u8 rows
-    if ((fpw_apply_context_storage(&g_fpw,(uint64_t)(uintptr_t)g_fpw_main,(uint64_t)(uintptr_t)g_fpw_aux,fps,elapsed,pair_elapsed,rd,fpslocker_store,fpslocker_store16,fpslocker_store64) || wrote_bytes) && !logged) {
+    if ((fpw_apply_context_vsync(&g_fpw,(uint64_t)(uintptr_t)g_fpw_main,(uint64_t)(uintptr_t)g_fpw_aux,fps,elapsed,pair_elapsed,vsyncs,rd,fpslocker_store,fpslocker_store16,fpslocker_store64) || wrote_bytes) && !logged) {
         logged=1;LOG("main: reviewed FPS memory writes applied at %d fps; presentation limiter controls the live cap",fps);
     }
     return 1;

@@ -185,6 +185,8 @@ VkSampler sampler_of(const samp_par *p);
 int treg_dead(int id, const treg_ent *e);
 void write_tex(int id, VkCommandBuffer cb, VkWriteDescriptorSet *w, VkDescriptorImageInfo *ii, uint64_t *serial);
 int slot_put_locked(int b, int id, VkImageView v, uint64_t serial, int why);
+void slot_dead_locked(const vka_img *im);
+void slots_dead_locked(void);
 void rewrite_pool_slots_now(vka_img *im);
 #pragma GCC visibility pop
 static VkFormat srgb_twin(VkFormat f) {

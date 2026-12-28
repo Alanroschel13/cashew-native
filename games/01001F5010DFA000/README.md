@@ -70,4 +70,6 @@ The helper uses separate RX code and RW data pages. The original function used a
 
 The actual ARM64 clock fixture passed 1,088 checks: equal elapsed time and nanosecond periods at every requested target, first-frame initialization, live X8 preservation and long-pause bounds. A bounded Turnip run reached the playable beach at about 59–60 FPS; live memory reads showed roughly 16.9 ms simulation steps. An earlier run stopped at a fresh-save naming prompt because the harness did not supply a name. Broad gameplay, later areas and high-rate physics remain unvalidated.
 
+Until Cashew 0.2.3.32 the clock stepped the game by its minimum at every frame (1 / cap), whatever the frame took: `fcvt s4, d4` at `c0xbc` overwrote the register the next words read. The game ran in slow motion when the phone could not hold the cap (a POCO X6 Pro at 31 fps with the cap at 60: half speed). The conversion goes through `s7` now; `packer/tests/test_arceus_clock.py` runs the clock at caps of 30, 60 and 120 with frames of 8 to 200 ms.
+
 Source: [Fl4sh9174 Switch emulator mods](https://github.com/Fl4sh9174/Switch-Emulator-Ultrawide-FPS-Mods), reviewed commit `5eed21701e8091389e2e746f073f694ea2ad4ec6`. These community timing patches are separate from FPSLocker Warehouse configs.

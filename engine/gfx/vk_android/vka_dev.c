@@ -928,6 +928,16 @@ static void fault_report(void) {
              (unsigned)ai[i].addressType < 7 ? kind[ai[i].addressType] : "?");
     for (uint32_t i = 0; i < n.vendorInfoCount; i++)
         VRED("GPU hang: vendor fault \"%s\": code %#llx, data %#llx", vi[i].description, (unsigned long long)vi[i].vendorFaultCode, (unsigned long long)vi[i].vendorFaultData);
+    // Which of our own memory the address is in or next to: the pools' segments, by the device address raw global memory reads them at; else an image's or the driver's own
+    enum { MAXC = 1024 }; uint64_t *c = malloc(3 * MAXC * sizeof *c); int k = c ? vka_mem_chunks(c, c + MAXC, c + 2 * MAXC, MAXC) : 0;
+    for (uint32_t i = 0; i < n.addressInfoCount && k > 0; i++) {
+        uint64_t a = ai[i].reportedAddress, best = ~0ull; int at = -1; int64_t off = 0;
+        for (int q = 0; q < k; q++) { uint64_t b = c[2 * MAXC + q], e = b + (c[MAXC + q] - c[q]), d = a < b ? b - a : a >= e ? a - e + 1 : 0; if (b && d < best) { best = d; at = q; off = (int64_t)(a - b); } }
+        if (at >= 0) VLOG("GPU hang: fault address %#llx is %s pool memory at guest %#llx+%#llx (device address %#llx), offset %lld%s", (unsigned long long)a, best ? "outside every pool; the nearest is" : "in", (unsigned long long)c[at],
+                          (unsigned long long)(c[MAXC + at] - c[at]), (unsigned long long)c[2 * MAXC + at], (long long)off, best ? ": an image, a buffer of ours, or memory given back" : "");
+    }
+    free(c);
+    void vka_imem_free_report(void); vka_imem_free_report();
 }
 void vka_device_lost(const char *what) {
     if (vka_hung()) return;

@@ -51,6 +51,10 @@ final class CashewProfile {
         // guard on what a shader writes
         if (!paldea(id)) env.putIfAbsent("DM_VK_NAN_FIX", "1");
         if (captures(id)) env.putIfAbsent("DM_VK_TF_JOIN", "1");   // vka_tf.c; seen in no other game, so no other gets it
+        if (paldea(id)) {
+            env.putIfAbsent("DM_FPS_STEP_VSYNC", "1");   // reported slow at a cap of 60 (0.2.3.32); X6 Native gave these games whole refreshes. A cap of 30 or less is left as it is
+            env.putIfAbsent("DM_VK_SLOT_DEAD", "1");   // vka_tex_desc.c: the game ended on a GPU read of memory that was gone (0.2.3.32)
+        }
         if (galar(id)) {   // Motostoke: 20 us of every draw outside the draw itself, and 62 texture copies a frame with a full wait each; in no other game's log
             env.putIfAbsent("DM_NVN_CMD_SHADOW", "1");   // nvn_cmdshadow.h
             env.putIfAbsent("DM_VK_COPY_RUN", "1");   // vka_copyrun.h

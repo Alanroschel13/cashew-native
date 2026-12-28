@@ -27,3 +27,26 @@ static inline int vkps_put(vkps *t, uint32_t id, const void *v, uint64_t serial,
     return 1;
 }
 static inline void vkps_free(vkps *t) { free(t->e); memset(t, 0, sizeof *t); }
+
+// The views of images that went, whose slots still name them (DM_VK_SLOT_DEAD, vka_tex_desc.c slots_dead_locked). A set of view handles: open addressing, NULL = free place
+typedef struct { const void **v; uint32_t cap, n; } vkps_dead;
+static inline uint32_t vkps_dead_at(const vkps_dead *d, const void *v) {   // v's place, or the free one it would take (cap a power of two, never full)
+    uint32_t i = (uint32_t)(((uint64_t)(uintptr_t)v * 0x9e3779b97f4a7c15ull) >> 32) & (d->cap - 1);
+    while (d->v[i] && d->v[i] != v) i = (i + 1) & (d->cap - 1);
+    return i;
+}
+static inline int vkps_dead_has(const vkps_dead *d, const void *v) { return d->n && v && d->v[vkps_dead_at(d, v)] != NULL; }
+static inline int vkps_dead_add(vkps_dead *d, const void *v) {   // 0: no memory
+    if (!v) return 1;
+    if (2 * (d->n + 1) > d->cap) {
+        vkps_dead g = {calloc(d->cap ? 2 * (size_t)d->cap : 256, sizeof *g.v), d->cap ? 2 * d->cap : 256, d->n};
+        if (!g.v) return 0;
+        for (uint32_t i = 0; i < d->cap; i++) if (d->v[i]) g.v[vkps_dead_at(&g, d->v[i])] = d->v[i];
+        free(d->v); *d = g;
+    }
+    uint32_t i = vkps_dead_at(d, v); if (!d->v[i]) { d->v[i] = v; d->n++; }
+    return 1;
+}
+static inline void vkps_dead_clear(vkps_dead *d) { if (d->n) memset(d->v, 0, d->cap * sizeof *d->v); d->n = 0; }
+// The next slot at or after id that names a view of the set; t->n = none
+static inline uint32_t vkps_dead_next(const vkps *t, const vkps_dead *d, uint32_t id) { while (id < t->n && !vkps_dead_has(d, t->e[id].v)) id++; return id < t->n ? id : t->n; }

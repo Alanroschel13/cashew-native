@@ -17,7 +17,7 @@ public final class CashewTest {
                 assert "0".equals(env.get("DM_VK_CHUNK_PASS"));
                 assert "40".equals(env.get("PN_LOCK_SPIN"));
                 assert "1".equals(env.get("DM_CORE_PREEMPT"));
-            } else assert env.size() == (id.equals("01001F5010DFA000") ? 3 : id.equals("0100ABF008968000") || id.equals("01008DB008C2C000") ? 16 : 2);
+            } else assert env.size() == (id.equals("01001F5010DFA000") ? 3 : id.equals("0100ABF008968000") || id.equals("01008DB008C2C000") ? 16 : 4);
             boolean galar = id.equals("0100ABF008968000") || id.equals("01008DB008C2C000");
             assert Objects.equals(env.get("DM_NVN_CMD_SHADOW"), galar ? "1" : null) && Objects.equals(env.get("DM_VK_COPY_RUN"), galar ? "1" : null) && env.get("DM_VK_LAYERED") == null;
             assert env.get("DM_VK_TEX_BULK") == null && Objects.equals(env.get("DM_VK_IMG_AHEAD"), galar ? "1" : null);
@@ -27,6 +27,7 @@ public final class CashewTest {
             assert Objects.equals(env.get("DM_UI_CPU"), galar ? "1" : null) && Objects.equals(env.get("DM_VK_DEPTH_PART"), galar ? "1" : null) && Objects.equals(env.get("DM_CASHEW_GYM_30"), galar ? "1" : null);
             assert Objects.equals(env.get("DM_VK_CHUNK_PASS"), galar ? "400" : id.startsWith("010003") || id.startsWith("010018") ? "0" : null);
             assert Objects.equals(env.get("DM_VK_TF_JOIN"), paldea || id.equals("01001F5010DFA000") ? "1" : null);   // a fix stays in the games whose logs showed the problem
+            assert Objects.equals(env.get("DM_FPS_STEP_VSYNC"), paldea ? "1" : null) && Objects.equals(env.get("DM_VK_SLOT_DEAD"), paldea ? "1" : null);
             env.replaceAll((k,v) -> "custom");
             CashewProfile.defaults(env, id, true);
             assert env.values().stream().allMatch("custom"::equals);

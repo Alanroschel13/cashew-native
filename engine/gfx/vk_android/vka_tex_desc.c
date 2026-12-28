@@ -704,6 +704,29 @@ int slot_put_locked(int b, int id, VkImageView v, uint64_t serial, int why) {
     if (old) vka_qtrace(QT_SLOT, (uint64_t)why, 0, (uint64_t)(uintptr_t)old, (uint32_t)b, (uint32_t)id, 0, 0, (const volatile void *)v);
     return 1;
 }
+// ---------- Slots of images that went (DM_VK_SLOT_DEAD, live, default 0; the launcher sets 1 for Scarlet and Violet on the POCO X6 Pro's chip, CashewProfile) ----------
+// An evicted image's slots are written again (redirty_ids), but an image that went with its texture object (gpb_tex_release: nvnTextureFinalize) or its pool left them: the
+// slot kept naming a view and memory given back to the driver. A shader reads the pool at whatever ID the game's records hold; on the Switch an ID of a finished texture
+// reads the bytes still there, on Arm's driver the read of freed memory is a GPU fault that loses the device (Scarlet 4.0.0 on the Dimensity 8300: "TRANSLATION_FAULT at
+// level 2 ... Read ... Shader core", a page-aligned address, in a run that streams its textures in and out; this path was found by reading the code, no log names the
+// slot). So the views of an image are kept when it goes (slot_dead_locked, from unref_locked), and the next submission's prepare writes the slots that still name one of
+// them (the null view, or the ID's image now). The image itself outlives every submission begun before that prepare (vto_retire_fence), so no slot names freed memory
+static vkps_dead g_dead; static uint64_t g_dead_slots, g_dead_imgs;
+void slot_dead_locked(const vka_img *im) {   // caller holds g_tmu; the views are still the image's
+    if (VKA_ENV("DM_VK_SLOT_DEAD", 0) <= 0) return;
+    int none = 1; for (const view_ent *v = im->views; v; v = v->next, none = 0) if (!vkps_dead_add(&g_dead, (const void *)v->v)) VRED_ONCE("no memory for the views of an image that went: its pool slots stay");
+    g_dead_imgs += !none;
+}
+void slots_dead_locked(void) {   // vka_tex_prepare, before the written IDs are
+    if (!g_dead.n) return;
+    uint64_t was = g_dead_slots;
+    for (int b = 0; b <= 2; b += 2) for (uint32_t id = 0; (id = vkps_dead_next(&g_sv[b], &g_dead, id)) < g_sv[b].n; id++) {
+        if ((treg_lookup((int)id)->img ? 2 : 0) != b) continue;   // (the ID is the other table's now)
+        dirty(&g_tdirty, &g_ntd, &g_tdcap, &g_tdflag, 1 << 20, (int)id); g_dead_slots++;
+    }
+    vkps_dead_clear(&g_dead);
+    if (g_dead_slots != was && (was < 4 || (was ^ g_dead_slots) > was)) VLOG("pool table: %llu slots named images that were gone, written again (of %llu images gone; DM_VK_SLOT_DEAD)", (unsigned long long)g_dead_slots, (unsigned long long)g_dead_imgs);
+}
 // ---------- Per-draw lookups (vka_draw.c) ----------
 // A shader's binding names the shape it samples (dim: SPIR-V Dim, array, multisample, sampled type): the view is made in that shape when the image allows it, else none
 static int dim_view_type(uint8_t dim) {

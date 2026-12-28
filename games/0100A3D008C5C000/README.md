@@ -44,6 +44,8 @@ and `subsdk0` builds and the same shader tables, with a `main` of its own.
   and at 60 characters shook (the measured elapsed time over itself, always 1). Checked on AYN Thor on
   2026-11-29 with probes at the six readers: Game owned, the 30 cap and the 60 cap give the same time per
   second (the timer 33.3 ms × 30 or 16.7 ms × 60, `main+0xd96428` 33.3 ms at both caps).
+- On the POCO X6 Pro the game was reported slow at a cap of 60 with frames of 25 to 40 ms. `DM_FPS_STEP_VSYNC`, on for
+  that phone, gives whole refreshes as the period and carries the rest to the next frame. Not yet checked on the phone.
 - The captured 270-key seed finished in 5.5 s before guest entry. The next
   launch reused 6.6 MB of driver cache and skipped blocking preparation.
 

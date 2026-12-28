@@ -216,23 +216,38 @@ uint64_t vka_imem_zbytes(void) { uint64_t b; pthread_mutex_lock(&g_imu); vkz_sta
 uint64_t vka_imem_zbytes_nolock(void) { uint64_t b = F.bytes; for (int i = 0; i < Z.n; i++) b += Z.e[i].size; return b; }   // (a log line's value, read without the lock)
 void vka_imem_zowned(void) { pthread_mutex_lock(&g_imu); vkz_note_own(&Z); pthread_mutex_unlock(&g_imu); }
 
+// What the driver was given back lately, for the report of a GPU fault (vka_dev.c fault_report): a fault on a read just after a free is a use of memory that was gone
+static struct { uint64_t t, n; int kind; } g_fr[16]; static uint32_t g_nfr;
+static uint64_t mono_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec; }
+static void give_back(VkDeviceMemory dm, uint64_t n, int kind) {
+    vk.vkFreeMemory(V.dev, dm, NULL);
+    pthread_mutex_lock(&g_imu); uint32_t i = g_nfr++ % 16; g_fr[i].t = mono_ns(); g_fr[i].n = n; g_fr[i].kind = kind; pthread_mutex_unlock(&g_imu);
+}
+void vka_imem_free_report(void) {
+    static const char *const what[] = {"an image's own memory", "a block of small images", "zero-shared images' memory", "an image family's memory"};
+    pthread_mutex_lock(&g_imu); uint64_t now = mono_ns(); uint32_t n = g_nfr < 16 ? g_nfr : 16;
+    if (!n) VLOG("GPU hang: no image memory was given back before it");
+    for (uint32_t i = g_nfr - n; i != g_nfr; i++) VLOG("GPU hang: image memory given back %.1f ms before this line: %.1f MiB, %s", (now - g_fr[i % 16].t) / 1e6, g_fr[i % 16].n / 1048576.0, what[g_fr[i % 16].kind]);
+    pthread_mutex_unlock(&g_imu);
+}
+
 // The memory back (after vkDestroyImage of the image bound to it, once the GPU is done with it)
 void vka_imem_free(vka_imem *m) {
     if (!m->dm) return;
     if (m->fam) {   // a family allocation (vka_imem_bind_fam): freed with its last image
         uint64_t zb; pthread_mutex_lock(&g_imu); int last = vkif_heap_unref(&F, (uint64_t)(uintptr_t)m->dm, &zb); pthread_mutex_unlock(&g_imu);
         if (last < 0) VRED_ONCE("family image memory given back twice or never taken (left as it is)");
-        if (last == 1) { if (zb) vk.vkDestroyBuffer(V.dev, (VkBuffer)(uintptr_t)zb, NULL); vk.vkFreeMemory(V.dev, m->dm, NULL); }
+        if (last == 1) { if (zb) vk.vkDestroyBuffer(V.dev, (VkBuffer)(uintptr_t)zb, NULL); give_back(m->dm, m->size, 3); }
         memset(m, 0, sizeof *m); return;
     }
     if (m->z) {   // a zero-shared allocation: freed with its last image
         pthread_mutex_lock(&g_imu); int last = vkz_unref(&Z, (uint64_t)(uintptr_t)m->dm); pthread_mutex_unlock(&g_imu);
         if (last < 0) VRED_ONCE("zero-shared image memory given back twice or never taken (left as it is)");
-        if (last == 1) vk.vkFreeMemory(V.dev, m->dm, NULL);
+        if (last == 1) give_back(m->dm, m->size, 2);
         memset(m, 0, sizeof *m); return;
     }
     if (!m->blk) {
-        vk.vkFreeMemory(V.dev, m->dm, NULL);
+        give_back(m->dm, m->size, 0);
         if (m->size) { pthread_mutex_lock(&g_imu); S.ded--; S.ded_bytes -= m->size; pthread_mutex_unlock(&g_imu); }   // (size 0: an allocation made elsewhere, vka_framegen.c)
         memset(m, 0, sizeof *m); return;
     }
@@ -250,7 +265,7 @@ void vka_imem_free(vka_imem *m) {
         }
     }
     pthread_mutex_unlock(&g_imu);
-    if (gone) { vk.vkFreeMemory(V.dev, gone->dm, NULL); vke_fini(&gone->free); free(gone); }
+    if (gone) { give_back(gone->dm, BLOCK, 1); vke_fini(&gone->free); free(gone); }
     memset(m, 0, sizeof *m);
 }
 

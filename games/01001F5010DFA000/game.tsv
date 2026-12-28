@@ -97,8 +97,10 @@ fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xac	-	c40c641e
 fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xb0	-	651240bd
 fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xb4	-	a5c0221e
 fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xb8	-	8458651e
-fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xbc	-	8440621e
-fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xc0	-	641600bd
+# PEANUTS: the time that passed goes to the data word through s7, not s4: d4 is the whole register, so the conversion in place left almost 0 in it, the clock always stepped by its
+# minimum (1 / cap), and the game ran in slow motion whenever a frame took longer than the cap allows (packer/tests/test_arceus_clock.py runs these words)
+fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xbc	-	8740621e
+fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xc0	-	671600bd
 fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xc4	-	8448661e
 fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xc8	-	671240fd
 fpslocker_plan	aee8f150dda1b5a838806e1a5ea6827a	c0xcc	-	8708671e

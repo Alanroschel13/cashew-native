@@ -182,6 +182,7 @@ void unref_locked(vka_img *im) {
     relist_forget_locked(im);   // (its pending remakes: vka_relist.h)
     uint64_t f = vto_retire_fence(im->last_fence, g_recorded_fence);   // cover recorded uses not represented by the image's last draw
     if (im->tf_in) { vka_gwr_drop(&g_tfgw, im); im->tf_in = 0; }   // (texture follow: no longer GPU content over its storage)
+    slot_dead_locked(im);   // the pool slots that name it: written again by the next prepare (DM_VK_SLOT_DEAD)
     if (im->par) {   // a level child: destroyed after its last use, then its reference on the parent let go (the parent's image outlives the child's views' use)
         vka_img *p = im->par;   // image retirement covers the recording submission
         p->nkids--; if (f > p->last_fence) p->last_fence = f;

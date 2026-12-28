@@ -38,6 +38,10 @@ final class MaliRows {
                 "Fixes black scenes in Pokémon Scarlet and Violet on a Mali GPU. From the next start."));
         if (CashewProfile.captures(g.titleId)) add.accept(row(a, g, done, "🧍", "Join character skinning", "DM_VK_TF_JOIN", new String[] {"Off", "On"}, new String[] {"0", "1"},
                 "Less waiting on the GPU in Legends: Arceus, Scarlet and Violet. Turn off if characters or grass look broken. From the next start."));
+        if (CashewProfile.paldea(g.titleId)) add.accept(row(a, g, done, "🕒", "Real speed above 30 fps", "DM_FPS_STEP_VSYNC", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                "Keeps the game from running in slow motion when the frame rate stays below your limit. From the next start."));
+        if (CashewProfile.paldea(g.titleId)) add.accept(row(a, g, done, "🛟", "Clear finished textures", "DM_VK_SLOT_DEAD", new String[] {"Off", "On"}, new String[] {"0", "1"},
+                "Stops the GPU from reading textures the game has let go, which can close the game. From the next start."));
         if (CashewProfile.galar(g.titleId)) {
             add.accept(row(a, g, done, "🏟️", "Gyms at 30 fps", "DM_CASHEW_GYM_30", new String[] {"Off", "On"}, new String[] {"0", "1"},
                     "Gym battles stop for good at 60 fps. Goes back to your frame rate outside. From the next start."));
