@@ -263,6 +263,7 @@ ROOT_DOCS = {'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'PEANUTS.
 # Markdown outside peanuts-docs that stays beside the code it describes, each with its reason
 BESIDE = {
     'docs/CASHEW.md': "what Cashew Native changes over Peanuts, in Portuguese for the fork's owner",
+    'docs/MOTO-G100.md': 'the Moto G100 edition of this fork, in Portuguese',
     'app/NOTICE.md': 'the licence notices of the code the APK ships',
     'app/src/peanuts/BRANDING.md': "the rebrand's plan, kept as it was",
     'app/src/peanuts/HOOKS.md': "the rebrand's hooks, kept as they were",

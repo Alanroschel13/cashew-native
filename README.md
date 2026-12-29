@@ -21,6 +21,7 @@
 > been checked on a phone yet.
 
 What this fork changes, how the port works and what was carried over from the X6 Native apps (in Portuguese): [docs/CASHEW.md](docs/CASHEW.md).
+The Moto G100 edition of this branch: [docs/MOTO-G100.md](docs/MOTO-G100.md).
 Everything below describes Peanuts Native, which this app is built from.
 
 ## Contents
