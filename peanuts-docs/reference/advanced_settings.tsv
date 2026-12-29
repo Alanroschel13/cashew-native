@@ -112,7 +112,7 @@ DM_FPS_HOLD	developer	Performance			text			both
 DM_FPS_HOLD60	developer	Performance			text			both						
 DM_FPS_LIMIT	advanced	Performance	Frame rate cap		toggle			game		Game settings > Frame rate cap				
 DM_FPS_LOCK_ROWS	developer	Performance			text			both						
-DM_FPS_STEP_VSYNC	advanced	Performance	Real speed above 30 fps	Scarlet or Violet runs in slow motion with a frame rate cap above 30	toggle	Off=0;On=1	Off; on in Scarlet and Violet on the POCO X6 Pro	both	Not measured on a phone yet.					
+DM_FPS_STEP_VSYNC	advanced	Performance	Real speed above 30 fps	Scarlet, Violet, Sword or Shield runs in slow motion with a frame rate cap above 30	toggle	Off=0;On=1	Off; on in these games on the POCO X6 Pro	both	Not measured on a phone yet.					
 DM_FPS_TARGET	advanced	Performance	Frame rate cap		toggle			game		Game settings > Frame rate cap				
 DM_FS	developer	Diagnostics			text			both						
 DM_FSLOG	developer	Diagnostics			text			both						
@@ -454,7 +454,7 @@ DM_VK_IMG_STORAGE_LATE	advanced	Performance	Shader image use when needed	low fra
 DM_VK_IMG_UPGRADE	developer	Memory			text			both						
 DM_VK_INSTANCE	advanced	Performance	Instanced draws		toggle			game		Game settings > Instanced draws				
 DM_VK_IR3_NOPREAMBLE	developer	Graphics			text			both						
-DM_VK_LAYERED	advanced	Performance	Join reflection passes	a game is slow on a Mali GPU, or reflections look wrong there	toggle	Off=0;On=1	Off	both	One crash in the GPU driver was seen with it on (Pokemon Sword, POCO X6 Pro).					
+DM_VK_LAYERED	advanced	Performance	Join reflection passes	a game is slow on a Mali GPU, or reflections look wrong there	toggle	Off=0;On=1	Off; on in Sword and Shield on the POCO X6 Pro	both						
 DM_VK_LAYER_CAP	advanced	Graphics	Layers drawn at a time	a game's scenes come out black or in few colours on a Mali GPU	choice	All at once=0;8 at a time=8	8 at a time with Arm's own driver, all at once elsewhere	both	Not tried on a phone yet.					
 DM_VK_LC_GLOBAL	developer	Graphics			text			both						
 DM_VK_LOG_FROM	developer	Diagnostics			text			both						

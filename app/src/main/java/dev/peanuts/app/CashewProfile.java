@@ -58,7 +58,10 @@ final class CashewProfile {
         if (galar(id)) {   // Motostoke: 20 us of every draw outside the draw itself, and 62 texture copies a frame with a full wait each; in no other game's log
             env.putIfAbsent("DM_NVN_CMD_SHADOW", "1");   // nvn_cmdshadow.h
             env.putIfAbsent("DM_VK_COPY_RUN", "1");   // vka_copyrun.h
-            // DM_VK_LAYERED stays off: with it on (0.2.3.23) the game ended in the GPU driver after 40 s, and the GPU time in the city stayed at 20 ms
+            // the Wild Area filters two reflection cubes a frame, 216 passes of one draw: 6.5 to 10.6 ms of its 22 to 28 (0.2.3.36). It was off since 0.2.3.24 for a crash that
+            // came back at the same instruction without it (0.2.3.25), DM_UI_CPU's
+            env.putIfAbsent("DM_VK_LAYERED", "1");   // vka_draw.c lay_on
+            env.putIfAbsent("DM_FPS_STEP_VSYNC", "1");   // hle_fpslock.c ticks_step: the game steps by 1 / cap, so 37 fps at a 60 cap ran at 0.6 of its speed
             env.putIfAbsent("DM_VK_IMG_AHEAD", "1");   // vka_imgmem.c; DM_VK_TEX_BULK stays off: the same 38 MB took 251 ms with and without it
             // most frames of 42 to 90 ms had the GPU done and the game's own threads late, on cores near 1,900 of 3,200 MHz
             env.putIfAbsent("DM_VK_ADPF_GAME", "75");   // vka_gamehint.h; X6 Native's target
@@ -73,7 +76,7 @@ final class CashewProfile {
             env.putIfAbsent("DM_VK_DEPTH_PART", "1");   // vka_dcorner.h: five copies of its whole depth texture a frame, 3 of the city's 17 ms, with a quarter of it drawn on
             // twice (0.2.3.23 and .25) the game ended inside libGLES_mali.so at the same instruction on the app's RenderThread, which only draws the buttons and menus
             env.putIfAbsent("DM_UI_CPU", "1");   // GameActivity.onCreate
-            env.putIfAbsent("DM_CASHEW_SCENE_MIN", "60");   // hle_scenescale.c: at 50 % (960x540) the picture was too soft, and it hardly shortened the GPU's time
+            env.putIfAbsent("DM_CASHEW_SCENE_MIN", "50");   // hle_scenescale.c: 60 (0.2.3.36) held the Wild Area at 22 to 28 ms of GPU time
             env.putIfAbsent("DM_CASHEW_GYM_30", "1");   // galar_gym.h: at a 60 cap a gym battle stops for good (0.2.3.30), at 30 it plays
             env.putIfAbsent("DM_VK_CHUNK_PASS", "400");   // the scene's 320 draws in one pass: each cut stored and loaded its targets once more
         }

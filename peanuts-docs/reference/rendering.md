@@ -2454,15 +2454,15 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 
 - **Symptom:** Pokémon Sword at a 60 fps cap on a Mali-G615: 57 to 59 fps in small places (about 40 passes a frame), 37 in the open ones (about 260), with the scene already at 50 %. The log has `layered passes per frame: 0.2, 0.0 more layers drawn in them`.
 - **Cause:** about 217 of the 260 passes are cube map faces of one draw each. `DM_VK_LAYERED` was made to draw a level's six faces in one pass, but it told the image by the pointer of the texture object, and each `SetRenderTargets` record holds its own copy of that object (`tex_snap` in `engine/gfx/nvn/nvn_record.c`). No face was ever taken into the open pass, and each cube was given up after 8 tries.
-- **Fix:** the texture's Initialize serial is compared (`engine/gfx/vk_android/vka_layer.h`). `DM_VK_LAYERED` is off by default, in every game (see the next section). The statistics line also counts passes ended by a draw that samples the image, and images left to ordinary passes.
+- **Fix:** the texture's Initialize serial is compared (`engine/gfx/vk_android/vka_layer.h`). `DM_VK_LAYERED` is on for Sword and Shield on the POCO X6 Pro's chip (`CashewProfile`) and off elsewhere. The statistics line also counts passes ended by a draw that samples the image, and images left to ordinary passes.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Measured there with 0.2.3.23: 65 to 68 passes a frame, 90 faces joined, but still 37 to 40 fps in the crowded city with the scene at 50 % (GPU p50 20 ms, a bigger scene than in the first recording, so not a comparison).
 
 ### The game ends in the Arm driver on the app's RenderThread (Android)
 
 - **Symptom:** Pokémon Sword ends about 40 s into play: `SIGSEGV` (`SEGV_ACCERR`, a read in `scudo:primary_reserve`) in `libGLES_mali.so+0xa177bc`, `crash thread: not a guest thread`.
-- **Cause:** not known. The thread is the app's `RenderThread`, which draws the on-screen controls with the same driver in the same process: it is the one missing from the crash report's host thread list, and the busiest thread of the frame that ended. It was the first run in which `DM_VK_LAYERED` joined cube faces, and the first crash of this kind in 12 recordings, so the switch is suspected and not proven.
-- **Fix:** `DM_VK_LAYERED` is off by default for Sword and Shield again (`CashewProfile`). The crash report names a thread that is not the game's (`crash.c`).
-- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro (0.2.3.23, Arm r44p1). Not yet confirmed there that the game stays open without the switch.
+- **Cause:** not known. The thread is the app's `RenderThread`, which draws the on-screen controls with the same driver in the same process: it is the one missing from the crash report's host thread list, and the busiest thread of the frame that ended. It was the first run in which `DM_VK_LAYERED` joined cube faces, and the first crash of this kind in 12 recordings, so the switch was suspected. It was not the cause: 0.2.3.25 ended at the same instruction with it off.
+- **Fix:** `DM_UI_CPU=1`: the controls are drawn without the GPU, so that thread never enters the driver (no such crash since 0.2.3.26). `DM_VK_LAYERED` is on again since 0.2.3.37. The crash report names a thread that is not the game's (`crash.c`).
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro (0.2.3.23, Arm r44p1). 0.2.3.25 ended there without the switch.
 
 ### Sword and Shield at a 60 fps cap stay at 40 to 50 fps with the scene at full size (Android)
 
@@ -2475,7 +2475,14 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 
 - **Symptom:** with the automatic 3D scale (`DM_CASHEW_SCENE_SCALE=1`) and a 60 fps cap on a POCO X6 Pro the log's `scene scale:` lines go 70, 60, 50 % within two seconds and back about ten seconds later, 20 times in 6 minutes, with the GPU at about 11 of 15.5 ms at either size.
 - **Cause:** one check over the time (the mean of about 33 frames, so a menu, a new area or a battle's start is enough) took a step down, and nothing kept the scene from 50 % (960x540).
-- **Fix:** a step down needs three checks in a row over the time (`hle_scenescale.c` `SS_OVER`), and `DM_CASHEW_SCENE_MIN` is the smallest size: 60 for the two games on the POCO X6 Pro's chip (`CashewProfile`). Not yet measured on the phone. In the same session the game's threads waited about 10 ms a frame for a core (6 to 7 before) at the same work: `pace beside the game` in the log now names what the app's other processes use. One of them, Home's check of every pack after an app update (`Library.checkPacks`), now waits while a game runs.
+- **Fix:** a step down needs three checks in a row over the time (`hle_scenescale.c` `SS_OVER`), and `DM_CASHEW_SCENE_MIN` is the smallest size. 60 (0.2.3.36) stopped the steps but was too slow in the Wild Area (see the next section), so the two games are at 50 again on the POCO X6 Pro's chip (`CashewProfile`); the three checks stay. In the same session the game's threads waited about 10 ms a frame for a core (6 to 7 before) at the same work: `pace beside the game` in the log now names what the app's other processes use. One of them, Home's check of every pack after an app update (`Library.checkPacks`), now waits while a game runs.
+
+### Pokémon Sword and Shield: the Wild Area at 34 to 40 fps and in slow motion at a 60 fps cap (Android, Mali)
+
+- **Symptom:** Pokémon Sword at a 60 fps cap on a cool POCO X6 Pro (0.2.3.36): the character runs in slow motion in the Wild Area, GPU p50 21 to 28 ms, scene held at 60 %.
+- **Cause:** measured: every profiled frame of the Wild Area filters two reflection cubes (pixel shader `146599750002be2a`, 216 passes of one draw, 6.5 to 10.6 ms); towns and routes filter one (108 passes, about 3.3 ms). `DM_VK_LAYERED`, which draws a level's six faces in one pass, was off for a crash it did not cause. The 60 % floor of the scene added to it. The slow motion is a second problem: the engine steps by the frame time in its table, which the frame rate cap wrote as 1/60 s whatever the frames took.
+- **Fix:** for the two games on that chip (`CashewProfile`): `DM_VK_LAYERED=1`, `DM_CASHEW_SCENE_MIN=50`, and `DM_FPS_STEP_VSYNC=1` ([frame-rate.md](frame-rate.md#legends-arceus-scarlet--violet-and-sword--shield-in-slow-motion-above-a-cap-of-30-android)). Not yet measured on the phone.
+- **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro, Arm r44p1.
 
 ### Full-size screen textures without compression in Sword and Shield (Android)
 

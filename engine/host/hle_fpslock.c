@@ -107,12 +107,12 @@ static int g_fpw_pair; static struct fpw_step_filter g_fpw_filter;
 static _Atomic uint64_t g_fpw_pair_ns; static _Atomic int g_fpw_pair_on;
 int dm_fps_plan_step_take(uint64_t *ns) { *ns=atomic_exchange(&g_fpw_pair_ns,0); return atomic_load(&g_fpw_pair_on); }
 static int fpslocker_effective(int fps) { return g_fpw_main ? fpw_effective_cap(&g_fpw,(uint64_t)(uintptr_t)g_fpw_main,(uint64_t)(uintptr_t)g_fpw_aux,fps,rd) : fps; }
-// DM_FPS_STEP_VSYNC=1 (live; the launcher sets it for Scarlet and Violet on the POCO X6 Pro's chip, CashewProfile.paldea): the step in whole refreshes
+// DM_FPS_STEP_VSYNC=1 (live; the launcher sets it for Scarlet, Violet, Sword and Shield on the POCO X6 Pro's chip, CashewProfile): the step in whole refreshes
 // (fpslocker_rows.h fpw_vsync_step). Every 10 s the game time handed out is logged against the time that passed. With it, no limit (0) steps as a cap of 120
 static int step_vsync_on(void) { const char *e=getenv("DM_FPS_STEP_VSYNC"); return e && !strcmp(e,"1"); }
-static int step_vsync(int fps,double elapsed) {
+static int step_vsync(int fps,double elapsed,int most) {   // most: the refreshes a frame gets at most
     static struct fpw_vsync v;static double real,game;static unsigned n[FPW_VSYNC_MAX+1],nlog;
-    int k=fpw_vsync_step(&v,fps,elapsed);
+    int k=fpw_vsync_step(&v,fps,elapsed);if (k>most) k=most;
     if (k) { n[k]++;if (elapsed*60<FPW_VSYNC_MAX) { real+=elapsed;game+=k/60.0; } }
     else if (real==0) return 0;
     if (real>=10 || !k) {
@@ -120,6 +120,13 @@ static int step_vsync(int fps,double elapsed) {
         real=game=0;memset(n,0,sizeof n);
     }
     return k;
+}
+// The same for a ticks_u32 row (Pokemon Sword and Shield, whose engine steps by the frame time the row writes): 1 / cap at every frame ran them at 0.6 of their speed at a 60 cap
+// and 37 fps. 3 refreshes at most: a long stop does not become one long step. 0 = the row's own value (off, or a cap of 30 or less). Once a present
+#define TICKS_STEP_MAX 3
+static int ticks_step(int target) {
+    static uint64_t last; uint64_t now=now_ns(); double elapsed=last?(double)(now-last)/1e9:0; last=now;
+    return step_vsync_on() ? step_vsync(target,elapsed,TICKS_STEP_MAX) : 0;
 }
 static int fpslocker_tick(void) {
     static int state,logged;
@@ -139,7 +146,7 @@ static int fpslocker_tick(void) {
     if (state<0) return dm_fpslocker_plan_active();
     int fps=limit_raw();uint64_t now=now_ns();double elapsed=g_fpw_last?(double)(now-g_fpw_last)/1e9:0;g_fpw_last=now;
     double pair_elapsed=elapsed;int vsyncs=0;
-    if (step_vsync_on()) { if (!fps) fps=120;vsyncs=step_vsync(fps,elapsed); }
+    if (step_vsync_on()) { if (!fps) fps=120;vsyncs=step_vsync(fps,elapsed,FPW_VSYNC_MAX); }
     if (g_fpw_pair) {
         if (fpw_step_filter_push(&g_fpw_filter,elapsed,&pair_elapsed))
             fpw_step_whole(&g_fpw_filter,fps,&pair_elapsed);
@@ -765,7 +772,7 @@ void dm_fps_lock_tick(void) {
     atomic_fetch_add_explicit(&g_presents, 1, memory_order_relaxed);   // sead_rate's frame count
     if (fpslocker_tick()) return;   // one engine-FPS method at a time
     dynamic_resolution_tick();   // separate from the FPS cap
-    static int state = -2, nlog[NROWS], target, gen = -1, start_cap; static const char *src; static uint8_t over[NROWS];
+    static int state = -2, nlog[NROWS], target, gen = -1, start_cap, have_step_log; static const char *src; static uint8_t over[NROWS];
     static uint32_t orig[NROWS][2]; static uint8_t have_orig[NROWS][2];   // what a row held before the host first wrote it: put back when the cap goes to 0 while the game runs
     if (state == -1) return;
     if (state == -2) {
@@ -823,6 +830,7 @@ void dm_fps_lock_tick(void) {
         }
     }
     if (fb.n) fb_tick(target, src);
+    int step = -1;   // ticks_step, asked once
     for (int r = 0; r < nrow; r++) {
         const lock_t *L = rows[r]; if (!rate_ok(L->kind, target) || L->kind == STEPS_I32) continue;   // step counts: steps_tick
         uint64_t obj = row_obj(L); if (!obj) continue;   // not created yet
@@ -859,7 +867,8 @@ void dm_fps_lock_tick(void) {
                 if (cur == want || !(f >= 1.0f / 120 && f <= 0.1f)) continue;   // not set yet (0 before the game's first frame)
                 snprintf(was, sizeof was, "%.5f s", f);
             } else if (L->kind == TICKS_U32) {
-                want = L->scale / (uint32_t)target;
+                if (step < 0) step = ticks_step(target);
+                want = step ? (uint32_t)((uint64_t)L->scale * (uint32_t)step / 60) : L->scale / (uint32_t)target;
                 if (cur == want || cur < L->scale / 120 || cur > L->scale / 10) continue;
                 snprintf(was, sizeof was, "%u", cur);
             } else if (L->kind == INTERVAL_I32 || L->kind == INTERVAL_MODE_U32) {   // the game's own 1 or 2 (mode 0 or 1) only; never put back (no orig)
@@ -887,10 +896,11 @@ void dm_fps_lock_tick(void) {
             if (c < 2 && !have_orig[r][c]) { orig[r][c] = cur; have_orig[r][c] = 1; }
             uint32_t *p = (uint32_t *)(uintptr_t)a;
             dm_guest_write_prepare(p, sizeof *p); __atomic_store_n(p, want, __ATOMIC_RELAXED);
-            if (nlog[r] < 8) { nlog[r]++; char now[24];
+            if (L->kind == TICKS_U32 && step > 0) { if (have_step_log) continue; have_step_log = 1; }   // (step_vsync logs the sums)
+            if (nlog[r] < 8) { nlog[r]++; char now[64];
                 if (L->kind == MS_F32) snprintf(now, sizeof now, "%.3f ms (%d fps)", ms_want(target), target);
                 else if (L->kind == SECS_F32) snprintf(now, sizeof now, "%.5f s (%d fps)", 1.0 / target, target);
-                else if (L->kind == TICKS_U32) snprintf(now, sizeof now, "%u (%d fps)", want, target);
+                else if (L->kind == TICKS_U32) snprintf(now, sizeof now, "%u (%d fps)%s", want, target, step > 0 ? ", whole refreshes from here" : "");
                 else if (L->kind == MODE_U32) snprintf(now, sizeof now, "1 (%d fps)", target);
                 else snprintf(now, sizeof now, "%u%s", L->kind == FPS_F32 ? (unsigned)target : want, L->kind == FPS_F32 || L->kind == FPS_I32 ? " fps" : " vsyncs");
                 LOG("main: %s%s %s → %s (%s)", L->what, L->copies > 1 ? (c ? " (render thread)" : " (game thread)") : "", was, now, src); }

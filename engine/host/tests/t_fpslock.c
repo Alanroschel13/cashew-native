@@ -358,7 +358,28 @@ static void steps_check(int which) {
     munmap(base, len);
 }
 
+// A ticks_u32 row that steps by the time the frames took (DM_FPS_STEP_VSYNC, Pokemon Sword's row): on at about 37 fps and a 60 cap; off: 1 / cap at every frame
+static void ticks_check(int on) {
+    size_t len = 0x10000; uint8_t *base = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); assert(base != MAP_FAILED);
+    g_nmod = 1; strcpy(g_mod[0].name, "main"); g_mod[0].base = base; strcpy(g_mod[0].build_id, "a3b75bcd3311385aeed67fbeeb79cbb7");
+    setenv("DM_FPS_LOCK_ROWS", "a3b75bcd3311385aeed67fbeeb79cbb7,ticks_u32,@0x8eb8,1,1000000000,Game Freak frame time of interval 2", 1);
+    unsetenv("DM_FPS_LIMIT"); setenv("DM_FPS_TARGET", "60", 1); setenv("DM_FPS_STEP_VSYNC", on ? "1" : "0", 1);
+    uint64_t *entry = (uint64_t *)(base + 0x8eb8); *entry = 33333334;
+    double game = 0; uint64_t t0 = 0;
+    for (int i = 0; i < 60; i++) {
+        dm_fps_lock_tick(); assert(!(*entry >> 32) && (*entry == 16666666 || (on && (*entry == 33333333 || *entry == 50000000))));
+        if (i == 1) t0 = plat_abs_time(); else if (i > 1) game += (double)*entry;
+        usleep(26000);
+    }
+    double real = (double)(plat_abs_time() - t0) - 26e6;   // the frames the steps above were given for
+    if (on) assert(game > real * 0.93 && game < real * 1.07); else assert(game < real * 0.7);
+    usleep(400000); dm_fps_lock_tick(); assert(*entry == (on ? 50000000 : 16666666));   // a long stop is no long step
+    dm_fps_target_set(30, "test"); dm_fps_lock_tick(); dm_fps_lock_tick(); assert(*entry == 33333333);   // a gym's 30: the game's own step
+    munmap(base, len);
+}
+
 int main(void) {
+    for (int i = 0; i < 2; i++) { pid_t p = fork(); assert(p >= 0); if (!p) { ticks_check(i); _exit(0); } int status; assert(waitpid(p, &status, 0) == p); assert(WIFEXITED(status) && WEXITSTATUS(status) == 0); }
     for (int i = 0; i < 3; i++) { pid_t p = fork(); assert(p >= 0); if (!p) { steps_check(i); _exit(0); } int status; assert(waitpid(p, &status, 0) == p); assert(WIFEXITED(status) && WEXITSTATUS(status) == 0); }
     sead_rate_check();
     { pid_t p = fork(); assert(p >= 0); if (!p) { thermal_check(); _exit(0); } int status; assert(waitpid(p, &status, 0) == p); assert(WIFEXITED(status) && WEXITSTATUS(status) == 0); }   // thermal_check

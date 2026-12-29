@@ -49,3 +49,5 @@ divides the measured frame time by its entry (Sword `main+0x680fc4`, `main+0x687
 Shield `main+0x18a2d18`) and makes the interval-2 entry 16666667; the row writes the entry's low word (the high word is 0, the scale is ns a second) and, being an engine row, makes
 presentation follow the cap instead of the game's interval 2 (`nvn_present.c` `fps_present_cap`). Whole vsyncs only: at a 45 or 40 cap the game made 33.4 ms frames, as at 30 (AYN Thor,
 2026-11-24), so those caps are not offered.
+Above a cap of 30 `DM_FPS_STEP_VSYNC=1` writes the time each frame took instead, in 1 to 3 refreshes of 1/60 s, as the engine steps by the entry
+([frame-rate.md](../../peanuts-docs/reference/frame-rate.md#legends-arceus-scarlet--violet-and-sword--shield-in-slow-motion-above-a-cap-of-30-android)).

@@ -33,12 +33,12 @@ final class MaliRows {
         add.accept(row(a, g, done, "📋", "Keep small copies in the pass", "DM_VK_COPY_DEFER", new String[] {"Off", "Inside a pass", "Across passes"}, new String[] {"0", "1", "2"},
                 "Fewer passes in Pokémon Sword and Shield. Turn off if lighting or reflections look wrong. From the next start."));
         add.accept(row(a, g, done, "🪞", "Join reflection passes", "DM_VK_LAYERED", new String[] {"Off", "On"}, new String[] {"0", "1"},
-                "Draws the sides of a reflection together. Turn off if reflections look wrong. From the next start."));
+                "Draws the sides of a reflection together: less GPU work in the Wild Area. Turn off if reflections look wrong. From the next start."));
         add.accept(row(a, g, done, "🎨", "Layers drawn at a time", "DM_VK_LAYER_CAP", new String[] {"All at once", "8 at a time"}, new String[] {"0", "8"},
                 "Fixes black scenes in Pokémon Scarlet and Violet on a Mali GPU. From the next start."));
         if (CashewProfile.captures(g.titleId)) add.accept(row(a, g, done, "🧍", "Join character skinning", "DM_VK_TF_JOIN", new String[] {"Off", "On"}, new String[] {"0", "1"},
                 "Less waiting on the GPU in Legends: Arceus, Scarlet and Violet. Turn off if characters or grass look broken. From the next start."));
-        if (CashewProfile.paldea(g.titleId)) add.accept(row(a, g, done, "🕒", "Real speed above 30 fps", "DM_FPS_STEP_VSYNC", new String[] {"Off", "On"}, new String[] {"0", "1"},
+        if (CashewProfile.paldea(g.titleId) || CashewProfile.galar(g.titleId)) add.accept(row(a, g, done, "🕒", "Real speed above 30 fps", "DM_FPS_STEP_VSYNC", new String[] {"Off", "On"}, new String[] {"0", "1"},
                 "Keeps the game from running in slow motion when the frame rate stays below your limit. From the next start."));
         if (CashewProfile.paldea(g.titleId)) add.accept(row(a, g, done, "🛟", "Clear finished textures", "DM_VK_SLOT_DEAD", new String[] {"Off", "On"}, new String[] {"0", "1"},
                 "Stops the GPU from reading textures the game has let go, which can close the game. From the next start."));
