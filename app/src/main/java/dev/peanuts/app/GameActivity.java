@@ -937,7 +937,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             else if (placed && drv == null && !custom) m.append(".\n\nThis GPU's own driver has no placed memory maps, so nothing is drawn: the screen stays black while the game runs. "
                     + "The custom drivers the app can install are for Adreno GPUs only, so this phone cannot draw the game yet.");
             else if (placed) m.append(".\n\nWith this GPU driver (").append(drv == null ? "System" : drv.label()).append(") nothing is drawn: the screen stays black while the game runs. ")
-                    .append(drv == null ? "Pick a custom driver that has placed memory maps" : "Pick System (the phone's own driver)")
+                    .append(Build.VERSION.SDK_INT < 33 ? "It is too old: pick a newer custom driver that has placed memory maps"   // Android 12: the phone's own driver is Vulkan 1.1
+                            : drv == null ? "Pick a custom driver that has placed memory maps" : "Pick System (the phone's own driver)")
                     .append(" in Settings › GPU driver, or in this game's Game settings.");
             else m.append(custom ? ".\n\nThe game may stop or draw wrongly. A custom GPU driver (Settings › GPU driver) may help." : ".\n\nThe game may stop or draw wrongly.");
             readinessDialog("Not ready for this game", m.toString(), details(fails, warns, gpu), report, placed ? "Start anyway (black screen)" : "Try anyway", true);

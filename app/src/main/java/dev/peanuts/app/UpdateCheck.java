@@ -41,7 +41,7 @@ final class UpdateCheck {
 
     /** GitHub's releases of owner/name: assets on github.com, which redirects to its object storage */
     static Source github(String repo) {
-        return new Source("GitHub", "https://api." + GITHUB_HOST + "/repos/" + repo + "/releases?per_page=10", "application/vnd.github+json",
+        return new Source("GitHub", "https://api." + GITHUB_HOST + "/repos/" + repo + "/releases?per_page=30", "application/vnd.github+json",
                 "https://" + GITHUB_HOST + "/" + repo + "/releases", GITHUB_HOST, "objects.githubusercontent.com");
     }
 
@@ -158,7 +158,19 @@ final class UpdateCheck {
     private static final Pattern HEX = Pattern.compile("[0-9a-fA-F]{64}");
 
     /** A release tag's version: exactly vX.Y.Z or vX.Y.Z.W (the v optional), each optionally ending in "-&lt;number&gt;", else null (rc tags, names, dates are not releases the updater offers) */
-    static int[] tagVersion(String tag) { return match(TAG, tag); }
+    static int[] tagVersion(String tag) { return match(TAG, g100(tag) ? tag.substring(0, tag.length() - G100.length()) : tag); }
+
+    /** The Moto G100 edition's versions and tags end so (G100.java). The main app's tagVersion takes no such tag, so other phones are never offered its releases */
+    static final String G100 = "-g100";
+    static boolean g100(String version) { return version != null && version.endsWith(G100); }
+
+    /** The releases one edition may take: those of its own kind */
+    static List<Release> edition(List<Release> l, boolean g100) {
+        if (l == null) return null;
+        List<Release> out = new ArrayList<>();
+        for (Release r : l) if (r != null && g100(r.tag) == g100) out.add(r);
+        return out;
+    }
 
     /** The app's own version (versionName): X.Y.Z or X.Y.Z.W, optionally followed by a suffix ("0.1.3", "0.1.11.1", "0.1.1-test"), else null ("0.1-bringup": no update check) */
     static int[] appVersion(String name) { return match(APP, name); }

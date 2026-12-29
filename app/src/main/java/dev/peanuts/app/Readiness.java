@@ -122,6 +122,12 @@ final class Readiness {
     }
 
     /** Checked: the host's needs, then the game's rows. A degraded row of a fact whose required row failed is left out (one message per missing thing) */
+    /** Android 12 or 12L on a custom driver with Vulkan 1.3: the loader there says 1.1 for every driver, and vka_dev.c then goes by the driver's own version */
+    static boolean android12Driver(Map<String, String> f) {
+        String sdk = f.get("android.sdk"), api = f.get("vk.api");
+        return ("31".equals(sdk) || "32".equals(sdk)) && !f.getOrDefault("driver.custom", "").isEmpty() && api != null && compare(api, "1.3") >= 0;
+    }
+
     static List<Check> evaluate(Map<String, String> facts, List<Req> game) {
         List<Check> out = new ArrayList<>();
         // error: the driver answered and failed (no Vulkan library, no instance, no GPU): the game cannot run either. unchecked: nobody answered (the check timed out,
@@ -161,6 +167,10 @@ final class Readiness {
                 continue;
             }
 
+            if ((r.fact.equals("android.sdk") || r.fact.equals("vk.instance")) && have != null && compare(have, r.min) < 0 && android12Driver(facts)) {
+                out.add(new Check(r.title, Status.PASS, "Android 12 with a custom GPU driver that provides Vulkan 1.3 (" + label(r.fact) + " " + have + "): the driver's version decides.", null));
+                continue;
+            }
             boolean ok = have != null && compare(have, r.min) >= 0;
             String shown = have == null ? "not reported" : "reports " + have;
             if (ok) out.add(new Check(r.title, Status.PASS, "Present (" + label(r.fact) + " " + have + ", needs " + r.min + ").", null));

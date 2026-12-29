@@ -180,7 +180,7 @@ final class Updater {
             if (b.length > MAX_LIST) throw new Failure(s.name + "'s answer is too large");
             body = new String(b, StandardCharsets.UTF_8);
         } finally { c.disconnect(); }
-        return UpdateCheck.parse(body, s);
+        return UpdateCheck.edition(UpdateCheck.parse(body, s), G100.edition());
     }
 
     /**

@@ -585,6 +585,18 @@ def nxDigest = tasks.register('nxDigestAssets', Sync) {
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxdigest/assets'))
 tasks.named('preBuild') { dependsOn nxDigest }
 
+// The Moto G100 edition's GPU driver (G100.java): -PnxDriverZip=<zip of scripts/build-turnip.sh>, into assets/gpu_drivers/. A version ending in -g100 needs it
+def nxDriverZip = providers.gradleProperty('nxDriverZip').getOrElse('')
+if (nxVersion.endsWith('-g100') && !(nxDriverZip && new File(nxDriverZip).isFile())) throw new GradleException('the g100 edition needs -PnxDriverZip=<zip> (scripts/build-turnip.sh)')
+if (nxDriverZip) {
+    def nxDriver = tasks.register('nxDriver', Sync) {
+        from(nxDriverZip) { rename { 'turnip-g100.zip' } }
+        into layout.buildDirectory.dir('generated/nxdriver/assets/gpu_drivers')
+    }
+    android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxdriver/assets'))
+    tasks.named('preBuild') { dependsOn nxDriver }
+}
+
 // The Advanced pages' table (AdvancedTable.java): peanuts-docs/reference/advanced_settings.tsv (and env_switches.tsv, for the developer rows' meanings), copied at every build into the APK's assets/advanced/ (packer/advanced_switches.py keeps it
 // in step with peanuts-docs/reference/env_switches.tsv)
 def nxAdvanced = tasks.register('nxAdvancedAssets', Sync) {

@@ -102,7 +102,13 @@ public final class UpdateCheckJvmTest {
     static void sources(String fixture) throws java.io.IOException {
         eq(1, UpdateCheck.SOURCES.size(), "one source");
         eq("GitHub", GH.name, "GitHub first");
-        eq("https://api.github.com/repos/igawa6/peanuts-native/releases?per_page=10", GH.api, "GitHub's API");
+        // the Moto G100 edition and the main app never take each other's releases
+        List<UpdateCheck.Release> two = Arrays.asList(new UpdateCheck.Release("v0.2.3.40", false, false, "", null), new UpdateCheck.Release("v0.2.3.36-g100", false, false, "", null));
+        eq(1, UpdateCheck.edition(two, true).size(), "one G100 release");
+        eq("v0.2.3.36-g100", UpdateCheck.edition(two, true).get(0).tag, "the G100's own");
+        eq("v0.2.3.40", UpdateCheck.edition(two, false).get(0).tag, "the main app's own");
+        eq(0, UpdateCheck.compare(UpdateCheck.tagVersion("v0.2.3.36-g100"), UpdateCheck.appVersion("0.2.3.36-g100")), "tag and app version");
+        eq("https://api.github.com/repos/igawa6/peanuts-native/releases?per_page=30", GH.api, "GitHub's API");
         eq("git.eden-emu.dev", FJ.name, "then the Forgejo mirror");
         eq("https://git.eden-emu.dev/api/v1/repos/igawa6/peanuts-native/releases?limit=10", FJ.api, "Forgejo's API");
         eq("https://git.eden-emu.dev/igawa6/peanuts-native/releases", FJ.page, "Forgejo's release page");
@@ -318,7 +324,7 @@ public final class UpdateCheckJvmTest {
         eq(UpdateCheck.BAD_DIGEST, UpdateCheck.sha256("sha256:"), "no value");
 
         // cache-busting of the releases list's URL (Updater.releases asks UpdateCheck.busted(source.api, <now>))
-        String fj = "https://git.eden-emu.dev/api/v1/repos/igawa6/peanuts-native/releases?limit=10", gh = "https://api.github.com/repos/igawa6/peanuts-native/releases?per_page=10";
+        String fj = "https://git.eden-emu.dev/api/v1/repos/igawa6/peanuts-native/releases?limit=10", gh = "https://api.github.com/repos/igawa6/peanuts-native/releases?per_page=30";
         eq(fj + "&_=1762600000000", UpdateCheck.busted(fj, "1762600000000"), "a URL with a query: & and the token");
         eq(gh + "&_=t", UpdateCheck.busted(gh, "t"), "GitHub's too");
         eq("https://example.test/releases?_=t", UpdateCheck.busted("https://example.test/releases", "t"), "a URL without a query: ?");

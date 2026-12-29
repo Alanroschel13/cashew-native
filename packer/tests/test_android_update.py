@@ -56,7 +56,7 @@ class UpdaterSource(unittest.TestCase):
     def test_list_not_latest(self):
         """Every release is a pre-release, which /releases/latest skips: the updater reads the list"""
         src = (SRC / 'UpdateCheck.java').read_text() + (SRC / 'Updater.java').read_text()
-        self.assertIn('/releases?per_page=10', src)
+        self.assertIn('/releases?per_page=30', src)
         self.assertIn('/api/v1/repos/', src)
         self.assertNotIn('/releases/latest"', src)   # in a string, not the comment that says why
         self.assertIn('browser_download_url', src)

@@ -105,6 +105,15 @@ public final class ReadinessJvmTest {
         check(find(l, "GPU features").status == Readiness.Status.FAIL && find(l, "GPU features").message.contains("vkCreateInstance returned -9")
                 && find(l, "Vulkan 1.3 loader").status == Readiness.Status.PASS && Readiness.of(l, Readiness.Status.FAIL).size() == 1, "an error line: " + l);
 
+        // Android 12: its loader says 1.1; a custom driver with Vulkan 1.3 makes up for both rows, an older one or the phone's own does not
+        String twelve = all.replace("vk.instance=1.4.0", "vk.instance=1.1.0").replace("vk.api=1.4.295", "vk.api=1.3.335");
+        l = Readiness.evaluate(Readiness.merge(twelve.replace("driver.custom=", "driver.custom=turnip"), 11.4, 31), rows);
+        check(find(l, "Android 13 or newer").status == Readiness.Status.PASS && find(l, "Vulkan 1.3 loader").status == Readiness.Status.PASS, "Android 12 with a 1.3 driver: " + l);
+        l = Readiness.evaluate(Readiness.merge(twelve, 11.4, 31), rows);
+        check(find(l, "Android 13 or newer").status == Readiness.Status.FAIL && find(l, "Vulkan 1.3 loader").status == Readiness.Status.FAIL, "Android 12 on its own driver: " + l);
+        l = Readiness.evaluate(Readiness.merge(twelve.replace("driver.custom=", "driver.custom=old").replace("vk.api=1.3.335", "vk.api=1.1.128"), 11.4, 31), rows);
+        check(find(l, "Android 13 or newer").status == Readiness.Status.FAIL, "Android 12 with an old custom driver: " + l);
+
         // Status and the driver's environment
         check(Readiness.status("playable") == null && Readiness.status("") == null && Readiness.status("bring-up").status == Readiness.Status.WARNING, "status");
         String[] de = Readiness.driverEnv(List.of("DM_SAVE=/x", "DM_VK_DRIVER=/d/turnip", "DM_VK_HOOKDIR=/h", "DM_VK_DRIVER=system"));
