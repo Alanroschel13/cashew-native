@@ -73,6 +73,7 @@ final class CashewProfile {
             env.putIfAbsent("DM_VK_DEPTH_PART", "1");   // vka_dcorner.h: five copies of its whole depth texture a frame, 3 of the city's 17 ms, with a quarter of it drawn on
             // twice (0.2.3.23 and .25) the game ended inside libGLES_mali.so at the same instruction on the app's RenderThread, which only draws the buttons and menus
             env.putIfAbsent("DM_UI_CPU", "1");   // GameActivity.onCreate
+            env.putIfAbsent("DM_CASHEW_SCENE_MIN", "60");   // hle_scenescale.c: at 50 % (960x540) the picture was too soft, and it hardly shortened the GPU's time
             env.putIfAbsent("DM_CASHEW_GYM_30", "1");   // galar_gym.h: at a 60 cap a gym battle stops for good (0.2.3.30), at 30 it plays
             env.putIfAbsent("DM_VK_CHUNK_PASS", "400");   // the scene's 320 draws in one pass: each cut stored and loaded its targets once more
         }

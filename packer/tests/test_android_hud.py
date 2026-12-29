@@ -36,7 +36,7 @@ class Wiring(unittest.TestCase):
         o = (NX / 'Overlay.java').read_text()
         self.assertIn('&& !dev.peanuts.overlay.Hud.extra(ctx)) return null;', o)
         self.assertIn("boolean classic = dev.peanuts.overlay.Hud.classic(ctx);", o)
-        self.assertIn("if (bat || !classic) readBattery();", o)
+        self.assertIn("if (bat || dot || !classic) readBattery();", o)
         self.assertIn('return dev.peanuts.overlay.Hud.table(ctx, s, rate, fresh, level, mainCap(), batTemp, batLevel, charging, rss, memTotal, memAvail, memLow);', o)
         self.assertRegex((NX / 'MainActivity.java').read_text(), r'Overlay\.rows\(this, box, null\);\n\s*dev\.peanuts\.overlay\.HudSettings\.rows\(this, box\);')
         sp = (NX / 'SidePanel.java').read_text(encoding='utf-8')

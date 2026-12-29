@@ -2471,6 +2471,12 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Fix:** with a cap over 30 its limits follow the cap (`hle_scenescale.c` `ss_check`), and it may go down to 50 %. At 30 it now goes down over 26 ms instead of 31: after 20 minutes at 60 the same phone was hot (fast cores held at 1400 MHz, 1900 before) and the crowded places at 30 took 28 ms at 70 %, under the old limit, at 24 to 29 fps. Cool, they take 24 ms and hold 30. The 26 ms limit is not yet measured on the phone.
 - **Found on:** Pokémon Sword (`0100ABF008968000`), POCO X6 Pro. Measured there at a 60 cap (0.2.3.21, 15 minutes): the field and small places mostly at 53 to 60 fps with GPU p50 12 to 16 ms, 40 to 50 before; the crowded places (300 to 1500 draws) still 30 to 45 fps at the 50 % scene, GPU p50 18 to 25 ms and about 19 to 27 ms of the game's own work.
 
+### Pokémon Sword and Shield: the 3D picture gets soft and sharp again every few seconds (Android, Mali)
+
+- **Symptom:** with the automatic 3D scale (`DM_CASHEW_SCENE_SCALE=1`) and a 60 fps cap on a POCO X6 Pro the log's `scene scale:` lines go 70, 60, 50 % within two seconds and back about ten seconds later, 20 times in 6 minutes, with the GPU at about 11 of 15.5 ms at either size.
+- **Cause:** one check over the time (the mean of about 33 frames, so a menu, a new area or a battle's start is enough) took a step down, and nothing kept the scene from 50 % (960x540).
+- **Fix:** a step down needs three checks in a row over the time (`hle_scenescale.c` `SS_OVER`), and `DM_CASHEW_SCENE_MIN` is the smallest size: 60 for the two games on the POCO X6 Pro's chip (`CashewProfile`). Not yet measured on the phone. In the same session the game's threads waited about 10 ms a frame for a core (6 to 7 before) at the same work: `pace beside the game` in the log now names what the app's other processes use. One of them, Home's check of every pack after an app update (`Library.checkPacks`), now waits while a game runs.
+
 ### Full-size screen textures without compression in Sword and Shield (Android)
 
 - **Symptom:** Pokémon Sword at 37 to 40 fps in the crowded city at a 60 fps cap on a Mali-G615, with the scene already at 50 %: GPU p50 20 ms, 12.4 ms of it in passes and 8.4 ms in texture clears and copies.

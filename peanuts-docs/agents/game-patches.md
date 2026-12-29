@@ -1219,7 +1219,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - cut `+0xcab198`: dress-up slot (part index) empty: skip main+0x64f970 (cbz x0 → main+0xcab1b8 instead of main+0xcab1a8)
   - cut `+0xcab224`: dress-up slot (part index) empty: skip main+0x64f970 (cbz x0 → main+0xcab244 instead of main+0xcab234)
   - cut `+0xcab274`: dress-up slot (part index + 7) empty: skip main+0x64f970 (cbz x0 → main+0xcab294 instead of main+0xcab284)
-  - host [hle_scenescale.c:20](../../engine/host/hle_scenescale.c#L20): 3D scene scale
+  - host [hle_scenescale.c:21](../../engine/host/hle_scenescale.c#L21): 3D scene scale
   - profile [game.tsv:49](../../games/01008DB008C2C000/game.tsv#L49): engine frame limit set to fps_target (profile fps_lock row): Game Freak frame time of interval 2
 
 ### Pokémon Shining Pearl
@@ -1242,7 +1242,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 - **1.3.2 `main`** `a3b75bcd…` ([patches.tsv:7](../../games/0100ABF008968000/patches.tsv#L7))
   - cut `+0x59968c`: sample the opening crowd without blending atlas rows
   - cut `+0x1900f30`: guard the opening tracks and keep the original float interpolation for other tracks
-  - host [hle_scenescale.c:21](../../engine/host/hle_scenescale.c#L21): 3D scene scale
+  - host [hle_scenescale.c:22](../../engine/host/hle_scenescale.c#L22): 3D scene scale
   - profile [game.tsv:49](../../games/0100ABF008968000/game.tsv#L49): engine frame limit set to fps_target (profile fps_lock row): Game Freak frame time of interval 2
 
 ### Stray

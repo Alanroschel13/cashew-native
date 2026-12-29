@@ -1214,7 +1214,12 @@ public final class Library {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);   // after an app update every pack is read once: not against Home's own work
             Map<String, Boolean> read = new HashMap<>();
             // kept across starts (PackFits): a cold start with the same APK, packs, games and kits reads no pack (it read every game's code for 20 minutes and more)
-            try { for (LibraryScanner.Title t : ts) read.put(t.packDir.getPath(), BuildPipeline.upToDateKept(app, t.launch, t.titleId, t.packDir)); }
+            try {
+                for (LibraryScanner.Title t : ts) {
+                    while (dev.peanuts.build.ReuseCheck.gameRunning(app)) Thread.sleep(5000);   // never beside a game: this read kept its processor cores busy and the phone warm
+                    read.put(t.packDir.getPath(), BuildPipeline.upToDateKept(app, t.launch, t.titleId, t.packDir));
+                }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             finally {
                 UI.post(() -> {
                     checkingPacks = false;

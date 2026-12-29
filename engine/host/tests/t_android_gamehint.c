@@ -5,6 +5,8 @@ static int g_bad;
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); g_bad++; } } while (0)
 #define MS 1000000ull
 int main(void) {
+    CHECK(gh_stat_ticks("77 (a b) c) S 1 2 3 4 5 6 7 8 9 10 120 30 0 0 20 0") == 150);
+    CHECK(!gh_stat_ticks("77 (x) S 1 2") && !gh_stat_ticks("77 (x)") && !gh_stat_ticks("") && !gh_stat_ticks(NULL) && !gh_stat_ticks("7 (x) S 1 2 3 4 5 6 7 8 9 10 ab 3"));
     CHECK(gh_pct(0) == 0 && gh_pct(-1) == 0 && gh_pct(5) == 30 && gh_pct(75) == 75 && gh_pct(400) == 100);
     CHECK(gh_guest("0x1001 main thr") && !gh_guest("RenderThread") && !gh_guest("vk-replay") && !gh_guest("0") && !gh_guest("") && !gh_guest(NULL));
     CHECK(gh_work(33 * MS, 20 * MS, 0, 1 * MS) == 12 * MS && gh_work(52 * MS, 0, 0, 0) == 52 * MS);

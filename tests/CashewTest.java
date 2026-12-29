@@ -17,9 +17,10 @@ public final class CashewTest {
                 assert "0".equals(env.get("DM_VK_CHUNK_PASS"));
                 assert "40".equals(env.get("PN_LOCK_SPIN"));
                 assert "1".equals(env.get("DM_CORE_PREEMPT"));
-            } else assert env.size() == (id.equals("01001F5010DFA000") ? 3 : id.equals("0100ABF008968000") || id.equals("01008DB008C2C000") ? 16 : 4);
+            } else assert env.size() == (id.equals("01001F5010DFA000") ? 3 : id.equals("0100ABF008968000") || id.equals("01008DB008C2C000") ? 17 : 4);
             boolean galar = id.equals("0100ABF008968000") || id.equals("01008DB008C2C000");
             assert Objects.equals(env.get("DM_NVN_CMD_SHADOW"), galar ? "1" : null) && Objects.equals(env.get("DM_VK_COPY_RUN"), galar ? "1" : null) && env.get("DM_VK_LAYERED") == null;
+            assert Objects.equals(env.get("DM_CASHEW_SCENE_MIN"), galar ? "60" : null);
             assert env.get("DM_VK_TEX_BULK") == null && Objects.equals(env.get("DM_VK_IMG_AHEAD"), galar ? "1" : null);
             assert Objects.equals(env.get("DM_VK_ADPF_GAME"), galar ? "75" : null) && Objects.equals(env.get("DM_CPU_GAME_STRONG"), galar ? "1" : null);
             assert Objects.equals(env.get("DM_CPU_UI_SMALL"), galar ? "1" : null) && Objects.equals(env.get("DM_CPU_GAME_NICE"), galar ? "-8" : null);

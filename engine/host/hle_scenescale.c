@@ -4,6 +4,7 @@
 // size keeps it (the menus with Pokémon models are misplaced at a lower one), and so does the background's near-zero request.
 // This works on every graphics driver, also where the replay cannot make the game's render targets smaller (DM_RES_SCALE); while it does, the factor here stays the game's.
 //
+// DM_CASHEW_SCENE_MIN: the smallest size automatic goes to, in % (50 to 100, 50 when unset).
 // DM_CASHEW_SCENE_SCALE: 0 or unset, off; 1, automatic (between 50 and 100 % by the GPU's time a frame, from 70 %); 0.35 to 0.99, held.
 // Called on every present, on the game's thread: the game copies the requested factor at the end of the frame, so what is written here is what the next frame is drawn at.
 // Fixed addresses: only on the two builds they were found in.
@@ -32,15 +33,30 @@ static int rd(uint64_t a, void *out, size_t n) { return a >= 0x1000 && !plat_mem
 // or 60) 93 % of a frame. A step up waits until the bigger scene would fit if all of the GPU's time grew with it
 #define SS_BUSY_30 26.0f
 static const float k_step[] = {1.0f, 0.85f, 0.7f, 0.6f, 0.5f};
-enum { SS_STEPS = 5, SS_START = 2, SS_CALM = 5, SS_HOLD = 40 };
-typedef struct { int i, calm, hold; } ss_auto;   // hold: checks to wait before going up again, after a step up that did not fit
+enum { SS_STEPS = 5, SS_START = 2, SS_CALM = 5, SS_HOLD = 40, SS_OVER = 3 };
+// Steps down only after SS_OVER checks in a row over the time: with one, a menu, a new area or a battle's start took Sword from 70 to 50 % within two seconds and it came back
+// 10 s later (20 changes in 6 minutes, 0.2.3.35), with the GPU at 11 of 15.5 ms on both sides
+typedef struct { int i, calm, hold, over; } ss_auto;   // hold: checks to wait before going up again, after a step up that did not fit
+static int g_last = SS_STEPS - 1;   // the last step automatic may take (DM_CASHEW_SCENE_MIN)
+static int ss_last(const char *e) {   // from the smallest size in %; out of range or not a number: every step
+    int v = e ? atoi(e) : 0, i = SS_STEPS - 1;
+    if (v >= 50 && v <= 100) while (i > 0 && k_step[i] * 100 + 0.5f < (float)v) i--;
+    return i;
+}
 static float ss_check(ss_auto *s, float ms, int cap_fps) {
     float busy = cap_fps > 30 ? 930.0f / cap_fps : SS_BUSY_30, room = 0;
     if (s->i > 0) { float r = k_step[s->i] / k_step[s->i - 1]; room = busy * r * r; }
     if (s->hold > 0) s->hold--;
     if (!(ms > 0)) return k_step[s->i];   // no GPU time: as it is
-    if (ms > busy) { if (s->i < SS_STEPS - 1) { if (s->calm < 0) s->hold = SS_HOLD; s->i++; } s->calm = 0; }
-    else if (ms < room && !s->hold && s->i > 0) { if (s->calm < 0) s->calm = 0; if (++s->calm >= SS_CALM) { s->i--; s->calm = -SS_CALM; } }   // (negative: just went up, on trial)
+    if (ms > busy) {
+        if (++s->over < SS_OVER) return k_step[s->i];   // (a trial's count stays, so a step up that did not fit is still known as one)
+        s->over = 0;
+        if (s->i < g_last) { if (s->calm < 0) s->hold = SS_HOLD; s->i++; }
+        s->calm = 0;
+        return k_step[s->i];
+    }
+    s->over = 0;
+    if (ms < room && !s->hold && s->i > 0) { if (s->calm < 0) s->calm = 0; if (++s->calm >= SS_CALM) { s->i--; s->calm = -SS_CALM; } }   // (negative: just went up, on trial)
     else if (s->calm < 0) s->calm++;
     else s->calm = 0;
     return k_step[s->i];
@@ -55,7 +71,7 @@ static float ss_want(float game, int mode, float cap) { return (mode == 1 || mod
 void dm_scene_scale_tick(void) {
     static scene_clock timer;
     static int timed, margin, thermal;
-    static int state = -1, k, automatic, was = -2, nlog; static float cap = 1, game = -1, wrote = -1; static uint8_t *base; static ss_auto A = {SS_START, 0, 0}; static uint32_t n;
+    static int state = -1, k, automatic, was = -2, nlog; static float cap = 1, game = -1, wrote = -1; static uint8_t *base; static ss_auto A = {SS_START, 0, 0, 0}; static uint32_t n;
     if (!state) return;
     if (state < 0) {
         const char *e = getenv("DM_CASHEW_SCENE_SCALE"); float v = e ? (float)atof(e) : 0;
@@ -69,8 +85,9 @@ void dm_scene_scale_tick(void) {
         timed = level && vka_frame && vka_scene_samples;
         margin = level >= 2;
         thermal = level >= 3 && vka_scene_thermal;
-        automatic = v == 1; cap = automatic ? k_step[SS_START] : v; state = 1;
-        LOG("main: %s: %s, from %.0f %% (DM_CASHEW_SCENE_SCALE)", k_scene[k].what, automatic ? "automatic" : "held", cap * 100);
+        g_last = ss_last(getenv("DM_CASHEW_SCENE_MIN")); if (A.i > g_last) A.i = g_last;
+        automatic = v == 1; cap = automatic ? k_step[A.i] : v; state = 1;
+        LOG("main: %s: %s, from %.0f %%, no smaller than %.0f %% (DM_CASHEW_SCENE_SCALE, DM_CASHEW_SCENE_MIN)", k_scene[k].what, automatic ? "automatic" : "held", cap * 100, (automatic ? k_step[g_last] : cap) * 100);
     }
     uint64_t obj, sys, ctl; float cur; int32_t m, o; int mode = -1;
     if (!rd((uint64_t)(uintptr_t)(base + k_scene[k].ptr), &obj, sizeof obj) || !obj || !rd(obj + k_scene[k].req, &cur, sizeof cur)) return;   // not created yet
@@ -95,7 +112,7 @@ void dm_scene_scale_tick(void) {
                 float ratio = A.i ? k_step[A.i] / k_step[A.i - 1] : 0;
                 int warm = thermal && vka_scene_thermal() >= 2;
                 int change = scene_decide(&timer, now, ms, budget, ratio, warm);
-                if ((change > 0 && A.i > 0) || (change < 0 && A.i < SS_STEPS - 1)) {
+                if ((change > 0 && A.i > 0) || (change < 0 && A.i < g_last)) {
                     A.i -= change;
                     c = k_step[A.i];
                     timer.since = frame;
@@ -103,7 +120,7 @@ void dm_scene_scale_tick(void) {
                 }
             }
         }
-        if (c != cap) { if (nlog < 60) { nlog++; LOG("scene scale: %.0f %% → %.0f %%", cap * 100, c * 100); } cap = c; }
+        if (c != cap) { static int nstep; if (nstep < 400) { nstep++; LOG("scene scale: %.0f %% → %.0f %% (GPU %.1f ms a frame, cap %d fps)", cap * 100, c * 100, vka_gpu_frame_ms ? vka_gpu_frame_ms() : -1, fps); } cap = c; }
     }
     if (mode != was) { if (nlog < 60) { nlog++; LOG("scene scale: the game's mode %d → %d, it asks %.2f%s", was, mode, game, other ? "; DM_RES_SCALE holds the scene" : mode == 1 || mode == 2 ? "" : ": full size kept"); } was = mode; }
     float want = other ? game : ss_want(game, mode, cap);

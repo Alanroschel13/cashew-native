@@ -9,6 +9,7 @@ static float g_ms = 40; static int g_scaled;
 float vka_gpu_frame_ms(void) { return g_ms; }
 static int g_cap = 30; int dm_fps_target(void) { return g_cap; }
 int vka_scene_is_scaled(void) { return g_scaled; }
+static float over(ss_auto *s, float ms, int cap) { float r = 0; for (int i = 0; i < SS_OVER; i++) r = ss_check(s, ms, cap); return r; }   // a load that lasts
 int main(int argc, char **argv) {
     const char *v = argc > 1 ? argv[1] : "1"; int known = argc < 3;
     uint8_t *base = mmap(NULL, 0x2700000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); assert(base != MAP_FAILED);
@@ -35,19 +36,24 @@ int main(int argc, char **argv) {
     assert(*req == 0.5f);
     g_ms = 25; for (int i = 0; i < 1200; i++) dm_scene_scale_tick(); assert(*req == 0.5f);   // between the two: it stays
     g_ms = 15; for (int i = 0; i < 300; i++) dm_scene_scale_tick(); assert(*req == 0.6f);
-    g_ms = 28; for (int i = 0; i < 60; i++) dm_scene_scale_tick(); assert(*req == 0.5f);   // it did not fit: back, and no try for a while
+    g_ms = 28; for (int i = 0; i < 120; i++) dm_scene_scale_tick(); assert(*req == 0.6f);   // two checks over the time: not yet
+    g_ms = 25; for (int i = 0; i < 60; i++) dm_scene_scale_tick(); g_ms = 28; for (int i = 0; i < 120; i++) dm_scene_scale_tick(); assert(*req == 0.6f);   // one in between: the count starts again
+    for (int i = 0; i < 60; i++) dm_scene_scale_tick(); assert(*req == 0.5f);   // it did not fit: back, and no try for a while
     g_ms = 15; for (int i = 0; i < 1800; i++) dm_scene_scale_tick(); assert(*req == 0.5f);
     for (int i = 0; i < 3600; i++) dm_scene_scale_tick(); assert(*req > 0.5f);
     g_ms = -1; float f = *req; for (int i = 0; i < 600; i++) dm_scene_scale_tick(); assert(*req == f);   // no GPU time
-    ss_auto a = {0, 0, 0};   // a 60 cap: 20 ms is too long there and fine at 30
-    assert(ss_check(&a, 20, 30) == 1.0f && ss_check(&a, 20, 60) == 0.85f && ss_check(&a, 17, 60) == 0.7f && ss_check(&a, 15, 60) == 0.7f);
+    ss_auto a = {0, 0, 0, 0};   // a 60 cap: 20 ms is too long there and fine at 30
+    assert(ss_check(&a, 20, 30) == 1.0f && over(&a, 20, 60) == 0.85f && over(&a, 17, 60) == 0.7f && over(&a, 15, 60) == 0.7f);
     for (int i = 0; i < 200; i++) assert(ss_check(&a, 12, 60) == 0.7f);   // 0.85 would take up to 17.7 ms
     for (int i = 0; i < 4; i++) ss_check(&a, 9, 60);
     assert(ss_check(&a, 9, 60) == 0.85f);
-    ss_auto b = {0, 0, 0}; for (int i = 0; i < 9; i++) ss_check(&b, 40, 60);
+    ss_auto b = {0, 0, 0, 0}; for (int i = 0; i < 15; i++) ss_check(&b, 40, 60);
     assert(b.i == 4 && ss_check(&b, 25, 30) == 0.5f);
-    ss_auto h = {0, 0, 0}; assert(ss_check(&h, 24.4f, 30) == 1.0f);   // Sword's crowded places on a cool phone: full size; hot, at 70 %: a step down
-    h.i = 2; assert(ss_check(&h, 28, 30) == 0.6f && ss_check(&h, 25.5f, 30) == 0.6f);
-    ss_auto c45 = {1, 0, 0}; assert(ss_check(&c45, 20, 45) == 0.85f && ss_check(&c45, 21, 45) == 0.7f);
+    ss_auto h = {0, 0, 0, 0}; assert(ss_check(&h, 24.4f, 30) == 1.0f);   // Sword's crowded places on a cool phone: full size; hot, at 70 %: a step down
+    h.i = 2; assert(over(&h, 28, 30) == 0.6f && ss_check(&h, 25.5f, 30) == 0.6f);
+    ss_auto c45 = {1, 0, 0, 0}; assert(over(&c45, 20, 45) == 0.85f && over(&c45, 21, 45) == 0.7f);
+    assert(ss_last(NULL) == 4 && ss_last("50") == 4 && ss_last("60") == 3 && ss_last("65") == 2 && ss_last("70") == 2 && ss_last("85") == 1 && ss_last("100") == 0 && ss_last("20") == 4 && ss_last("x") == 4);
+    g_last = ss_last("60"); ss_auto m = {2, 0, 0, 0}; for (int i = 0; i < 30; i++) ss_check(&m, 40, 60);
+    assert(m.i == 3);
     return 0;
 }

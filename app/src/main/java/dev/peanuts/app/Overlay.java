@@ -182,9 +182,9 @@ final class Overlay {
         if (!fps && !dot && !gpu && !cpu && !bat && !mem && !soc && !dev.peanuts.overlay.Hud.extra(ctx)) return null;   // && !soc (SocTemp), graph / driver items (Hud)
         if (mem) askMemory();
         if (dot || cpu) readCpu();
-        if (dot) { readThermal(); level = level(); note(); }
         boolean classic = dev.peanuts.overlay.Hud.classic(ctx);
-        if (bat || !classic) readBattery();   // Pill and Table warn about a hot battery even with its row off
+        if (bat || dot || !classic) readBattery();   // Pill and Table warn about a hot battery even with its row off, and note() writes it
+        if (dot) { readThermal(); level = level(); note(); }
         boolean fresh = (fps || gpu || dev.peanuts.overlay.Hud.wants(ctx, "frame", "fg")) && Native.fps(rate);
 
         // One short item a line, so that the block fits in the black bar right of the game's 16:9 picture on a wide phone and stays off the game's own HUD
@@ -318,6 +318,7 @@ final class Overlay {
         StringBuilder c = new StringBuilder();
         if (clusters != null) for (Cluster k : clusters) c.append(' ').append(k.capKHz / 1000).append('/').append(k.maxKHz / 1000);
         Native.note(String.format(Locale.ROOT, "[overlay] throttle %s: thermal status %d, headroom %.2f, CPU caps (MHz)%s",
-                level < 0 ? "unknown" : new String[] {"green", "yellow", "red"}[level], thermal, headroom, c.length() > 0 ? c : " unreadable"));
+                level < 0 ? "unknown" : new String[] {"green", "yellow", "red"}[level], thermal, headroom, c.length() > 0 ? c : " unreadable")
+                + String.format(Locale.ROOT, "; battery %.1f C, %s", batTemp, charging ? "plugged in" : "on battery"));
     }
 }

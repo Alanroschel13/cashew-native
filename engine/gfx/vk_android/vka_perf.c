@@ -408,6 +408,31 @@ static void ts_name(int tid, char *nm, size_t n) {
     char path[64]; snprintf(path, sizeof path, "/proc/self/task/%d/comm", tid); snprintf(nm, n, "?");
     FILE *f = fopen(path, "re"); if (f) { if (fgets(nm, (int)n, f)) nm[strcspn(nm, "\n")] = 0; fclose(f); }
 }
+// Every 30 s: what the app's other processes (its launcher, the build of a pack) used of the processor since the last look; Android shows an app no others. A Sword session
+// had every core at its highest clock and the game's threads waiting twice as long for one, with no more work of its own (0.2.3.35), and nothing in the log to name what ran
+static void gh_others(uint64_t t) {
+    enum { N = 16 };
+    static struct { int pid; uint64_t c; } was[N]; static int nwas; static uint64_t at;
+    if (at && t - at < 30000000000ull) return;
+    DIR *d = opendir("/proc"); if (!d) return;
+    __typeof__(was) now; int n = 0, me = (int)getpid(); char b[400]; size_t o = 0; b[0] = 0; double secs = at ? (double)(t - at) / 1e9 : 0;
+    static long hz; if (!hz) { hz = sysconf(_SC_CLK_TCK); if (hz <= 0) hz = 100; }
+    for (struct dirent *e; n < N && (e = readdir(d)); ) {
+        int pid = atoi(e->d_name); if (pid <= 0 || pid == me) continue;
+        char p[64], s[512], nm[128] = "?"; snprintf(p, sizeof p, "/proc/%d/stat", pid);
+        FILE *f = fopen(p, "re"); if (!f) continue;
+        size_t k = fread(s, 1, sizeof s - 1, f); fclose(f); s[k] = 0;
+        uint64_t c = gh_stat_ticks(s); now[n].pid = pid; now[n++].c = c;
+        for (int j = 0; secs > 0 && j < nwas; j++) if (was[j].pid == pid && c > was[j].c && o < sizeof b) {
+            double pct = 100.0 * (double)(c - was[j].c) / (double)hz / secs; if (pct < 1) break;
+            snprintf(p, sizeof p, "/proc/%d/cmdline", pid); if ((f = fopen(p, "re"))) { k = fread(nm, 1, sizeof nm - 1, f); fclose(f); nm[k] = 0; }
+            o += (size_t)snprintf(b + o, sizeof b - o, "%s'%s' %.0f %%", o ? ", " : "", nm, pct);
+        }
+    }
+    closedir(d);
+    if (at) VLOG("pace beside the game, of one core over %.0f s: %s", secs, b[0] ? b : "no other process of this app over 1 %");
+    memcpy(was, now, (size_t)n * sizeof *now); nwas = n; at = t;
+}
 static void gh_line(const tsnap *now) {   // the sampler thread: the game's threads, and the app's own drawing (the first thread of the process and RenderThread)
     static struct { int tid; vkpace_thr v; } was[GH_MAX + 2]; static uint64_t f0, w0, o0, n0; static int ui;
     uint64_t f1 = vka_frame(), w1 = atomic_load(&g_gh_work), o1 = atomic_load(&g_gh_over), n1 = atomic_load(&g_gh_n);
@@ -475,7 +500,7 @@ static void *ts_main(void *a) {
             static uint64_t scan, line; const tsnap *old = NULL;
             for (unsigned k = 0; k < TS_RING && k < g_tsn; k++) { const tsnap *s = &g_ts[(g_tsn - 1 - k) % TS_RING]; if (tmp->t - s->t >= 2000000000ull) { old = s; break; } }
             if (old && tmp->t - scan >= 2000000000ull) { scan = tmp->t; *base = *old; pthread_mutex_unlock(&g_tsmu); gh_scan(base, tmp);
-                if (tmp->t - line >= 5000000000ull) { line = tmp->t; gh_line(tmp); }
+                if (tmp->t - line >= 5000000000ull) { line = tmp->t; gh_line(tmp); gh_others(tmp->t); }
                 pthread_mutex_lock(&g_tsmu); }
         }
     }
